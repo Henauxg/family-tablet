@@ -6,6 +6,7 @@ An always-on tablet for a grandparent, managed remotely by the family.
 - **In the back-end:** a live view of the tablet's screen, photos and how often they change, and messages with the time they appear and the time they disappear.
 
 Today the repository holds the mockups and a server that only answers `/health`.
+[docs/architecture.md](docs/architecture.md) gives the planned stack and why.
 Open [docs/mockups/index.html](docs/mockups/index.html) in a browser to see the mockups.
 
 ## Calls
