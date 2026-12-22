@@ -3,12 +3,16 @@ use dioxus::prelude::*;
 use family_tablet_model::{LiveTablet, TabletReport, TabletStatus};
 use family_tablet_screen::{Call, Schedule, TabletScreen, french};
 
+use crate::icon::{Icon, Shape};
 use crate::live_tablets::{LinkState, use_live_tablets};
 use crate::tablet_title::tablet_title;
 
 /// Each tablet's screen, as it is now.
 #[component]
-pub fn LivePage() -> Element {
+pub fn LiveScreens(
+    /// Opens the page that connects a tablet.
+    on_connect: EventHandler<()>,
+) -> Element {
     let live = use_live_tablets();
     let is_lost = (live.link)() == LinkState::Lost;
     rsx! {
@@ -21,7 +25,12 @@ pub fn LivePage() -> Element {
             None if is_lost => rsx! {},
             None => rsx! { p { class: "hint", "Connexion…" } },
             Some(tablets) if tablets.is_empty() => rsx! {
-                p { class: "hint", "Aucune tablette n’est connectée. Ajoutez-en une dans « Tablettes »." }
+                section { class: "card no-tablet",
+                    Icon { shape: Shape::Tablet }
+                    h1 { "Aucune tablette n’est connectée" }
+                    p { class: "hint", "Une fois connectée, son écran apparaît ici, tel qu’il est." }
+                    button { onclick: move |_| on_connect.call(()), "Connecter une tablette" }
+                }
             },
             Some(tablets) => rsx! {
                 div { class: "live",
@@ -50,8 +59,8 @@ fn LiveView(tablet: LiveTablet, is_lost: bool) -> Element {
     };
     rsx! {
         section { class: "live-tablet {class}",
-            header {
-                h2 { "{title}" }
+            header { class: "page-head",
+                h1 { "{title}" }
                 p { class: "status", "{sentence}" }
             }
             if let Some(report) = report {

@@ -28,7 +28,7 @@ just run
 ```
 
 - The back-end is at http://localhost:3000, and the tablet's page at http://localhost:3000/tablette.
-- To connect a tablet, open its page on it, and type the code that the back-end gives under "Tablettes".
+- To connect a tablet, open its page on it, and type the code that the back-end gives under "Réglages".
 - `just set-password <name>` and `just remove-member <name>` manage the accounts too.
 - http://localhost:3000/tablette?demo shows made-up data without a connection. Add `&heure=14:05` for another time of day, and `&reponse=non` for calls that nobody answers.
 

@@ -4,12 +4,11 @@ use family_tablet_model::{Photo, PhotoId};
 
 use crate::api::{self, ApiError};
 use crate::app::{Session, note_error};
+use crate::icon::{Icon, Shape};
 use crate::live_tablets::use_live_tablets;
 use crate::photo_interval_choice::PhotoIntervalChoice;
 use crate::photo_picker::PhotoPicker;
 use crate::photo_tile::PhotoTile;
-
-const PICTURE: &str = "M5.5 4h13A2.5 2.5 0 0 1 21 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-11A2.5 2.5 0 0 1 5.5 4zM4 18l5.5-5 3.5 3 3-2.5 5 4.5M9 8.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Upload {
@@ -83,8 +82,8 @@ pub fn PhotosPage() -> Element {
                 is_dragged_over.set(false);
                 add(event.files())
             },
-            header {
-                h2 { "Photos" }
+            header { class: "page-head",
+                h1 { "Photos" }
                 match photos.read().as_ref().map(Vec::len) {
                     None | Some(0) => rsx! {},
                     Some(1) => rsx! { span { class: "hint", "1 photo" } },
@@ -98,9 +97,7 @@ pub fn PhotosPage() -> Element {
             if let Some(photos) = photos() {
                 if photos.is_empty() && progress.is_none() {
                     PhotoPicker { class: "empty-gallery", on_choose: add,
-                        svg { class: "icon", view_box: "0 0 24 24", "aria-hidden": "true",
-                            path { d: PICTURE }
-                        }
+                        Icon { shape: Shape::Picture }
                         strong { "Aucune photo pour l’instant" }
                         span { class: "hint", "La tablette montre l’horloge seule. Glissez des photos ici, ou choisissez-les." }
                         span { class: "choose", "Choisir des photos" }
@@ -111,7 +108,7 @@ pub fn PhotosPage() -> Element {
                             p { class: "add-tile", role: "status", "{progress}" }
                         } else {
                             PhotoPicker { class: "add-tile", on_choose: add,
-                                span { class: "plus", "+" }
+                                Icon { shape: Shape::Plus }
                                 "Ajouter des photos"
                                 small { "ou glissez-les ici" }
                             }

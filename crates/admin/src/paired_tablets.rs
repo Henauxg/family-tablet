@@ -11,8 +11,9 @@ use crate::tablet_title::tablet_title;
 /// A tablet that connects appears in the list by itself.
 const REFRESH_MILLISECONDS: u32 = 3_000;
 
+/// The settings that connect, name and disconnect the tablets.
 #[component]
-pub fn TabletsPage() -> Element {
+pub fn PairedTablets() -> Element {
     let session: Signal<Session> = use_context();
     let mut tablets: Signal<Option<Vec<Tablet>>> = use_signal(|| None);
     let mut code: Signal<Option<PairingCode>> = use_signal(|| None);
@@ -47,33 +48,25 @@ pub fn TabletsPage() -> Element {
         }
     };
     rsx! {
-        section { class: "card",
-            h2 { "Connecter une tablette" }
-            p {
-                "Sur la tablette, ouvrez cette page à l’adresse "
-                code { "{paths::TABLET_PAGE}" }
-                ", puis tapez le code."
+        for tablet in tablets().into_iter().flatten() {
+            TabletRow { key: "{tablet.id.get()}", tablet, on_rename: move |()| load(), on_remove }
+        }
+        section { class: "setting",
+            div {
+                h2 { "Connecter une tablette" }
+                p { class: "hint",
+                    "Sur la tablette, ouvrez cette page à l’adresse "
+                    code { "{paths::TABLET_PAGE}" }
+                    ", puis tapez le code."
+                }
+                if let Some(code) = code() {
+                    p { class: "code", "{code.code}" }
+                    p { class: "hint", "Il sert une seule fois, dans les 10 minutes." }
+                }
             }
-            if let Some(code) = code() {
-                p { class: "code", "{code.code}" }
-                p { class: "hint", "Il sert une seule fois, dans les 10 minutes." }
-            }
-            div { class: "actions",
-                button { class: "primary", onclick: create_code, "Obtenir un code" }
-            }
+            button { onclick: create_code, "Obtenir un code" }
             if let Some(problem) = problem() {
                 p { class: "problem", role: "alert", "{problem}" }
-            }
-        }
-        if let Some(tablets) = tablets() {
-            section { class: "events",
-                h2 { "Tablettes connectées" }
-                if tablets.is_empty() {
-                    p { class: "hint", "Aucune tablette pour l’instant." }
-                }
-                for tablet in tablets {
-                    TabletRow { key: "{tablet.id.get()}", tablet, on_rename: move |()| load(), on_remove }
-                }
             }
         }
     }
@@ -116,7 +109,7 @@ fn TabletRow(
         }
     };
     rsx! {
-        article { class: "card event",
+        section { class: "setting",
             if mode() == RowMode::Renamed {
                 form { class: "rename", onsubmit: rename,
                     label { r#for: "tablet-{id.get()}", "Nom de la tablette" }
@@ -135,12 +128,12 @@ fn TabletRow(
                 }
             } else {
                 div {
-                    h3 { "{title}" }
-                    p { class: "hint", "Connectée depuis : {since}" }
+                    h2 { "{title}" }
+                    p { class: "hint", "Tablette connectée depuis : {since}" }
                 }
                 div { class: "actions",
                     if mode() == RowMode::AboutToGo {
-                        button { class: "danger", onclick: move |_| on_remove.call(id), "Déconnecter pour de bon" }
+                        button { class: "danger", onclick: move |_| on_remove.call(id), "Déconnecter" }
                         button { onclick: move |_| mode.set(RowMode::Shown), "Garder" }
                     } else {
                         button {

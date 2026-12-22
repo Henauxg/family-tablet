@@ -59,7 +59,7 @@ pub fn EventForm(
 
     rsx! {
         document::Stylesheet { href: SCREEN_STYLE }
-        form { class: "card editor", onsubmit: save,
+        form { class: "card", onsubmit: save,
             h2 { if edited_id.is_some() { "Modifier le message" } else { "Nouveau message" } }
             div { class: "poster",
                 MessagePanel { heading: fields.read().heading(now), author, contacts,

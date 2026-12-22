@@ -3,9 +3,7 @@ use family_tablet_model::{Caption, Photo, PhotoId, paths};
 
 use crate::api;
 use crate::app::{Session, note_error};
-
-const PENCIL: &str = "m4 20 1-4L16.5 4.5a2 2 0 0 1 3 3L8 19z";
-const BIN: &str = "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5";
+use crate::icon::{Icon, Shape};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TileMode {
@@ -61,14 +59,15 @@ pub fn PhotoTile(photo: Photo, is_on_screen: bool, on_remove: EventHandler<Photo
             match mode() {
                 TileMode::Shown => rsx! {
                     div { class: "tools",
-                        button { "aria-label": "Modifier la légende", title: "Modifier la légende", onclick: write,
-                            Icon { path: PENCIL }
+                        button { class: "icon-button", "aria-label": "Modifier la légende", title: "Modifier la légende", onclick: write,
+                            Icon { shape: Shape::Pencil }
                         }
                         button {
+                            class: "icon-button",
                             "aria-label": "Supprimer la photo",
                             title: "Supprimer la photo",
                             onclick: move |_| mode.set(TileMode::AboutToGo),
-                            Icon { path: BIN }
+                            Icon { shape: Shape::Bin }
                         }
                     }
                     button { class: "caption", onclick: write,
@@ -116,15 +115,6 @@ pub fn PhotoTile(photo: Photo, is_on_screen: bool, on_remove: EventHandler<Photo
                     }
                 },
             }
-        }
-    }
-}
-
-#[component]
-fn Icon(path: &'static str) -> Element {
-    rsx! {
-        svg { class: "icon", view_box: "0 0 24 24", "aria-hidden": "true",
-            path { d: path }
         }
     }
 }

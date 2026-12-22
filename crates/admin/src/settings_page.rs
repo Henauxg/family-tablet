@@ -1,29 +1,48 @@
 use dioxus::prelude::*;
 use family_tablet_model::{NightCalls, TabletSettings};
 
+use crate::paired_tablets::PairedTablets;
 use crate::saved_settings::{SaveOutcome, use_saved_settings};
 
 #[component]
-pub fn SettingsPage() -> Element {
+pub fn SettingsPage(member_name: String, on_sign_out: EventHandler<()>) -> Element {
     let saved = use_saved_settings();
     rsx! {
-        section { class: "card settings",
-            h2 { "Réglages de la tablette" }
+        header { class: "page-head", h1 { "Réglages" } }
+        div { class: "card settings",
             if let Some(settings) = saved.current() {
-                label { class: "switch",
+                section { class: "setting",
+                    div {
+                        label { r#for: "night-calls", "Permettre d’appeler la nuit" }
+                        p { class: "hint", id: "night-calls-hint",
+                            "Sinon, l’écran de nuit montre l’heure, sans bouton d’appel."
+                        }
+                    }
                     input {
+                        id: "night-calls",
+                        class: "switch",
                         r#type: "checkbox",
+                        role: "switch",
+                        "aria-describedby": "night-calls-hint",
                         checked: settings.night_calls == NightCalls::Allowed,
                         onchange: move |event: FormEvent| {
                             let night_calls = if event.checked() { NightCalls::Allowed } else { NightCalls::Hidden };
                             saved.save(TabletSettings { night_calls, ..settings })
                         },
                     }
-                    "Permettre d’appeler la nuit"
+                    SaveOutcome { saved }
                 }
-                p { class: "hint", "Sinon, l’écran de nuit montre l’heure, sans bouton d’appel." }
+            } else {
+                SaveOutcome { saved }
             }
-            SaveOutcome { saved }
+            PairedTablets {}
+            section { class: "setting",
+                div {
+                    h2 { "{member_name}" }
+                    p { class: "hint", "Votre compte" }
+                }
+                button { onclick: move |_| on_sign_out.call(()), "Se déconnecter" }
+            }
         }
     }
 }

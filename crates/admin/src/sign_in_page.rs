@@ -3,6 +3,7 @@ use family_tablet_model::Credentials;
 
 use crate::api::{self, ApiError};
 use crate::app::Session;
+use crate::icon::{Icon, Shape};
 
 #[component]
 pub fn SignInPage() -> Element {
@@ -32,7 +33,11 @@ pub fn SignInPage() -> Element {
     rsx! {
         main { class: "sign-in",
             form { class: "card", onsubmit: sign_in,
-                h1 { "Tablette de la famille" }
+                p { class: "brand",
+                    Icon { shape: Shape::Tablet }
+                    "Tablette de la famille"
+                }
+                h1 { "Se connecter" }
                 label { r#for: "name", "Prénom" }
                 input {
                     id: "name",

@@ -1,11 +1,12 @@
 use dioxus::prelude::*;
-use family_tablet_model::{Contact, ContactCard, ContactDraft, ContactId, MAX_CONTACTS, Member};
-use family_tablet_screen::{Contact as ScreenContact, Face, STYLE as SCREEN_STYLE};
+use family_tablet_model::{Contact, ContactDraft, MAX_CONTACTS, Member};
+use family_tablet_screen::STYLE as SCREEN_STYLE;
 
-use crate::api::{self, ApiError};
+use crate::api;
 use crate::app::{Session, note_error};
 use crate::contact_form::ContactForm;
-use crate::photo_picker::ACCEPTED_FILES;
+use crate::contact_tile::ContactTile;
+use crate::icon::{Icon, Shape};
 
 #[component]
 pub fn ContactsPage() -> Element {
@@ -13,8 +14,7 @@ pub fn ContactsPage() -> Element {
     let mut contacts: Signal<Option<Vec<Contact>>> = use_signal(|| None);
     let mut members: Signal<Vec<Member>> = use_signal(Vec::new);
     let mut problem: Signal<Option<&str>> = use_signal(|| None);
-    // A new number gives a new form, with empty fields.
-    let mut form_number = use_signal(|| 0_u32);
+    let mut is_adding = use_signal(|| false);
 
     let load = move || async move {
         match api::contacts().await {
@@ -34,7 +34,7 @@ pub fn ContactsPage() -> Element {
         match api::add_contact(&draft).await {
             Ok(()) => {
                 problem.set(None);
-                form_number += 1;
+                is_adding.set(false);
                 load().await;
             }
             Err(error) => problem.set(Some(note_error(session, error))),
@@ -43,128 +43,43 @@ pub fn ContactsPage() -> Element {
     let count = contacts.read().as_ref().map_or(0, Vec::len);
     rsx! {
         document::Stylesheet { href: SCREEN_STYLE }
+        header { class: "page-head",
+            h1 { "Contacts" }
+            p { class: "hint", "{count} sur {MAX_CONTACTS}, pour garder de grands boutons sur la tablette" }
+        }
         if let Some(problem) = problem() {
             p { class: "problem", role: "alert", "{problem}" }
         }
         if let Some(contacts) = contacts() {
-            section { class: "events first",
-                h2 { "Contacts de la tablette ({count} sur {MAX_CONTACTS})" }
-                if contacts.is_empty() {
-                    p { class: "hint", "Aucun contact : la tablette ne montre pas de bouton d’appel." }
-                }
+            div { class: "contact-tiles",
                 for contact in contacts {
-                    ContactRow {
+                    ContactTile {
                         key: "{contact.id.get()}",
                         contact,
                         members: members(),
                         on_change: move |()| load(),
                     }
                 }
-            }
-            if count < MAX_CONTACTS {
-                section { class: "card",
-                    h2 { "Ajouter un contact" }
-                    p { class: "hint", "Chaque personne à appeler a besoin d’un compte, qui se crée sur le serveur." }
-                    for number in [form_number()] {
-                        ContactForm {
-                            key: "{number}",
-                            id: "new",
-                            edited: None,
-                            members: members(),
-                            on_save: add,
+                if count < MAX_CONTACTS {
+                    if is_adding() {
+                        section { class: "card contact-tile",
+                            h2 { "Nouveau contact" }
+                            p { class: "hint", "Chaque personne à appeler a besoin d’un compte, qui se crée sur le serveur." }
+                            ContactForm {
+                                id: "new",
+                                edited: None,
+                                members: members(),
+                                on_save: add,
+                                on_cancel: move |()| is_adding.set(false),
+                            }
                         }
-                    }
-                }
-            } else {
-                p { class: "hint", "Pour garder de grands boutons, la tablette montre {MAX_CONTACTS} contacts au plus." }
-            }
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum RowMode {
-    Shown,
-    Edited,
-    AboutToGo,
-}
-
-#[component]
-fn ContactRow(contact: Contact, members: Vec<Member>, on_change: EventHandler<()>) -> Element {
-    let session: Signal<Session> = use_context();
-    let mut mode = use_signal(|| RowMode::Shown);
-    let mut problem: Signal<Option<&str>> = use_signal(|| None);
-    let id: ContactId = contact.id;
-
-    let mut finish = move |answer: Result<(), ApiError>| match answer {
-        Ok(()) => {
-            problem.set(None);
-            mode.set(RowMode::Shown);
-            on_change.call(());
-        }
-        Err(error) => problem.set(Some(note_error(session, error))),
-    };
-    let choose_face = move |event: FormEvent| async move {
-        let Some(file) = event.files().into_iter().next() else {
-            return;
-        };
-        let Ok(bytes) = file.read_bytes().await else {
-            return problem.set(Some("Cette photo ne peut pas être lue."));
-        };
-        match api::set_face(id, &bytes).await {
-            Err(ApiError::Refused) => {
-                problem.set(Some(
-                    "Ce fichier n’est pas une photo lisible, ou dépasse 25 Mo.",
-                ));
-            }
-            answer => finish(answer),
-        }
-    };
-    let account = members
-        .iter()
-        .find(|member| member.id == contact.draft.member)
-        .map(|member| member.name.clone());
-    let face = ScreenContact::from(ContactCard::from(contact.clone()));
-    rsx! {
-        article { class: "card contact-row",
-            Face { contact: face }
-            if mode() == RowMode::Edited {
-                ContactForm {
-                    id: "contact-{id.get()}",
-                    edited: contact.draft,
-                    members,
-                    on_save: move |draft: ContactDraft| async move {
-                        finish(api::update_contact(id, &draft).await);
-                    },
-                    on_cancel: move |()| mode.set(RowMode::Shown),
-                }
-            } else {
-                div {
-                    h3 { "{contact.draft.name.as_str()}" }
-                    if let Some(account) = account {
-                        p { "Sonne sur les pages ouvertes par le compte « {account} »." }
-                    }
-                }
-                div { class: "actions",
-                    if mode() == RowMode::AboutToGo {
-                        button {
-                            class: "danger",
-                            onclick: move |_| async move { finish(api::remove_contact(id).await) },
-                            "Supprimer pour de bon"
-                        }
-                        button { onclick: move |_| mode.set(RowMode::Shown), "Garder" }
                     } else {
-                        label { class: "file-button",
-                            input { r#type: "file", accept: ACCEPTED_FILES, onchange: choose_face }
-                            if contact.face.is_some() { "Changer la photo" } else { "Ajouter une photo" }
+                        button { class: "add-tile", onclick: move |_| is_adding.set(true),
+                            Icon { shape: Shape::Plus }
+                            "Ajouter un contact"
                         }
-                        button { onclick: move |_| mode.set(RowMode::Edited), "Modifier" }
-                        button { onclick: move |_| mode.set(RowMode::AboutToGo), "Supprimer" }
                     }
                 }
-            }
-            if let Some(problem) = problem() {
-                p { class: "problem", role: "alert", "{problem}" }
             }
         }
     }

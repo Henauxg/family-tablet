@@ -14,6 +14,12 @@ pub fn weekday(date: NaiveDate) -> &'static str {
     }
 }
 
+/// A weekday for a small place, such as `mer.`.
+pub fn short_weekday(date: NaiveDate) -> String {
+    let letters: String = weekday(date).chars().take(3).collect();
+    format!("{letters}.")
+}
+
 /// The day and the month, such as `22 décembre`, or `1er mai`.
 pub fn day_and_month(date: NaiveDate) -> String {
     let month = match date.month() {
@@ -114,6 +120,7 @@ mod tests {
     #[test]
     fn dates_read_in_french() {
         assert_eq!(weekday(date(2026, 12, 22)), "mardi");
+        assert_eq!(short_weekday(date(2026, 12, 23)), "mer.");
         assert_eq!(day_and_month(date(2026, 12, 22)), "22 décembre");
         assert_eq!(day_and_month(date(2027, 5, 1)), "1er mai");
     }

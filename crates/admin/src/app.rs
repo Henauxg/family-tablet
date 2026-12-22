@@ -1,15 +1,16 @@
 use dioxus::prelude::*;
-use family_tablet_model::Member;
+use family_tablet_model::{Event, Member};
 
 use crate::api::{self, ApiError};
 use crate::call_desk::CallDesk;
 use crate::contacts_page::ContactsPage;
 use crate::events_page::EventsPage;
-use crate::live_page::LivePage;
+use crate::home_page::HomePage;
+use crate::page::Page;
 use crate::photos_page::PhotosPage;
 use crate::settings_page::SettingsPage;
+use crate::sidebar::Sidebar;
 use crate::sign_in_page::SignInPage;
-use crate::tablets_page::TabletsPage;
 
 const STYLE: Asset = asset!("/assets/admin.css");
 
@@ -18,38 +19,6 @@ pub enum Session {
     Loading,
     SignedOut,
     SignedIn(Member),
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Page {
-    Live,
-    Events,
-    Photos,
-    Contacts,
-    Settings,
-    Tablets,
-}
-
-impl Page {
-    const ALL: [Self; 6] = [
-        Self::Live,
-        Self::Events,
-        Self::Photos,
-        Self::Contacts,
-        Self::Settings,
-        Self::Tablets,
-    ];
-
-    fn title(self) -> &'static str {
-        match self {
-            Self::Live => "En direct",
-            Self::Events => "Messages et agenda",
-            Self::Photos => "Photos",
-            Self::Contacts => "Contacts",
-            Self::Settings => "Réglages",
-            Self::Tablets => "Tablettes",
-        }
-    }
 }
 
 /// Goes back to the sign-in page when `error` says the session ended.
@@ -84,45 +53,50 @@ pub fn App() -> Element {
 #[component]
 fn SignedInApp(member: Member) -> Element {
     let mut session: Signal<Session> = use_context();
-    let mut page = use_signal(|| Page::Live);
+    let mut page = use_signal(|| Page::Home);
+    let mut edited: Signal<Option<Event>> = use_signal(|| None);
     let mut problem: Signal<Option<&str>> = use_signal(|| None);
 
-    let sign_out = move |_| async move {
+    let mut open = move |next: Page| {
+        page.set(next);
+        scroll_to_top();
+    };
+    let on_open = move |next: Page| {
+        edited.set(None);
+        open(next);
+    };
+    let on_edit = move |event: Event| {
+        edited.set(Some(event));
+        open(Page::Events);
+    };
+    let on_sign_out = move |()| async move {
         match api::sign_out().await {
             Ok(()) => session.set(Session::SignedOut),
             Err(error) => problem.set(Some(note_error(session, error))),
         }
     };
     rsx! {
-        header { class: "top",
-            nav {
-                for link in Page::ALL {
-                    button {
-                        key: "{link.title()}",
-                        "aria-current": if link == page() { "page" },
-                        onclick: move |_| page.set(link),
-                        "{link.title()}"
-                    }
+        div { class: "shell",
+            Sidebar { current: page(), member_name: member.name.clone(), on_open, on_sign_out }
+            main {
+                if let Some(problem) = problem() {
+                    p { class: "problem", role: "alert", "{problem}" }
                 }
-            }
-            div { class: "account",
-                span { "{member.name}" }
-                button { onclick: sign_out, "Se déconnecter" }
+                match page() {
+                    Page::Home => rsx! { HomePage { on_open, on_edit } },
+                    Page::Events => rsx! { EventsPage { member: member.clone(), edited } },
+                    Page::Photos => rsx! { PhotosPage {} },
+                    Page::Contacts => rsx! { ContactsPage {} },
+                    Page::Settings => rsx! { SettingsPage { member_name: member.name.clone(), on_sign_out } },
+                }
             }
         }
         CallDesk {}
-        main { class: "admin",
-            if let Some(problem) = problem() {
-                p { class: "problem", role: "alert", "{problem}" }
-            }
-            match page() {
-                Page::Events => rsx! { EventsPage { member: member.clone() } },
-                Page::Live => rsx! { LivePage {} },
-                Page::Photos => rsx! { PhotosPage {} },
-                Page::Contacts => rsx! { ContactsPage {} },
-                Page::Settings => rsx! { SettingsPage {} },
-                Page::Tablets => rsx! { TabletsPage {} },
-            }
-        }
+    }
+}
+
+fn scroll_to_top() {
+    if let Some(window) = web_sys::window() {
+        window.scroll_to_with_x_and_y(0.0, 0.0);
     }
 }

@@ -205,6 +205,14 @@ pub enum Phase {
 }
 
 impl Phase {
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::Now => "À l’écran maintenant",
+            Self::Later => "À venir",
+            Self::Over => "Passés",
+        }
+    }
+
     pub fn at(now: NaiveDateTime, display: DisplayPeriod) -> Self {
         if display.disappears_at() <= now {
             Self::Over
