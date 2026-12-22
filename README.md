@@ -1,6 +1,8 @@
 # Family tablet
 
-An always-on tablet for a grandparent, managed remotely by the family.
+An always-on tablet that helps a grandparent keep track of the day and stay in touch, managed remotely by the family.
+
+Its user never needs a menu, a password or a physical button: the screen shows the time, the day and what is coming, and one touch on a face calls that person. The interface is in French.
 
 - **On the tablet:** a large clock, the date and part of the day, photos, messages and the agenda. Touching a contact's face starts an audio call to their real phone number.
 - **In the back-end:** a live view of the tablet's screen, photos and how often they change, and messages with the time they appear and the time they disappear.
@@ -11,7 +13,7 @@ Open [docs/mockups/index.html](docs/mockups/index.html) in a browser to see the 
 
 ## Calls
 
-The tablet calls out, and the family does not call it. The expected use is under 2 hours a month, so the plan is a Wi-Fi tablet and a provider billed by the minute, such as Twilio, rather than a SIM card.
+The tablet calls out, and the family does not call it. The plan is a Wi-Fi tablet and a provider billed by the minute, such as Twilio, which costs less than a tablet with a SIM card up to a few hours of calls a month.
 The tablet does not replace a phone for emergency calls: it stops working without power or Wi-Fi.
 
 ## Run

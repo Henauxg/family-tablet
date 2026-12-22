@@ -155,8 +155,10 @@ mod tests {
     #[test]
     fn a_text_is_checked_as_it_is_read() {
         assert_eq!(
-            EventText::try_new("  Bonjour \n Mamie ").unwrap().as_str(),
-            "Bonjour Mamie"
+            EventText::try_new("  Bonjour \n Camille ")
+                .unwrap()
+                .as_str(),
+            "Bonjour Camille"
         );
         assert_eq!(EventText::try_new(" \n "), Err(EventTextError::Empty));
         assert!(EventText::try_new(&"é".repeat(95)).is_ok());
