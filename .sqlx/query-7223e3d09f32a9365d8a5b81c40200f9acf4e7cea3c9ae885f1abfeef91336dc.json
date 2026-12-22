@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM pairing_codes WHERE code_hash = $1 AND expires_at_seconds > $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "7223e3d09f32a9365d8a5b81c40200f9acf4e7cea3c9ae885f1abfeef91336dc"
+}

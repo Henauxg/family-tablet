@@ -8,17 +8,32 @@ edition = "2024"
 publish = false
 
 [workspace.dependencies]
+family_tablet_model = { path = "crates/model" }
+family_tablet_screen = { path = "crates/screen" }
 anyhow = "1"
-axum = "0.8"
-chrono = "0.4"
+argon2 = "0.6"
+axum = { version = "0.8", features = ["ws"] }
+axum-extra = { version = "0.12", features = ["cookie"] }
+chrono = { version = "0.4", features = ["serde"] }
 dioxus = { version = "0.7.10", features = ["web"] }
+getrandom = "0.4"
+gloo-net = "0.7"
 gloo-timers = { version = "0.3", features = ["futures"] }
-tokio = { version = "1", features = ["macros", "net", "rt-multi-thread"] }
-tower-http = { version = "0.6", features = ["fs"] }
+futures-util = "0.3"
+rpassword = "7"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+sqlx = { version = "0.8", default-features = false, features = ["chrono", "macros", "migrate", "runtime-tokio", "sqlite"] }
+tempfile = "3"
+thiserror = "2"
+time = "0.3"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
 tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.6", features = ["fs", "set-header"] }
 tracing = "0.1"
 tracing-subscriber = "0.3"
-web-sys = { version = "0.3", features = ["Location", "UrlSearchParams", "Window"] }
+web-sys = { version = "0.3", features = ["Location", "Storage", "UrlSearchParams", "Window"] }
 
 # The standard's panic lints (docs/standards/rust/implementation.md, "Panics").
 [workspace.lints.clippy]
@@ -30,3 +45,9 @@ unimplemented = "deny"
 unreachable = "deny"
 indexing_slicing = "warn"
 mod_module_files = "deny"
+
+# Without optimization, checking a password takes a second, and the tests check many.
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO tablets (token_hash, paired_at_seconds) VALUES ($1, $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "1120cb69251e526b68f9a2c70696c5ac1ce802246c717443f8680a87ad0c60a7"
+}

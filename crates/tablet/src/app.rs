@@ -1,24 +1,68 @@
 use chrono::{Local, NaiveDateTime, TimeDelta};
 use dioxus::prelude::*;
+use family_tablet_screen::{Call, Contact, Schedule, TabletScreen, sample};
 use gloo_timers::future::TimeoutFuture;
 
-use crate::call::Call;
-use crate::call_screen::CallScreen;
-use crate::contact::Contact;
-use crate::day_part::DayPart;
-use crate::home_screen::HomeScreen;
-use crate::night_screen::NightScreen;
-use crate::{page_parameters, sample};
+use crate::connection::Connection;
+use crate::page_parameters::{self, DataSource};
+use crate::pairing_form::PairingForm;
+use crate::{connection, saved_state};
 
-const STYLE: Asset = asset!("/assets/screen.css");
+const STYLE: Asset = asset!("/assets/page.css");
 const TICK_MILLISECONDS: u32 = 1_000;
 
 #[component]
 pub fn App() -> Element {
+    let source = use_hook(page_parameters::data_source);
+    rsx! {
+        document::Stylesheet { href: STYLE }
+        match source {
+            DataSource::Demo => rsx! { Demo {} },
+            DataSource::Family => rsx! { FamilyTablet {} },
+        }
+    }
+}
+
+#[component]
+fn Demo() -> Element {
+    let schedule = use_hook(|| sample::schedule(Local::now().date_naive()));
+    rsx! { LiveScreen { schedule } }
+}
+
+#[component]
+fn FamilyTablet() -> Element {
+    let mut connection = use_signal(|| match saved_state::load() {
+        Some(state) => Connection::Paired(state),
+        None => Connection::Starting,
+    });
+    let mut follow = use_future(move || connection::follow(connection));
+
+    match connection() {
+        Connection::Starting => rsx! { p { class: "notice", "Connexion…" } },
+        Connection::Unpaired => rsx! {
+            PairingForm {
+                on_paired: move |()| {
+                    connection.set(Connection::Starting);
+                    follow.restart();
+                },
+            }
+        },
+        Connection::Paired(state) => {
+            let schedule = Schedule {
+                events: state.events,
+                ..sample::without_events()
+            };
+            rsx! { LiveScreen { schedule } }
+        }
+    }
+}
+
+/// The screen with its clock running.
+#[component]
+fn LiveScreen(schedule: Schedule) -> Element {
     let offset: TimeDelta = use_hook(|| page_parameters::clock_offset(Local::now().naive_local()));
     let mut now: Signal<NaiveDateTime> = use_signal(|| Local::now().naive_local() + offset);
     let mut call: Signal<Option<Call>> = use_signal(|| None);
-    let schedule = use_hook(|| sample::schedule(now.peek().date()));
 
     use_future(move || async move {
         loop {
@@ -37,18 +81,9 @@ pub fn App() -> Element {
             contact,
             page_parameters::call_outcome(),
             now(),
-        )))
+        )));
     };
-
     rsx! {
-        document::Stylesheet { href: STYLE }
-        document::Meta { name: "viewport", content: "width=device-width, initial-scale=1" }
-        if let Some(call_in_progress) = call() {
-            CallScreen { call: call_in_progress, now: now(), on_end: move |()| call.set(None) }
-        } else if DayPart::at(now().time()) == DayPart::Night {
-            NightScreen { now: now(), schedule: schedule.clone(), on_call }
-        } else {
-            HomeScreen { now: now(), schedule: schedule.clone(), on_call }
-        }
+        TabletScreen { now: now(), schedule, call: call(), on_call, on_end: move |()| call.set(None) }
     }
 }

@@ -1,15 +1,29 @@
 //! The parameters in the page's address, which show the screen in a chosen state.
 
 use chrono::{NaiveDateTime, NaiveTime, TimeDelta};
+use family_tablet_screen::Outcome;
 use web_sys::UrlSearchParams;
 
-use crate::call::Outcome;
-
-/// Starts the page at another time of day, as in `?heure=14:05`.
+/// Shows made-up data, with `?demo`. No connection is needed.
+const DEMO: &str = "demo";
+/// Starts the page at another time of day, as in `?demo&heure=14:05`.
 const TIME: &str = "heure";
-/// Leaves the simulated calls unanswered, with `?reponse=non`.
+/// Leaves the simulated calls unanswered, with `?demo&reponse=non`.
 const ANSWER: &str = "reponse";
 const NO: &str = "non";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DataSource {
+    Demo,
+    Family,
+}
+
+pub fn data_source() -> DataSource {
+    match parameter(DEMO) {
+        Some(_) => DataSource::Demo,
+        None => DataSource::Family,
+    }
+}
 
 /// How far the page's clock is from the real one: zero without the parameter.
 pub fn clock_offset(now: NaiveDateTime) -> TimeDelta {

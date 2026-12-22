@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT members.name FROM sessions JOIN members ON members.id = sessions.member_id\n             WHERE token_hash = $1 AND expires_at_seconds > $2",
+  "describe": {
+    "columns": [
+      {
+        "name": "name",
+        "ordinal": 0,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "287cf1fa618dec746968beadbb454c8f23ee84b49a8e111b4d0bbc8106c8bf3f"
+}

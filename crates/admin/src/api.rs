@@ -1,0 +1,101 @@
+//! The requests to the server.
+
+use family_tablet_model::{
+    Credentials, Event, EventDraft, EventId, Member, PairingCode, Tablet, TabletId, paths,
+};
+use gloo_net::http::{Request, RequestBuilder, Response};
+use serde::Serialize;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ApiError {
+    SignedOut,
+    TooManyAttempts,
+    Refused,
+    Unreachable,
+}
+
+impl ApiError {
+    pub fn message(self) -> &'static str {
+        match self {
+            Self::SignedOut => "Vous n’êtes plus connecté.",
+            Self::TooManyAttempts => "Trop d’essais. Réessayez dans 15 minutes.",
+            Self::Refused => "Le serveur a refusé. Rechargez la page et réessayez.",
+            Self::Unreachable => "Le serveur ne répond pas. Rien n’a été enregistré.",
+        }
+    }
+}
+
+pub async fn current_member() -> Result<Member, ApiError> {
+    read(send(Request::get(paths::SESSION)).await?).await
+}
+
+pub async fn sign_in(credentials: &Credentials) -> Result<Member, ApiError> {
+    read(send_json(Request::post(paths::SESSION), credentials).await?).await
+}
+
+pub async fn sign_out() -> Result<(), ApiError> {
+    send(Request::delete(paths::SESSION)).await.map(drop)
+}
+
+pub async fn events() -> Result<Vec<Event>, ApiError> {
+    read(send(Request::get(paths::EVENTS)).await?).await
+}
+
+pub async fn add_event(draft: &EventDraft) -> Result<(), ApiError> {
+    send_json(Request::post(paths::EVENTS), draft)
+        .await
+        .map(drop)
+}
+
+pub async fn update_event(id: EventId, draft: &EventDraft) -> Result<(), ApiError> {
+    send_json(
+        Request::put(&format!("{}/{}", paths::EVENTS, id.get())),
+        draft,
+    )
+    .await
+    .map(drop)
+}
+
+pub async fn remove_event(id: EventId) -> Result<(), ApiError> {
+    send(Request::delete(&format!("{}/{}", paths::EVENTS, id.get())))
+        .await
+        .map(drop)
+}
+
+pub async fn tablets() -> Result<Vec<Tablet>, ApiError> {
+    read(send(Request::get(paths::TABLETS)).await?).await
+}
+
+pub async fn create_pairing_code() -> Result<PairingCode, ApiError> {
+    read(send(Request::post(paths::PAIRING_CODE)).await?).await
+}
+
+pub async fn remove_tablet(id: TabletId) -> Result<(), ApiError> {
+    send(Request::delete(&format!("{}/{}", paths::TABLETS, id.get())))
+        .await
+        .map(drop)
+}
+
+async fn send(request: RequestBuilder) -> Result<Response, ApiError> {
+    check(request.send().await)
+}
+
+async fn send_json(request: RequestBuilder, body: &impl Serialize) -> Result<Response, ApiError> {
+    let request = request.json(body).map_err(|_| ApiError::Refused)?;
+    check(request.send().await)
+}
+
+fn check(answer: Result<Response, gloo_net::Error>) -> Result<Response, ApiError> {
+    let answer = answer.map_err(|_| ApiError::Unreachable)?;
+    match answer.status() {
+        200..300 => Ok(answer),
+        401 => Err(ApiError::SignedOut),
+        429 => Err(ApiError::TooManyAttempts),
+        400..500 => Err(ApiError::Refused),
+        _ => Err(ApiError::Unreachable),
+    }
+}
+
+async fn read<T: serde::de::DeserializeOwned>(answer: Response) -> Result<T, ApiError> {
+    answer.json().await.map_err(|_| ApiError::Unreachable)
+}

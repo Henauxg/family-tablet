@@ -1,0 +1,5 @@
+[application]
+name = "family_tablet_admin"
+
+[web.app]
+title = "Tablette de la famille"

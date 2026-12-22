@@ -1,12 +1,13 @@
 use chrono::{NaiveDate, NaiveDateTime};
 use dioxus::prelude::*;
+use family_tablet_model::Event;
 
 use crate::clock_face::ClockFace;
 use crate::contact::Contact;
 use crate::contact_bar::ContactBar;
 use crate::day_part::DayPart;
 use crate::french;
-use crate::schedule::{AgendaEntry, Message, Panel, Photo, Schedule};
+use crate::schedule::{Panel, Photo, Schedule};
 
 const SUN: Asset = asset!("/assets/sun.svg");
 const MOON: Asset = asset!("/assets/moon.svg");
@@ -35,8 +36,8 @@ pub fn HomeScreen(
             }
             section { class: "panel",
                 match schedule.panel_at(now) {
-                    Panel::Message(message) => message_panel(message, now.date()),
-                    Panel::Agenda(entries) => agenda_panel(entries, now.date()),
+                    Panel::Message(message) => message_panel(message, &schedule.contacts, now.date()),
+                    Panel::Agenda(entries) => agenda_panel(&entries, now.date()),
                     Panel::Photo(photo) => photo_panel(photo),
                     Panel::Empty => rsx! {},
                 }
@@ -46,34 +47,36 @@ pub fn HomeScreen(
     }
 }
 
-fn message_panel(message: &Message, today: NaiveDate) -> Element {
-    let day = french::relative_day(message.event_time.date(), today);
-    let time = french::time(message.event_time.time());
-    let author = &message.author;
+fn message_panel(event: &Event, contacts: &[Contact], today: NaiveDate) -> Element {
+    let day = french::relative_day(event.draft.time.date(), today);
+    let time = french::time(event.draft.time.time());
+    let author = contacts.iter().find(|contact| contact.name == event.author);
     rsx! {
         div { class: "message",
             h1 { "{day} à {time}" }
-            p { "{message.text}" }
+            p { "{event.draft.text.as_str()}" }
             footer {
-                img { class: "face", src: author.face, alt: "" }
-                "Message de {author.name}"
+                if let Some(author) = author {
+                    img { class: "face", src: author.face, alt: "" }
+                }
+                "Message de {event.author}"
             }
         }
     }
 }
 
-fn agenda_panel(entries: &[AgendaEntry], today: NaiveDate) -> Element {
-    let days = entries.chunk_by(|a, b| a.date == b.date);
+fn agenda_panel(events: &[&Event], today: NaiveDate) -> Element {
+    let days = events.chunk_by(|a, b| a.draft.time.date() == b.draft.time.date());
     rsx! {
         div { class: "agenda",
             for day in days {
                 if let Some(first) = day.first() {
-                    h1 { "{french::relative_day(first.date, today)}" }
+                    h1 { "{french::relative_day(first.draft.time.date(), today)}" }
                 }
-                for entry in day {
+                for event in day {
                     div { class: "entry",
-                        b { "{french::time(entry.time)}" }
-                        span { "{entry.text}" }
+                        b { "{french::time(event.draft.time.time())}" }
+                        span { "{event.draft.text.as_str()}" }
                     }
                 }
             }

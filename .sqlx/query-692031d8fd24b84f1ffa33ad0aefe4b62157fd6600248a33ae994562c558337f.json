@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT\n    id,\n    author,\n    text,\n    time AS \"time: NaiveDateTime\",\n    appears_at AS \"appears_at: NaiveDateTime\",\n    disappears_at AS \"disappears_at: NaiveDateTime\"\nFROM events\nWHERE MAX(time, disappears_at) >= $1\nORDER BY time, id\n",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Integer"
+      },
+      {
+        "name": "author",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "text",
+        "ordinal": 2,
+        "type_info": "Text"
+      },
+      {
+        "name": "time: NaiveDateTime",
+        "ordinal": 3,
+        "type_info": "Text"
+      },
+      {
+        "name": "appears_at: NaiveDateTime",
+        "ordinal": 4,
+        "type_info": "Text"
+      },
+      {
+        "name": "disappears_at: NaiveDateTime",
+        "ordinal": 5,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "692031d8fd24b84f1ffa33ad0aefe4b62157fd6600248a33ae994562c558337f"
+}

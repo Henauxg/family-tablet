@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE events SET text = $1, time = $2, appears_at = $3, disappears_at = $4\n             WHERE id = $5",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "bff96c3ab2f771db71bc0c990a2e03ea2f5082e3eb9f1f197e62683b235a2405"
+}

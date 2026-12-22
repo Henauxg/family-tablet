@@ -1,0 +1,21 @@
+html, body, #main { height: 100%; }
+body { margin: 0; overflow: hidden; background: #000; font-family: "Segoe UI", Roboto, system-ui, sans-serif; }
+.notice { margin: 0; padding: 2rem; color: #9aa5b1; }
+.pairing {
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 1rem;
+  background: #f6f8f9;
+  color: #16212c;
+  font-size: 1.25rem;
+  text-align: center;
+}
+.pairing h1, .pairing p { margin: 0; }
+.pairing p { color: #a3161b; font-weight: 700; }
+.pairing input { width: 11ch; padding: .6rem; border: 2px solid #6b7a86; border-radius: .6rem; font: 700 2rem/1.2 ui-monospace, Consolas, monospace; text-align: center; text-transform: uppercase; }
+.pairing button { padding: .9rem 2rem; border: 0; border-radius: .6rem; background: #0f6168; color: #fff; font: inherit; font-weight: 700; }

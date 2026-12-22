@@ -1,6 +1,6 @@
 //! Dates and times in French words.
 
-use chrono::{Datelike, NaiveDate, NaiveTime, Timelike, Weekday};
+use chrono::{Datelike, NaiveDate, NaiveDateTime, NaiveTime, Timelike, Weekday};
 
 pub fn weekday(date: NaiveDate) -> &'static str {
     match date.weekday() {
@@ -55,6 +55,16 @@ pub fn relative_day(date: NaiveDate, today: NaiveDate) -> String {
     }
 }
 
+/// A moment as seen from `today`, such as `17 h`, or `mercredi 23 décembre à 10 h`.
+pub fn moment(moment: NaiveDateTime, today: NaiveDate) -> String {
+    let (date, time) = (moment.date(), time(moment.time()));
+    if date == today {
+        time
+    } else {
+        format!("{} {} à {time}", weekday(date), day_and_month(date))
+    }
+}
+
 fn capitalized(word: &str) -> String {
     let mut letters = word.chars();
     match letters.next() {
@@ -82,6 +92,14 @@ mod tests {
     fn times_read_in_french() {
         assert_eq!(time(NaiveTime::from_hms_opt(15, 0, 0).unwrap()), "15 h");
         assert_eq!(time(NaiveTime::from_hms_opt(9, 5, 0).unwrap()), "9 h 05");
+    }
+
+    #[test]
+    fn a_moment_names_its_day_unless_it_is_today() {
+        let today = date(2026, 12, 22);
+        assert_eq!(moment(today.and_hms_opt(17, 0, 0).unwrap(), today), "17 h");
+        let tomorrow = date(2026, 12, 23).and_hms_opt(10, 30, 0).unwrap();
+        assert_eq!(moment(tomorrow, today), "mercredi 23 décembre à 10 h 30");
     }
 
     #[test]

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO pairing_codes (code_hash, expires_at_seconds) VALUES ($1, $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "708aca9e1696187731f5fe9a43b29b1db8535ce6459a13c3ac7621bfa5dfe0ed"
+}

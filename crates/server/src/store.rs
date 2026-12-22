@@ -1,0 +1,331 @@
+use std::path::Path;
+
+use chrono::{DateTime, NaiveDateTime, Utc};
+use family_tablet_model::{
+    DisplayPeriod, DisplayPeriodError, Event, EventDraft, EventId, EventText, EventTextError,
+    Tablet, TabletId,
+};
+use sqlx::SqlitePool;
+use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode};
+use thiserror::Error;
+
+use crate::secret::SecretHash;
+
+/// The database.
+#[derive(Debug, Clone)]
+pub struct Store {
+    pool: SqlitePool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct MemberId(u32);
+
+pub struct StoredMember {
+    pub id: MemberId,
+    pub name: String,
+    pub password_hash: String,
+}
+
+#[derive(Debug, Error)]
+pub enum StoreError {
+    #[error("the database failed: {0}")]
+    Database(#[from] sqlx::Error),
+    #[error("the database cannot be updated: {0}")]
+    Migration(#[from] sqlx::migrate::MigrateError),
+    #[error("the database holds an ID out of range: {0}")]
+    Id(#[from] std::num::TryFromIntError),
+    #[error("the database holds a time out of range")]
+    Time,
+    #[error("the database holds a bad text: {0}")]
+    Text(#[from] EventTextError),
+    #[error("the database holds a bad period: {0}")]
+    Period(#[from] DisplayPeriodError),
+}
+
+struct EventRow {
+    id: i64,
+    author: String,
+    text: String,
+    time: NaiveDateTime,
+    appears_at: NaiveDateTime,
+    disappears_at: NaiveDateTime,
+}
+
+impl TryFrom<EventRow> for Event {
+    type Error = StoreError;
+
+    fn try_from(row: EventRow) -> Result<Self, StoreError> {
+        Ok(Self {
+            id: EventId::new(u32::try_from(row.id)?),
+            author: row.author,
+            draft: EventDraft {
+                text: EventText::try_new(&row.text)?,
+                time: row.time,
+                display: DisplayPeriod::try_new(row.appears_at, row.disappears_at)?,
+            },
+        })
+    }
+}
+
+impl Store {
+    pub async fn open(path: &Path) -> Result<Self, StoreError> {
+        let options = SqliteConnectOptions::new()
+            .filename(path)
+            .create_if_missing(true)
+            .journal_mode(SqliteJournalMode::Wal);
+        let pool = SqlitePool::connect_with(options).await?;
+        sqlx::migrate!().run(&pool).await?;
+        Ok(Self { pool })
+    }
+
+    pub async fn has_no_member(&self) -> Result<bool, StoreError> {
+        let count = sqlx::query_scalar!("SELECT COUNT(*) FROM members").fetch_one(&self.pool);
+        Ok(count.await? == 0)
+    }
+
+    pub async fn member(&self, name: &str) -> Result<Option<StoredMember>, StoreError> {
+        let row = sqlx::query!(
+            "SELECT id, name, password_hash FROM members WHERE name = $1",
+            name
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        row.map(|row| {
+            Ok(StoredMember {
+                id: MemberId(u32::try_from(row.id)?),
+                name: row.name,
+                password_hash: row.password_hash,
+            })
+        })
+        .transpose()
+    }
+
+    pub async fn add_member(&self, name: &str, password_hash: &str) -> Result<(), StoreError> {
+        sqlx::query!(
+            "INSERT INTO members (name, password_hash) VALUES ($1, $2)",
+            name,
+            password_hash
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    /// Changes the password, and ends every session opened with the old one.
+    pub async fn set_password(&self, name: &str, password_hash: &str) -> Result<(), StoreError> {
+        let mut transaction = self.pool.begin().await?;
+        sqlx::query!(
+            "UPDATE members SET password_hash = $1 WHERE name = $2",
+            password_hash,
+            name
+        )
+        .execute(&mut *transaction)
+        .await?;
+        sqlx::query!(
+            "DELETE FROM sessions WHERE member_id IN (SELECT id FROM members WHERE name = $1)",
+            name
+        )
+        .execute(&mut *transaction)
+        .await?;
+        transaction.commit().await?;
+        Ok(())
+    }
+
+    pub async fn remove_member(&self, name: &str) -> Result<bool, StoreError> {
+        let deletion = sqlx::query!("DELETE FROM members WHERE name = $1", name)
+            .execute(&self.pool)
+            .await?;
+        Ok(deletion.rows_affected() > 0)
+    }
+
+    pub async fn add_session(
+        &self,
+        member: MemberId,
+        token: &SecretHash,
+        now: DateTime<Utc>,
+        expires_at: DateTime<Utc>,
+    ) -> Result<(), StoreError> {
+        let now = now.timestamp();
+        sqlx::query!("DELETE FROM sessions WHERE expires_at_seconds <= $1", now)
+            .execute(&self.pool)
+            .await?;
+        let (token, expires_at) = (token.as_bytes(), expires_at.timestamp());
+        sqlx::query!(
+            "INSERT INTO sessions (token_hash, member_id, expires_at_seconds) VALUES ($1, $2, $3)",
+            token,
+            member.0,
+            expires_at
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    /// The name of the member whose session it is.
+    pub async fn session_member(
+        &self,
+        token: &SecretHash,
+        now: DateTime<Utc>,
+    ) -> Result<Option<String>, StoreError> {
+        let (token, now) = (token.as_bytes(), now.timestamp());
+        let name = sqlx::query_scalar!(
+            "SELECT members.name FROM sessions JOIN members ON members.id = sessions.member_id
+             WHERE token_hash = $1 AND expires_at_seconds > $2",
+            token,
+            now
+        );
+        Ok(name.fetch_optional(&self.pool).await?)
+    }
+
+    pub async fn remove_session(&self, token: &SecretHash) -> Result<(), StoreError> {
+        let token = token.as_bytes();
+        sqlx::query!("DELETE FROM sessions WHERE token_hash = $1", token)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    /// The events, by time, that were still on screen or to come after `since`.
+    pub async fn events_since(&self, since: NaiveDateTime) -> Result<Vec<Event>, StoreError> {
+        let rows = sqlx::query_file_as!(EventRow, "src/store_events_since.sql", since)
+            .fetch_all(&self.pool)
+            .await?;
+        rows.into_iter().map(Event::try_from).collect()
+    }
+
+    pub async fn add_event(&self, author: &str, draft: &EventDraft) -> Result<(), StoreError> {
+        let text = draft.text.as_str();
+        let (appears_at, disappears_at) =
+            (draft.display.appears_at(), draft.display.disappears_at());
+        sqlx::query!(
+            "INSERT INTO events (author, text, time, appears_at, disappears_at)
+             VALUES ($1, $2, $3, $4, $5)",
+            author,
+            text,
+            draft.time,
+            appears_at,
+            disappears_at
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn update_event(&self, id: EventId, draft: &EventDraft) -> Result<bool, StoreError> {
+        let (id, text) = (id.get(), draft.text.as_str());
+        let (appears_at, disappears_at) =
+            (draft.display.appears_at(), draft.display.disappears_at());
+        let update = sqlx::query!(
+            "UPDATE events SET text = $1, time = $2, appears_at = $3, disappears_at = $4
+             WHERE id = $5",
+            text,
+            draft.time,
+            appears_at,
+            disappears_at,
+            id
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(update.rows_affected() > 0)
+    }
+
+    pub async fn remove_event(&self, id: EventId) -> Result<bool, StoreError> {
+        let id = id.get();
+        let deletion = sqlx::query!("DELETE FROM events WHERE id = $1", id)
+            .execute(&self.pool)
+            .await?;
+        Ok(deletion.rows_affected() > 0)
+    }
+
+    /// Makes `code` the only code that connects a tablet.
+    pub async fn set_pairing_code(
+        &self,
+        code: &SecretHash,
+        expires_at: DateTime<Utc>,
+    ) -> Result<(), StoreError> {
+        let (code, expires_at) = (code.as_bytes(), expires_at.timestamp());
+        let mut transaction = self.pool.begin().await?;
+        sqlx::query!("DELETE FROM pairing_codes")
+            .execute(&mut *transaction)
+            .await?;
+        sqlx::query!(
+            "INSERT INTO pairing_codes (code_hash, expires_at_seconds) VALUES ($1, $2)",
+            code,
+            expires_at
+        )
+        .execute(&mut *transaction)
+        .await?;
+        transaction.commit().await?;
+        Ok(())
+    }
+
+    /// Connects a tablet and uses up the code. It returns `false` when the code is not valid.
+    pub async fn pair_tablet(
+        &self,
+        code: &SecretHash,
+        token: &SecretHash,
+        now: DateTime<Utc>,
+    ) -> Result<bool, StoreError> {
+        let (code, token, now) = (code.as_bytes(), token.as_bytes(), now.timestamp());
+        let mut transaction = self.pool.begin().await?;
+        let used = sqlx::query!(
+            "DELETE FROM pairing_codes WHERE code_hash = $1 AND expires_at_seconds > $2",
+            code,
+            now
+        )
+        .execute(&mut *transaction)
+        .await?;
+        if used.rows_affected() == 0 {
+            return Ok(false);
+        }
+        sqlx::query!(
+            "INSERT INTO tablets (token_hash, paired_at_seconds) VALUES ($1, $2)",
+            token,
+            now
+        )
+        .execute(&mut *transaction)
+        .await?;
+        transaction.commit().await?;
+        Ok(true)
+    }
+
+    pub async fn tablets(&self) -> Result<Vec<Tablet>, StoreError> {
+        let rows = sqlx::query!("SELECT id, paired_at_seconds FROM tablets ORDER BY id")
+            .fetch_all(&self.pool)
+            .await?;
+        rows.into_iter()
+            .map(|row| {
+                let paired_at = DateTime::from_timestamp(row.paired_at_seconds, 0);
+                Ok(Tablet {
+                    id: TabletId::new(u32::try_from(row.id)?),
+                    paired_at: paired_at.ok_or(StoreError::Time)?,
+                })
+            })
+            .collect()
+    }
+
+    pub async fn tablet_with_token(
+        &self,
+        token: &SecretHash,
+    ) -> Result<Option<TabletId>, StoreError> {
+        let token = token.as_bytes();
+        let id = sqlx::query_scalar!("SELECT id FROM tablets WHERE token_hash = $1", token)
+            .fetch_optional(&self.pool)
+            .await?;
+        Ok(id.map(u32::try_from).transpose()?.map(TabletId::new))
+    }
+
+    pub async fn has_tablet(&self, id: TabletId) -> Result<bool, StoreError> {
+        let id = id.get();
+        let found = sqlx::query_scalar!("SELECT id FROM tablets WHERE id = $1", id);
+        Ok(found.fetch_optional(&self.pool).await?.is_some())
+    }
+
+    pub async fn remove_tablet(&self, id: TabletId) -> Result<bool, StoreError> {
+        let id = id.get();
+        let deletion = sqlx::query!("DELETE FROM tablets WHERE id = $1", id)
+            .execute(&self.pool)
+            .await?;
+        Ok(deletion.rows_affected() > 0)
+    }
+}

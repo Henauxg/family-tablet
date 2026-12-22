@@ -1,5 +1,5 @@
 [package]
-name = "family_tablet_screen"
+name = "family_tablet_page"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
@@ -7,7 +7,12 @@ publish.workspace = true
 [dependencies]
 chrono.workspace = true
 dioxus.workspace = true
+family_tablet_model.workspace = true
+family_tablet_screen.workspace = true
+futures-util.workspace = true
+gloo-net.workspace = true
 gloo-timers.workspace = true
+serde_json.workspace = true
 web-sys.workspace = true
 
 [lints]

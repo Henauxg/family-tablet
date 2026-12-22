@@ -1,0 +1,151 @@
+use std::fs;
+use std::io::{self, IsTerminal};
+
+use anyhow::{Context, bail, ensure};
+use tokio::net::TcpListener;
+
+use crate::app::App;
+use crate::config::{Config, Transport};
+use crate::store::Store;
+use crate::{password, routes};
+
+const ADD_MEMBER: &str = "add-member";
+const SET_PASSWORD: &str = "set-password";
+const REMOVE_MEMBER: &str = "remove-member";
+const DATABASE_FILE: &str = "family-tablet.db";
+const MAX_NAME_CHARACTERS: usize = 40;
+
+/// What the program is asked to do, from its arguments.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Command {
+    Serve,
+    AddMember { name: String },
+    SetPassword { name: String },
+    RemoveMember { name: String },
+}
+
+impl Command {
+    pub fn parse(arguments: impl Iterator<Item = String>) -> anyhow::Result<Self> {
+        let arguments: Vec<String> = arguments.collect();
+        let words: Vec<&str> = arguments.iter().map(String::as_str).collect();
+        match words.as_slice() {
+            [] => Ok(Self::Serve),
+            [ADD_MEMBER, name] => Ok(Self::AddMember {
+                name: member_name(name)?,
+            }),
+            [SET_PASSWORD, name] => Ok(Self::SetPassword {
+                name: member_name(name)?,
+            }),
+            [REMOVE_MEMBER, name] => Ok(Self::RemoveMember {
+                name: member_name(name)?,
+            }),
+            _ => bail!(
+                "expected no argument to start the server, or one of: \
+                 `{ADD_MEMBER} <name>`, `{SET_PASSWORD} <name>`, `{REMOVE_MEMBER} <name>`"
+            ),
+        }
+    }
+
+    pub async fn run(self, config: Config) -> anyhow::Result<()> {
+        fs::create_dir_all(&config.data_folder)
+            .with_context(|| format!("cannot create {}", config.data_folder.display()))?;
+        let store = Store::open(&config.data_folder.join(DATABASE_FILE)).await?;
+        match self {
+            Self::Serve => serve(config, store).await,
+            Self::AddMember { name } => {
+                ensure!(
+                    store.member(&name).await?.is_none(),
+                    "{name} already has an account"
+                );
+                store
+                    .add_member(&name, &password::hash(&ask_password()?)?)
+                    .await?;
+                println!("{name} can now sign in.");
+                Ok(())
+            }
+            Self::SetPassword { name } => {
+                ensure!(
+                    store.member(&name).await?.is_some(),
+                    "{name} has no account"
+                );
+                store
+                    .set_password(&name, &password::hash(&ask_password()?)?)
+                    .await?;
+                println!("The password of {name} is changed, and {name} is signed out everywhere.");
+                Ok(())
+            }
+            Self::RemoveMember { name } => {
+                ensure!(store.remove_member(&name).await?, "{name} has no account");
+                println!("{name} can no longer sign in.");
+                Ok(())
+            }
+        }
+    }
+}
+
+async fn serve(config: Config, store: Store) -> anyhow::Result<()> {
+    if config.transport == Transport::HttpAllowed {
+        tracing::warn!("passwords and photos can be read on the network: use HTTP for tests only");
+    }
+    if store.has_no_member().await? {
+        tracing::warn!("nobody can sign in yet: add someone with `{ADD_MEMBER} <name>`");
+    }
+    let address = config.address;
+    let listener = TcpListener::bind(address)
+        .await
+        .with_context(|| format!("cannot listen on {address}"))?;
+    tracing::info!("listening on http://{address}");
+    let app = App::try_new(store, config.transport)?;
+    axum::serve(listener, routes::router(app, &config.web_folder))
+        .await
+        .context("the server stopped")
+}
+
+fn member_name(text: &str) -> anyhow::Result<String> {
+    let name = text.trim();
+    ensure!(!name.is_empty(), "the name is empty");
+    ensure!(
+        name.chars().count() <= MAX_NAME_CHARACTERS,
+        "the name is too long"
+    );
+    Ok(name.to_owned())
+}
+
+/// Asks for a new password, without showing it. Never an argument, which other programs can read.
+fn ask_password() -> anyhow::Result<String> {
+    let password = if io::stdin().is_terminal() {
+        let password = rpassword::prompt_password("Password: ")?;
+        ensure!(
+            password == rpassword::prompt_password("Again: ")?,
+            "the two passwords differ"
+        );
+        password
+    } else {
+        let mut line = String::new();
+        io::stdin().read_line(&mut line)?;
+        line.trim_end_matches(['\r', '\n']).to_owned()
+    };
+    password::check_strength(&password)?;
+    Ok(password)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(words: &[&str]) -> anyhow::Result<Command> {
+        Command::parse(words.iter().map(|&word| word.to_owned()))
+    }
+
+    #[test]
+    fn commands_are_read_from_the_arguments() {
+        assert_eq!(parse(&[]).unwrap(), Command::Serve);
+        let add = Command::AddMember {
+            name: "Marie".to_owned(),
+        };
+        assert_eq!(parse(&["add-member", " Marie "]).unwrap(), add);
+        assert!(parse(&["add-member"]).is_err());
+        assert!(parse(&["add-member", " "]).is_err());
+        assert!(parse(&["unknown"]).is_err());
+    }
+}

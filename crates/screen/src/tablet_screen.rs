@@ -1,0 +1,35 @@
+use chrono::NaiveDateTime;
+use dioxus::prelude::*;
+
+use crate::call::Call;
+use crate::call_screen::CallScreen;
+use crate::contact::Contact;
+use crate::day_part::DayPart;
+use crate::home_screen::HomeScreen;
+use crate::night_screen::NightScreen;
+use crate::schedule::Schedule;
+
+const STYLE: Asset = asset!("/assets/screen.css");
+
+/// The whole screen. It fills its container and scales to its size.
+#[component]
+pub fn TabletScreen(
+    now: NaiveDateTime,
+    schedule: Schedule,
+    call: Option<Call>,
+    on_call: EventHandler<Contact>,
+    on_end: EventHandler<()>,
+) -> Element {
+    rsx! {
+        document::Stylesheet { href: STYLE }
+        div { class: "tablet",
+            if let Some(call) = call {
+                CallScreen { call, now, on_end }
+            } else if DayPart::at(now.time()) == DayPart::Night {
+                NightScreen { now, schedule, on_call }
+            } else {
+                HomeScreen { now, schedule, on_call }
+            }
+        }
+    }
+}

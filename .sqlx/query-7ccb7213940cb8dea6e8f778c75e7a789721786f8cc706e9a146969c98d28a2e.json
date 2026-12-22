@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE members SET password_hash = $1 WHERE name = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "7ccb7213940cb8dea6e8f778c75e7a789721786f8cc706e9a146969c98d28a2e"
+}
