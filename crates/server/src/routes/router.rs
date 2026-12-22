@@ -120,7 +120,7 @@ mod tests {
 
     const PASSWORD: &str = "four random words here";
     const SIGN_IN: &str = r#"{"name":"marie","password":"four random words here"}"#;
-    const EVENT: &str = r#"{"text":"Bonjour","time":"2999-12-22T15:00:00","display":{"appears_at":"2999-12-22T12:00:00","disappears_at":"2999-12-22T17:00:00"}}"#;
+    const EVENT: &str = r#"{"text":"Bonjour","day":"2999-12-22","display":{"appears_at":"2999-12-22T12:00:00","disappears_at":"2999-12-22T17:00:00"}}"#;
     const CONTACT: &str = r#"{"name":"Marie","member":1}"#;
     const SETTINGS: &str = r#"{"photo_interval":60,"night_calls":"Hidden"}"#;
     const OWN_ORIGIN: &str = "https://tablet.example";

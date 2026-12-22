@@ -19,6 +19,7 @@ mod photos_page;
 mod saved_settings;
 mod settings_page;
 mod sign_in_page;
+mod stay;
 mod tablet_title;
 mod tablets_page;
 

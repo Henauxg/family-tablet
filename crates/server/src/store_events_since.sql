@@ -2,9 +2,9 @@ SELECT
     id,
     author,
     text,
-    time AS "time: NaiveDateTime",
+    day AS "day: NaiveDate",
     appears_at AS "appears_at: NaiveDateTime",
     disappears_at AS "disappears_at: NaiveDateTime"
 FROM events
-WHERE MAX(time, disappears_at) >= $1
-ORDER BY time, id
+WHERE MAX(day, disappears_at) >= $1
+ORDER BY day, appears_at, id

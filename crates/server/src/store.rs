@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use chrono::{DateTime, NaiveDateTime, Utc};
+use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
 use family_tablet_model::{
     Caption, CaptionTooLong, Contact, ContactDraft, ContactId, ContactName, ContactNameError,
     DisplayPeriod, DisplayPeriodError, Event, EventDraft, EventId, EventText, EventTextError,
@@ -69,7 +69,7 @@ struct EventRow {
     id: i64,
     author: String,
     text: String,
-    time: NaiveDateTime,
+    day: NaiveDate,
     appears_at: NaiveDateTime,
     disappears_at: NaiveDateTime,
 }
@@ -83,7 +83,7 @@ impl TryFrom<EventRow> for Event {
             author: row.author,
             draft: EventDraft {
                 text: EventText::try_new(&row.text)?,
-                time: row.time,
+                day: row.day,
                 display: DisplayPeriod::try_new(row.appears_at, row.disappears_at)?,
             },
         })
@@ -243,7 +243,7 @@ impl Store {
         Ok(())
     }
 
-    /// The events, by time, that were still on screen or to come after `since`.
+    /// The events, by day, that were still on screen or to come after `since`.
     pub async fn events_since(&self, since: NaiveDateTime) -> Result<Vec<Event>, StoreError> {
         let rows = sqlx::query_file_as!(EventRow, "src/store_events_since.sql", since)
             .fetch_all(&self.pool)
@@ -256,11 +256,11 @@ impl Store {
         let (appears_at, disappears_at) =
             (draft.display.appears_at(), draft.display.disappears_at());
         sqlx::query!(
-            "INSERT INTO events (author, text, time, appears_at, disappears_at)
+            "INSERT INTO events (author, text, day, appears_at, disappears_at)
              VALUES ($1, $2, $3, $4, $5)",
             author,
             text,
-            draft.time,
+            draft.day,
             appears_at,
             disappears_at
         )
@@ -274,10 +274,10 @@ impl Store {
         let (appears_at, disappears_at) =
             (draft.display.appears_at(), draft.display.disappears_at());
         let update = sqlx::query!(
-            "UPDATE events SET text = $1, time = $2, appears_at = $3, disappears_at = $4
+            "UPDATE events SET text = $1, day = $2, appears_at = $3, disappears_at = $4
              WHERE id = $5",
             text,
-            draft.time,
+            draft.day,
             appears_at,
             disappears_at,
             id

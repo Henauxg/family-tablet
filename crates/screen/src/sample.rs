@@ -51,10 +51,10 @@ pub fn events(today: NaiveDate) -> Vec<Event> {
             today,
             0,
             15,
-            "Marie vient te voir. On prendra une douche, puis on dînera ensemble.",
+            "Marie vient te voir à 15 h. On prendra une douche, puis on dînera ensemble.",
         ),
-        event(today, 1, 10, "L’infirmière passe"),
-        event(today, 1, 16, "Marie t’apporte les courses"),
+        event(today, 1, 10, "L’infirmière passe à 10 h"),
+        event(today, 1, 16, "Marie t’apporte les courses à 16 h"),
         event(today, 2, 18, "Dîner chez Marie. On vient te chercher."),
     ];
     events.into_iter().flatten().collect()
@@ -71,7 +71,7 @@ fn event(today: NaiveDate, days: i64, hour: i64, text: &str) -> Option<Event> {
         author: NAME.to_owned(),
         draft: EventDraft {
             text,
-            time,
+            day: time.date(),
             display,
         },
     })

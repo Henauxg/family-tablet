@@ -19,7 +19,7 @@ const AGENDA_DAYS: TimeDelta = TimeDelta::days(7);
 #[derive(Debug, Clone, PartialEq)]
 pub struct Schedule {
     pub contacts: Vec<Contact>,
-    /// By time.
+    /// By day.
     pub events: Vec<Event>,
     pub photos: Vec<ScreenPhoto>,
     pub photo_interval: PhotoInterval,
@@ -125,7 +125,7 @@ impl Schedule {
         self.events
             .iter()
             .filter(|event| {
-                let date = event.draft.time.date();
+                let date = event.draft.day;
                 date > today && date - today < AGENDA_DAYS
             })
             .take(AGENDA_LENGTH)
@@ -189,7 +189,7 @@ mod tests {
             panic!("the evening shows the agenda");
         };
         assert_eq!(agenda.len(), 3);
-        assert!(agenda.iter().all(|event| event.draft.time.date() > today()));
+        assert!(agenda.iter().all(|event| event.draft.day > today()));
     }
 
     #[test]

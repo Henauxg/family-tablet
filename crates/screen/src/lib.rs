@@ -16,6 +16,7 @@ mod tablet_screen;
 
 pub use call::Call;
 pub use contact::{Contact, Face};
+pub use day_part::DayPart;
 pub use message_panel::MessagePanel;
 pub use schedule::Schedule;
 pub use tablet_screen::{STYLE, TabletScreen};

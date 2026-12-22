@@ -43,8 +43,7 @@ fn EventRow(
     let mut is_confirming = use_signal(|| false);
     let today = Local::now().date_naive();
     let draft = &event.draft;
-    let day = french::relative_day(draft.time.date(), today);
-    let time = french::time(draft.time.time());
+    let day = french::relative_day(draft.day, today);
     let start = french::moment(draft.display.appears_at(), today);
     let end = french::moment(
         draft.display.disappears_at(),
@@ -54,7 +53,7 @@ fn EventRow(
     rsx! {
         article { class: "card event",
             div {
-                h3 { "{day} à {time}" }
+                h3 { "{day}" }
                 p { "{draft.text.as_str()}" }
                 p { class: "hint", "Affiché : {start}, jusqu’à {end}. Écrit par {event.author}." }
             }

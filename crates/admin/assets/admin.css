@@ -15,6 +15,7 @@ body { margin: 0; background: #f6f8f9; color: var(--ink); font: 1rem/1.4 "Segoe 
 .card h2, .events h2 { margin: 0 0 .75rem; font-size: 1.25rem; }
 .card label { display: block; margin-bottom: .25rem; font-weight: 700; }
 .card input, .card select, .card textarea { box-sizing: border-box; width: 100%; margin-bottom: .75rem; padding: .65rem .75rem; border: 1px solid #7d8b96; border-radius: .5rem; background: #fff; color: inherit; font: inherit; }
+.card input[aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
 .card textarea { margin-bottom: .25rem; resize: vertical; }
 .card button { padding: .65rem 1rem; border: 1px solid #7d8b96; border-radius: .5rem; background: #fff; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 .card button:hover { background: #eef2f4; }
@@ -40,9 +41,6 @@ body { margin: 0; background: #f6f8f9; color: var(--ink); font: 1rem/1.4 "Segoe 
 .card .writing textarea { margin: 0; padding: calc(.5 * var(--unit)) 0; border: 0; outline: 0; resize: none; overflow: hidden; background: none; font-family: inherit; font-size: calc(5.3 * var(--unit)); font-weight: 600; line-height: 1.24; }
 .count { text-align: right; }
 .count.over { color: var(--danger); font-weight: 700; }
-.period { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; margin-bottom: .75rem; }
-.period .sentence { margin: 0; }
-.card button.link { padding: .4rem 0; border: 0; background: none; color: var(--accent); text-decoration: underline; }
 .preview-screen { aspect-ratio: 16 / 10; border: .5rem solid #14181c; border-radius: .75rem; overflow: hidden; pointer-events: none; }
 .events { margin-top: 2rem; }
 .event { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem 1.5rem; margin-bottom: .75rem; }

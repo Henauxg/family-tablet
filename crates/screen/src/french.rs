@@ -65,6 +65,27 @@ pub fn moment(moment: NaiveDateTime, today: NaiveDate) -> String {
     }
 }
 
+/// `text` with the spaces of `15 h` and `Bonjour !` made unbreakable, so no line starts with the rest.
+pub fn unbroken(text: &str) -> String {
+    let mut result = String::with_capacity(text.len());
+    let mut words = text.split(' ').peekable();
+    while let Some(word) = words.next() {
+        result.push_str(word);
+        if let Some(next) = words.peek() {
+            let is_hour = word.ends_with(|letter: char| letter.is_ascii_digit())
+                && next.trim_end_matches(['.', ',', '!', '?']) == "h";
+            let is_minute = word == "h" && next.starts_with(|letter: char| letter.is_ascii_digit());
+            let is_mark = next.starts_with(['!', '?', ':', ';', '»']) || word.ends_with('«');
+            result.push(if is_hour || is_minute || is_mark {
+                '\u{a0}'
+            } else {
+                ' '
+            });
+        }
+    }
+    result
+}
+
 fn capitalized(word: &str) -> String {
     let mut letters = word.chars();
     match letters.next() {
@@ -79,6 +100,15 @@ mod tests {
 
     fn date(year: i32, month: u32, day: u32) -> NaiveDate {
         NaiveDate::from_ymd_opt(year, month, day).unwrap()
+    }
+
+    #[test]
+    fn times_and_marks_stay_on_one_line() {
+        assert_eq!(
+            unbroken("Marie passe à 15 h 30, puis à 18 h. À ce soir !"),
+            "Marie passe à 15\u{a0}h\u{a0}30, puis à 18\u{a0}h. À ce soir\u{a0}!"
+        );
+        assert_eq!(unbroken("Il a 3 huîtres"), "Il a 3 huîtres");
     }
 
     #[test]

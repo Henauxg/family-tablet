@@ -24,7 +24,7 @@ The server, the back-end, the tablet's page and calls work today. The two Kotlin
 | `admin` | the family's back-end, whose previews are the `screen` crate |
 | `server` | the API, the database, accounts and access |
 
-The agenda is not entered apart: in the evening, the tablet lists the next days' messages.
+A message is about a day, and an hour that matters is in its text. The agenda is not entered apart: in the evening, the tablet lists the next days' messages.
 
 ## Security
 

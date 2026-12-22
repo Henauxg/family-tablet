@@ -53,28 +53,26 @@ pub fn HomeScreen(
 }
 
 fn message_panel(event: &Event, contacts: &[Contact], today: NaiveDate) -> Element {
-    let day = french::relative_day(event.draft.time.date(), today);
-    let time = french::time(event.draft.time.time());
+    let day = french::relative_day(event.draft.day, today);
     let author = event.author.clone();
     rsx! {
-        MessagePanel { heading: "{day} à {time}", author, contacts: contacts.to_vec(),
-            p { "{event.draft.text.as_str()}" }
+        MessagePanel { heading: day, author, contacts: contacts.to_vec(),
+            p { "{french::unbroken(event.draft.text.as_str())}" }
         }
     }
 }
 
 fn agenda_panel(events: &[&Event], today: NaiveDate) -> Element {
-    let days = events.chunk_by(|a, b| a.draft.time.date() == b.draft.time.date());
+    let days = events.chunk_by(|a, b| a.draft.day == b.draft.day);
     rsx! {
         div { class: "agenda",
             for day in days {
                 if let Some(first) = day.first() {
-                    h1 { "{french::relative_day(first.draft.time.date(), today)}" }
+                    h1 { "{french::relative_day(first.draft.day, today)}" }
                 }
                 for event in day {
                     div { class: "entry",
-                        b { "{french::time(event.draft.time.time())}" }
-                        span { "{event.draft.text.as_str()}" }
+                        span { "{french::unbroken(event.draft.text.as_str())}" }
                     }
                 }
             }

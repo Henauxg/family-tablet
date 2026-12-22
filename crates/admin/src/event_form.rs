@@ -6,6 +6,7 @@ use family_tablet_screen::{Contact, MessagePanel, STYLE as SCREEN_STYLE};
 use crate::api;
 use crate::app::{Session, note_error};
 use crate::event_fields::{self, EventFields};
+use crate::stay::Stay;
 
 /// Adds an event, or changes `edited`. The text is written in the message as the tablet shows it.
 #[component]
@@ -26,11 +27,10 @@ pub fn EventForm(
     });
     let mut problem: Signal<Option<String>> = use_signal(|| None);
     let mut is_busy = use_signal(|| false);
-    let mut is_period_open = use_signal(|| false);
 
     let save = move |event: FormEvent| async move {
         event.prevent_default();
-        let draft = match fields.peek().draft() {
+        let draft = match fields.peek().draft(Local::now().naive_local()) {
             Ok(draft) => draft,
             Err(text) => return problem.set(Some(text)),
         };
@@ -48,10 +48,13 @@ pub fn EventForm(
 
     let now = Local::now().naive_local();
     let characters = fields.read().text.trim().chars().count();
-    let period = fields.read().period().map_or_else(
+    let period = fields.read().period(now);
+    let is_never_shown = period.is_err();
+    let sentence = period.map_or_else(
         |text| text,
         |display| event_fields::display_sentence(now, display),
     );
+    let stay = fields.read().stay();
     let contacts: Vec<Contact> = contacts.into_iter().map(Contact::from).collect();
 
     rsx! {
@@ -87,59 +90,66 @@ pub fn EventForm(
             }
             div { class: "pair",
                 div {
-                    label { r#for: "date", "Jour" }
+                    label { r#for: "day", "Jour" }
                     input {
-                        id: "date",
+                        id: "day",
                         r#type: "date",
-                        value: "{fields.read().date()}",
-                        oninput: move |event| fields.write().set_date(event.value()),
+                        value: "{fields.read().day()}",
+                        oninput: move |event| {
+                            fields.write().set_day(event.value(), Local::now().naive_local());
+                        },
                     }
                 }
                 div {
-                    label { r#for: "time", "Heure de l’événement" }
+                    label { r#for: "appears", "Apparaît" }
                     input {
-                        id: "time",
-                        r#type: "time",
-                        value: "{fields.read().time()}",
-                        oninput: move |event| fields.write().set_time(event.value()),
+                        id: "appears",
+                        r#type: "datetime-local",
+                        value: "{fields.read().appears_at()}",
+                        oninput: move |event| fields.write().set_appears_at(event.value()),
                     }
                 }
-            }
-            div { class: "period",
-                p { class: "sentence", "{period}" }
-                if !is_period_open() {
-                    button { r#type: "button", class: "link", onclick: move |_| is_period_open.set(true),
-                        "Choisir d’autres heures"
-                    }
-                }
-            }
-            if is_period_open() {
-                div { class: "pair",
-                    div {
-                        label { r#for: "appears", "Apparaît" }
-                        input {
-                            id: "appears",
-                            r#type: "datetime-local",
-                            value: "{fields.read().appears_at()}",
-                            oninput: move |event| fields.write().set_appears_at(event.value()),
+                div {
+                    label { r#for: "stay", "Disparaît" }
+                    select {
+                        id: "stay",
+                        oninput: move |event| {
+                            let chosen = Stay::ALL.into_iter().find(|stay| stay.label() == event.value());
+                            fields.write().set_stay(chosen);
+                        },
+                        for choice in Stay::ALL {
+                            option {
+                                value: choice.label(),
+                                selected: stay == Some(choice),
+                                "{choice.label()}"
+                            }
                         }
+                        option { value: "", selected: stay.is_none(), "Une date précise…" }
                     }
+                }
+                if stay.is_none() {
                     div {
-                        label { r#for: "disappears", "Disparaît" }
+                        label { r#for: "disappears", "Date précise" }
                         input {
                             id: "disappears",
                             r#type: "datetime-local",
+                            "aria-invalid": is_never_shown,
                             value: "{fields.read().disappears_at()}",
                             oninput: move |event| fields.write().set_disappears_at(event.value()),
                         }
                     }
                 }
             }
+            p {
+                class: if is_never_shown { "problem" } else { "sentence" },
+                role: "status",
+                "{sentence}"
+            }
             if let Some(problem) = problem() {
                 p { class: "problem", role: "alert", "{problem}" }
             }
             div { class: "actions",
-                button { class: "primary", r#type: "submit", disabled: is_busy(), "Enregistrer" }
+                button { class: "primary", r#type: "submit", disabled: is_busy() || is_never_shown, "Enregistrer" }
                 if edited_id.is_some() {
                     button { r#type: "button", onclick: move |_| on_done.call(()), "Annuler" }
                 }

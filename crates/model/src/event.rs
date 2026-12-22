@@ -1,4 +1,4 @@
-use chrono::NaiveDateTime;
+use chrono::{NaiveDate, NaiveDateTime};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -27,7 +27,8 @@ pub struct Event {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EventDraft {
     pub text: EventText,
-    pub time: NaiveDateTime,
+    /// The day it is about.
+    pub day: NaiveDate,
     pub display: DisplayPeriod,
 }
 
@@ -144,7 +145,7 @@ impl From<DisplayPeriod> for RawDisplayPeriod {
 mod tests {
     use super::*;
 
-    const DRAFT: &str = r#"{"text":"Marie vient te voir.","time":"2026-12-22T15:00:00","display":{"appears_at":"2026-12-22T12:00:00","disappears_at":"2026-12-22T17:00:00"}}"#;
+    const DRAFT: &str = r#"{"text":"Marie vient te voir.","day":"2026-12-22","display":{"appears_at":"2026-12-22T12:00:00","disappears_at":"2026-12-22T17:00:00"}}"#;
 
     #[test]
     fn the_format_is_pinned() {

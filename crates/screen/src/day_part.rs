@@ -1,4 +1,4 @@
-use chrono::{NaiveTime, Timelike};
+use chrono::{NaiveDateTime, NaiveTime, TimeDelta, Timelike};
 
 const MORNING_START: u32 = 7;
 const AFTERNOON_START: u32 = 12;
@@ -23,6 +23,19 @@ impl DayPart {
         }
     }
 
+    /// `moment`, or the end of the night it falls in. The night screen shows no message.
+    pub fn after_night(moment: NaiveDateTime) -> NaiveDateTime {
+        match Self::at(moment.time()) {
+            Self::Morning | Self::Afternoon | Self::Evening => moment,
+            Self::Night => next(MORNING_START, moment),
+        }
+    }
+
+    /// The start of the first night after `moment`.
+    pub fn next_night(moment: NaiveDateTime) -> NaiveDateTime {
+        next(NIGHT_START, moment)
+    }
+
     pub fn sentence(self) -> &'static str {
         match self {
             Self::Morning => "C’est le matin",
@@ -42,9 +55,27 @@ impl DayPart {
     }
 }
 
+/// The first time after `moment` that it is `hour` o'clock.
+fn next(hour: u32, moment: NaiveDateTime) -> NaiveDateTime {
+    let same_day = moment.date().and_time(NaiveTime::MIN) + TimeDelta::hours(i64::from(hour));
+    if moment < same_day {
+        same_day
+    } else {
+        same_day + TimeDelta::days(1)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use chrono::NaiveDate;
+
+    fn moment(day: u32, hour: u32, minute: u32) -> NaiveDateTime {
+        NaiveDate::from_ymd_opt(2026, 12, day)
+            .unwrap()
+            .and_hms_opt(hour, minute, 0)
+            .unwrap()
+    }
 
     fn at(hour: u32, minute: u32) -> DayPart {
         DayPart::at(NaiveTime::from_hms_opt(hour, minute, 0).unwrap())
@@ -59,5 +90,14 @@ mod tests {
         assert_eq!(at(21, 59), DayPart::Evening);
         assert_eq!(at(22, 0), DayPart::Night);
         assert_eq!(at(0, 0), DayPart::Night);
+    }
+
+    #[test]
+    fn the_night_ends_in_the_morning() {
+        assert_eq!(DayPart::after_night(moment(22, 21, 59)), moment(22, 21, 59));
+        assert_eq!(DayPart::after_night(moment(22, 22, 0)), moment(23, 7, 0));
+        assert_eq!(DayPart::after_night(moment(23, 6, 59)), moment(23, 7, 0));
+        assert_eq!(DayPart::next_night(moment(22, 21, 59)), moment(22, 22, 0));
+        assert_eq!(DayPart::next_night(moment(22, 22, 0)), moment(23, 22, 0));
     }
 }
