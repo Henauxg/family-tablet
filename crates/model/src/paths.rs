@@ -1,5 +1,6 @@
 //! The addresses the server answers at.
 
+use crate::calls::CallId;
 use crate::contact::{ContactId, FaceVersion};
 use crate::photo::PhotoId;
 
@@ -12,7 +13,11 @@ pub const SETTINGS: &str = "/api/settings";
 pub const TABLETS: &str = "/api/tablets";
 pub const PAIRING_CODE: &str = "/api/tablets/code";
 pub const LIVE_SOCKET: &str = "/api/live";
-pub const CALL_SERVICE: &str = "/api/calls";
+/// The calls that ring for the member.
+pub const CALLS: &str = "/api/calls";
+pub const TABLET_CALLS: &str = "/api/tablet/calls";
+pub const MEMBERS: &str = "/api/members";
+pub const PHONE_SERVICE: &str = "/api/phone-service";
 /// Twilio asks here which number to dial.
 pub const CALL_WEBHOOK: &str = "/api/twilio/voice";
 /// The parameter, passed on by Twilio, that names whom the tablet calls.
@@ -28,4 +33,12 @@ pub fn photo_image(id: PhotoId) -> String {
 
 pub fn contact_face(id: ContactId, version: FaceVersion) -> String {
     format!("{CONTACTS}/{}/face?v={}", id.get(), version.get())
+}
+
+pub fn call(id: CallId) -> String {
+    format!("{CALLS}/{}", id.get())
+}
+
+pub fn tablet_call(contact: ContactId) -> String {
+    format!("{TABLET_CALLS}/{}", contact.get())
 }

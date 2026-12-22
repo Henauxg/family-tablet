@@ -12,6 +12,7 @@ use crate::config::Transport;
 use crate::photo_conversion::PhotoError;
 use crate::photo_folder::PhotoFolder;
 use crate::store::Store;
+use crate::switchboard::Switchboard;
 use crate::twilio::Twilio;
 use crate::{password, secret};
 
@@ -30,6 +31,7 @@ pub struct App {
     pub photo_folder: PhotoFolder,
     pub transport: Transport,
     pub twilio: Option<Arc<Twilio>>,
+    pub switchboard: Arc<Switchboard>,
     pub limiter: Arc<AttemptLimiter>,
     pub password_checks: Arc<Semaphore>,
     pub photo_conversions: Arc<Semaphore>,
@@ -53,6 +55,7 @@ impl App {
             photo_folder,
             transport,
             twilio: twilio.map(Arc::new),
+            switchboard: Arc::default(),
             limiter: Arc::default(),
             password_checks: Arc::new(Semaphore::new(PASSWORD_CHECKS)),
             photo_conversions: Arc::new(Semaphore::new(PHOTO_CONVERSIONS)),

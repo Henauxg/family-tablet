@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE contacts SET name = $1, member_id = $2, phone = $3 WHERE id = $4",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "50875b2613bb9adcf287cce4beff562bdbf1ff22c053f28a2db5d04d12366f1b"
+}

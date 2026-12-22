@@ -4,7 +4,7 @@ use std::time::Duration;
 use tokio::sync::Mutex;
 use tokio::time::Instant;
 
-use crate::store::MemberId;
+use family_tablet_model::MemberId;
 
 const MAX_ATTEMPTS: u32 = 10;
 const WINDOW: Duration = Duration::from_secs(15 * 60);

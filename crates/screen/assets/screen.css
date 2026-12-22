@@ -115,6 +115,9 @@ svg.face text { fill: #fff; font: 700 58px "Atkinson Hyperlegible", "Segoe UI", 
 .call .face { width: calc(30 * var(--unit)); border: calc(1 * var(--unit)) solid #fff; }
 .call h1 { font-size: calc(8.4 * var(--unit)); line-height: 1.1; }
 .call p { font-size: calc(4.6 * var(--unit)); }
+.call .seen { display: flex; align-items: center; gap: calc(1.6 * var(--unit)); padding: calc(1 * var(--unit)) calc(3 * var(--unit)); border-radius: calc(4 * var(--unit)); background: #fff; color: #0c4d2b; font-weight: 700; }
+.call:has(.seen) .face { width: calc(24 * var(--unit)); }
+.seen svg { width: calc(5.4 * var(--unit)); fill: currentcolor; }
 .end { margin-top: calc(1.2 * var(--unit)); padding: calc(3 * var(--unit)) calc(9 * var(--unit)); border-radius: calc(3.2 * var(--unit)); background: #c4161c; color: #fff; font-size: calc(6 * var(--unit)); font-weight: 700; }
 .end:active { background: #8f0d12; }
 

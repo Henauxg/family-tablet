@@ -3,11 +3,14 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::calls::CallCamera;
+
 /// How the family wants the tablet to behave.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TabletSettings {
     pub photo_interval: PhotoInterval,
     pub night_calls: NightCalls,
+    pub call_camera: CallCamera,
 }
 
 impl Default for TabletSettings {
@@ -15,6 +18,7 @@ impl Default for TabletSettings {
         Self {
             photo_interval: PhotoInterval::DEFAULT,
             night_calls: NightCalls::Allowed,
+            call_camera: CallCamera::Off,
         }
     }
 }

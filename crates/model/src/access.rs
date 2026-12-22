@@ -7,8 +7,22 @@ pub struct Credentials {
     pub password: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct MemberId(u32);
+
+impl MemberId {
+    pub const fn new(raw: u32) -> Self {
+        Self(raw)
+    }
+
+    pub fn get(self) -> u32 {
+        self.0
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Member {
+    pub id: MemberId,
     pub name: String,
 }
 

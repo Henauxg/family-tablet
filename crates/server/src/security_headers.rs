@@ -7,8 +7,8 @@ use crate::config::Transport;
 /// Only this server's own scripts, styles and pictures, and no other site may frame the pages.
 /// `wasm-unsafe-eval` lets the pages run their WebAssembly, and no JavaScript text.
 const CONTENT_POLICY: &str = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; \
-    style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; \
-    form-action 'none'; frame-ancestors 'none'";
+    style-src 'self'; img-src 'self' data:; connect-src 'self'; media-src 'self'; \
+    base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 /// The tablet's page also reaches Twilio, for calls.
 const TABLET_CONTENT_POLICY: &str = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; \
     style-src 'self'; img-src 'self' data:; \
@@ -16,8 +16,8 @@ const TABLET_CONTENT_POLICY: &str = "default-src 'none'; script-src 'self' 'wasm
     wss://voice-js.roaming.twilio.com; \
     media-src 'self' blob: mediastream: https://sdk.twilio.com; base-uri 'none'; \
     form-action 'none'; frame-ancestors 'none'";
-const PERMISSIONS: &str = "camera=(), geolocation=(), microphone=()";
-const TABLET_PERMISSIONS: &str = "camera=(), geolocation=(), microphone=(self)";
+const PERMISSIONS: &str = "camera=(), geolocation=(), microphone=(self)";
+const TABLET_PERMISSIONS: &str = "camera=(self), geolocation=(), microphone=(self)";
 const PERMISSIONS_POLICY: HeaderName = HeaderName::from_static("permissions-policy");
 const ONE_YEAR: &str = "max-age=31536000";
 

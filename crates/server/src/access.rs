@@ -5,7 +5,7 @@ use axum::http::request::Parts;
 use axum_extra::extract::CookieJar;
 use axum_extra::extract::cookie::{Cookie, SameSite};
 use chrono::Utc;
-use family_tablet_model::TabletId;
+use family_tablet_model::{Member, MemberId, TabletId};
 use time::Duration;
 
 use crate::api_error::ApiError;
@@ -15,6 +15,7 @@ use crate::secret::SecretHash;
 
 /// A family member who signed in.
 pub struct SignedInMember {
+    pub id: MemberId,
     pub name: String,
     pub session: SecretHash,
 }
@@ -84,11 +85,9 @@ impl FromRequestParts<App> for SignedInMember {
 
     async fn from_request_parts(parts: &mut Parts, app: &App) -> Result<Self, ApiError> {
         let session = SecretHash::of(&CookieKind::Member.token(parts, app.transport)?);
-        let name = app.store.session_member(&session, Utc::now()).await?;
-        Ok(Self {
-            name: name.ok_or(ApiError::Unauthorized)?,
-            session,
-        })
+        let member = app.store.session_member(&session, Utc::now()).await?;
+        let Member { id, name } = member.ok_or(ApiError::Unauthorized)?;
+        Ok(Self { id, name, session })
     }
 }
 

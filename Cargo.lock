@@ -1311,6 +1311,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "dioxus",
+ "family_tablet_call",
  "family_tablet_link",
  "family_tablet_model",
  "family_tablet_screen",
@@ -1318,6 +1319,23 @@ dependencies = [
  "gloo-timers",
  "js-sys",
  "serde",
+ "web-sys",
+]
+
+[[package]]
+name = "family_tablet_call"
+version = "0.1.0"
+dependencies = [
+ "family_tablet_link",
+ "family_tablet_model",
+ "futures-channel",
+ "futures-util",
+ "js-sys",
+ "thiserror 2.0.21",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "web-time",
 ]
 
 [[package]]
@@ -1350,6 +1368,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "dioxus",
+ "family_tablet_call",
  "family_tablet_link",
  "family_tablet_model",
  "family_tablet_screen",

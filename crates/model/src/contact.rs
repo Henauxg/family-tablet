@@ -3,6 +3,8 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::access::MemberId;
+
 /// More would make the buttons too small to read and touch.
 pub const MAX_CONTACTS: usize = 4;
 
@@ -31,7 +33,9 @@ pub struct Contact {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ContactDraft {
     pub name: ContactName,
-    pub phone: PhoneNumber,
+    /// Whose pages ring. It comes before the phone.
+    pub member: Option<MemberId>,
+    pub phone: Option<PhoneNumber>,
 }
 
 /// What the tablet knows of a contact: never the number.

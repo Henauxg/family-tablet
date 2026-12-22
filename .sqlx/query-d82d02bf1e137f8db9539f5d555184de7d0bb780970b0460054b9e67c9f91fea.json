@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, name, phone, face_version FROM contacts ORDER BY id",
+  "query": "SELECT id, name, member_id, phone, face_version FROM contacts ORDER BY id",
   "describe": {
     "columns": [
       {
@@ -14,13 +14,18 @@
         "type_info": "Text"
       },
       {
-        "name": "phone",
+        "name": "member_id",
         "ordinal": 2,
+        "type_info": "Integer"
+      },
+      {
+        "name": "phone",
+        "ordinal": 3,
         "type_info": "Text"
       },
       {
         "name": "face_version",
-        "ordinal": 3,
+        "ordinal": 4,
         "type_info": "Integer"
       }
     ],
@@ -30,9 +35,10 @@
     "nullable": [
       false,
       false,
-      false,
+      true,
+      true,
       false
     ]
   },
-  "hash": "019be54545ed052bdcfd1a0c154e539047595a0f485c31d7cba9f2e84df95d3d"
+  "hash": "d82d02bf1e137f8db9539f5d555184de7d0bb780970b0460054b9e67c9f91fea"
 }

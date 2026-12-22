@@ -1,5 +1,6 @@
 //! Calls to real phones, with Twilio's JavaScript SDK, which `assets/twilio` holds.
 
+use family_tablet_call::Ending;
 use family_tablet_model::{CallToken, ContactId, paths};
 use futures_channel::mpsc::{self, UnboundedReceiver, UnboundedSender};
 use futures_util::StreamExt;
@@ -9,8 +10,6 @@ use gloo_timers::future::TimeoutFuture;
 use js_sys::{JSON, Promise};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
-
-use crate::line::Ending;
 
 /// `maxCallSignalingTimeoutMs` lets a call survive a short cut of the Wi-Fi.
 const DEVICE_OPTIONS: &str =

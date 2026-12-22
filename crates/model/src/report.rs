@@ -1,6 +1,7 @@
 use chrono::{DateTime, NaiveDateTime, Utc};
 use serde::{Deserialize, Serialize};
 
+use crate::calls::CallCamera;
 use crate::contact::ContactCard;
 use crate::event::Event;
 use crate::photo::Photo;
@@ -25,6 +26,7 @@ pub struct CallReport {
     pub contact: ContactCard,
     pub phase: CallPhase,
     pub phase_start: NaiveDateTime,
+    pub camera: CallCamera,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -1,4 +1,6 @@
-# Set up calls
+# Set up calls to phones
+
+Optional: the tablet calls the family's pages without it. It adds calls to the phone of a contact who has no account.
 
 How to open a Twilio account and connect the server to it. Prices and menus were checked in December 2026: Twilio changes both.
 
@@ -85,11 +87,11 @@ Copy its **SID** (`AP…`).
 2. On a computer, `just serve` reads `.env`. On the hosting, give the server the same variables, in a file that only its user can read.
 3. Start the server again. It stops at once if a value is missing or looks wrong, and says which one.
 
-The warning about calls is then gone from "Contacts" in the back-end.
+Contacts then have a phone field in the back-end.
 
 ## 8. Place a first call
 
-1. In the back-end, add yourself under "Contacts".
+1. In the back-end, add yourself under "Contacts", with your phone number and no account.
 2. On the tablet, open the page over HTTPS and connect it with a code. The browser asks for the microphone: allow it, for every visit. If the tablet was already connected, the question comes at the first call.
 3. Touch the contact. Your phone rings and shows the number of step 4.
 4. Check these:

@@ -3,7 +3,6 @@
 mod app;
 mod connection;
 mod line;
-mod microphone;
 mod page_parameters;
 mod pairing_form;
 mod phone;

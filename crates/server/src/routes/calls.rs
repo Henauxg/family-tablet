@@ -1,81 +1,182 @@
-use axum::extract::State;
-use axum::http::{HeaderMap, HeaderName, StatusCode, header};
-use axum::response::{IntoResponse, Response};
-use axum::{Form, Json};
-use chrono::Utc;
-use family_tablet_model::{CallService, CallToken, ContactId, PhoneNumber, paths};
+//! Calls from a tablet to the family's pages.
+
+use std::time::Duration;
+
+use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
+use axum::response::Response;
+use family_tablet_model::{CallId, CallSignal, CallUpdate, Contact, ContactId, MemberId};
+use tokio::time;
 
 use crate::access::{PairedTablet, SignedInMember};
 use crate::api_error::ApiError;
 use crate::app::App;
-use crate::twilio;
+use crate::routes::feed;
+use crate::switchboard::{Ring, Wire};
 
-const SIGNATURE: HeaderName = HeaderName::from_static("x-twilio-signature");
-const FROM: &str = "From";
+const RINGING_TIME: Duration = Duration::from_secs(45);
+/// Tells each page that the server is there.
+const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(5);
+/// Several times the longest WebRTC description.
+const MAX_MESSAGE_BYTES: usize = 64 << 10;
 
-pub async fn service(State(app): State<App>, _member: SignedInMember) -> Json<CallService> {
-    Json(match app.twilio {
-        Some(_) => CallService::Ready,
-        None => CallService::NotSetUp,
+/// How a contact can be reached.
+enum Route {
+    Account(MemberId),
+    Phone,
+    Nowhere,
+}
+
+/// The calls that ring for the member, as they start and stop.
+pub async fn ringing(
+    State(app): State<App>,
+    member: SignedInMember,
+    upgrade: WebSocketUpgrade,
+) -> Response {
+    upgrade
+        .max_message_size(MAX_MESSAGE_BYTES)
+        .on_upgrade(async move |socket| {
+            let changes = app.switchboard.changes();
+            let calls = || async { Ok(app.switchboard.calls_for(member.id)) };
+            if let Err(error) = feed::send(&app, &member.session, socket, changes, calls).await {
+                tracing::warn!("a page stopped ringing: {error:#}");
+            }
+        })
+}
+
+pub async fn decline(
+    State(app): State<App>,
+    member: SignedInMember,
+    Path(id): Path<u32>,
+) -> Result<StatusCode, ApiError> {
+    if !app.switchboard.decline(CallId::new(id), member.id) {
+        return Err(ApiError::NotFound);
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Answers a call. The socket lasts as long as the call.
+pub async fn answer(
+    State(app): State<App>,
+    member: SignedInMember,
+    Path(id): Path<u32>,
+    upgrade: WebSocketUpgrade,
+) -> Response {
+    upgrade
+        .max_message_size(MAX_MESSAGE_BYTES)
+        .on_upgrade(async move |mut socket| {
+            let result = match app.switchboard.answer(CallId::new(id), member.id) {
+                Some(wire) => talk(&app, socket, wire).await,
+                None => send(&mut socket, &CallUpdate::Unanswered).await.map(drop),
+            };
+            log_failure(result);
+        })
+}
+
+/// Calls a contact from a tablet. The socket lasts as long as the call.
+pub async fn place(
+    State(app): State<App>,
+    tablet: PairedTablet,
+    Path(contact): Path<u32>,
+    upgrade: WebSocketUpgrade,
+) -> Response {
+    upgrade
+        .max_message_size(MAX_MESSAGE_BYTES)
+        .on_upgrade(async move |mut socket| {
+            let result = async {
+                let member = match route(&app, ContactId::new(contact)).await? {
+                    Route::Account(member) => member,
+                    Route::Phone => {
+                        return send(&mut socket, &CallUpdate::UsePhone).await.map(drop);
+                    }
+                    Route::Nowhere => {
+                        return send(&mut socket, &CallUpdate::Unreachable).await.map(drop);
+                    }
+                };
+                let name = app.store.tablet_name(tablet.id).await?;
+                let ring = app.switchboard.ring(member, tablet.id, name);
+                match wait(&mut socket, ring).await? {
+                    Some(wire) => talk(&app, socket, wire).await,
+                    None => Ok(()),
+                }
+            };
+            log_failure(result.await);
+        })
+}
+
+async fn route(app: &App, id: ContactId) -> anyhow::Result<Route> {
+    let contacts = app.store.contacts().await?;
+    let contact: Option<Contact> = contacts.into_iter().find(|contact| contact.id == id);
+    Ok(match contact.map(|contact| contact.draft) {
+        Some(draft) if let Some(member) = draft.member => Route::Account(member),
+        Some(draft) if draft.phone.is_some() && app.twilio.is_some() => Route::Phone,
+        _ => Route::Nowhere,
     })
 }
 
-pub async fn token(
-    State(app): State<App>,
-    tablet: PairedTablet,
-) -> Result<Json<CallToken>, ApiError> {
-    let twilio = app.twilio.as_ref().ok_or(ApiError::CallsNotSetUp)?;
-    let token = twilio
-        .token(tablet.id, Utc::now())
-        .map_err(ApiError::CallToken)?;
-    Ok(Json(CallToken { token }))
-}
-
-/// Twilio asks which number to dial for a call that a tablet started.
-pub async fn webhook(
-    State(app): State<App>,
-    headers: HeaderMap,
-    Form(parameters): Form<Vec<(String, String)>>,
-) -> Result<Response, ApiError> {
-    let twilio = app.twilio.as_ref().ok_or(ApiError::CallsNotSetUp)?;
-    let signature = headers.get(SIGNATURE).and_then(|value| value.to_str().ok());
-    if !signature.is_some_and(|signature| twilio.has_signed(signature, &parameters)) {
-        tracing::warn!(
-            "a call was refused, as Twilio did not sign it: if a tablet placed it, check the auth \
-             token and the public address"
-        );
-        return Ok(StatusCode::FORBIDDEN.into_response());
-    }
-    let answer = match number_to_dial(&app, &parameters).await? {
-        Some(number) => twilio.dial(&number),
-        None => {
-            tracing::warn!("a call was refused, as its tablet or its contact was removed");
-            twilio::REFUSAL.to_owned()
+/// Waits for an answer while the tablet does. It returns `None` when the call is over.
+async fn wait(socket: &mut WebSocket, mut ring: Ring) -> anyhow::Result<Option<Wire>> {
+    let mut heartbeat = time::interval(HEARTBEAT_INTERVAL);
+    let end = time::sleep(RINGING_TIME);
+    tokio::pin!(end);
+    loop {
+        let is_there = tokio::select! {
+            wire = ring.answer() => match wire {
+                Some(wire) => return Ok(Some(wire)),
+                None => {
+                    send(socket, &CallUpdate::Unanswered).await?;
+                    false
+                }
+            },
+            () = &mut end => {
+                send(socket, &CallUpdate::Unanswered).await?;
+                false
+            }
+            _ = heartbeat.tick() => send(socket, &CallUpdate::Heartbeat).await?,
+            message = socket.recv() => {
+                !matches!(message, Some(Ok(Message::Close(_)) | Err(_)) | None)
+            }
+        };
+        if !is_there {
+            return Ok(None);
         }
-    };
-    Ok(([(header::CONTENT_TYPE, "text/xml")], answer).into_response())
+    }
 }
 
-/// Only a connected tablet can call, and only the family's contacts.
-async fn number_to_dial(
-    app: &App,
-    parameters: &[(String, String)],
-) -> Result<Option<PhoneNumber>, ApiError> {
-    let parameter = |name| {
-        let found = parameters.iter().find(|(key, _)| key == name);
-        found.map(|(_, value)| value.as_str())
-    };
-    let Some(tablet) = parameter(FROM).and_then(twilio::calling_tablet) else {
-        return Ok(None);
-    };
-    if !app.store.has_tablet(tablet).await? {
-        return Ok(None);
+/// Passes each side's signals to the other, until one of them leaves.
+async fn talk(app: &App, mut socket: WebSocket, mut wire: Wire) -> anyhow::Result<()> {
+    let camera = app.store.settings().await?.call_camera;
+    let mut is_there = send(&mut socket, &CallUpdate::Answered(camera)).await?;
+    let mut heartbeat = time::interval(HEARTBEAT_INTERVAL);
+    while is_there {
+        is_there = tokio::select! {
+            signal = wire.receive() => match signal {
+                Some(signal) => send(&mut socket, &CallUpdate::Signal(signal)).await?,
+                None => false,
+            },
+            _ = heartbeat.tick() => send(&mut socket, &CallUpdate::Heartbeat).await?,
+            message = socket.recv() => match message {
+                Some(Ok(Message::Text(text))) => {
+                    let signal: CallSignal = serde_json::from_str(&text)?;
+                    wire.send(signal)
+                }
+                Some(Ok(Message::Close(_)) | Err(_)) | None => false,
+                Some(Ok(Message::Binary(_) | Message::Ping(_) | Message::Pong(_))) => true,
+            },
+        };
     }
-    let contact = parameter(paths::CALLED_CONTACT).and_then(|id| id.parse().ok());
-    let Some(contact) = contact.map(ContactId::new) else {
-        return Ok(None);
-    };
-    let contacts = app.store.contacts().await?;
-    let contact = contacts.into_iter().find(|known| known.id == contact);
-    Ok(contact.map(|contact| contact.draft.phone))
+    Ok(())
+}
+
+/// Returns `false` when the page is gone.
+async fn send(socket: &mut WebSocket, update: &CallUpdate) -> anyhow::Result<bool> {
+    let text = serde_json::to_string(update)?;
+    Ok(socket.send(Message::Text(text.into())).await.is_ok())
+}
+
+fn log_failure(result: anyhow::Result<()>) {
+    if let Err(error) = result {
+        tracing::warn!("a call stopped: {error:#}");
+    }
 }

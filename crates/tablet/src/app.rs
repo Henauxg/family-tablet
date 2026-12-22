@@ -3,12 +3,13 @@ use std::collections::HashSet;
 use chrono::{Local, NaiveDateTime, TimeDelta};
 use dioxus::core::Task;
 use dioxus::prelude::*;
-use family_tablet_model::{CallPhase, TabletReport};
+use family_tablet_call::Ending;
+use family_tablet_model::{CallCamera, CallPhase, TabletReport};
 use family_tablet_screen::{Call, Contact, Schedule, TabletScreen, sample};
 use gloo_timers::future::TimeoutFuture;
 
 use crate::connection::Connection;
-use crate::line::{Ending, Line};
+use crate::line::Line;
 use crate::page_parameters::{self, DataSource};
 use crate::pairing_form::PairingForm;
 use crate::{connection, photo_cache, saved_state};
@@ -78,7 +79,7 @@ fn FamilyTablet() -> Element {
                 document::Script { src: TWILIO }
                 LiveScreen {
                     schedule,
-                    line: Line::Phone,
+                    line: Line::Family,
                     on_change: move |report| on_screen.set(Some(report)),
                 }
             }
@@ -105,9 +106,9 @@ fn LiveScreen(schedule: Schedule, line: Line, on_change: EventHandler<TabletRepo
         on_change.call(schedule.report(now(), call().as_ref()));
     }));
 
-    let mut enter = move |phase: CallPhase| {
+    let mut change = move |change: &dyn Fn(&mut Call, NaiveDateTime)| {
         if let Some(call) = call.write().as_mut() {
-            call.enter(phase, Local::now().naive_local() + offset);
+            change(call, Local::now().naive_local() + offset);
         }
     };
     let on_call = move |contact: Contact| {
@@ -118,13 +119,14 @@ fn LiveScreen(schedule: Schedule, line: Line, on_change: EventHandler<TabletRepo
         let id = contact.card.id;
         call.set(Some(Call::new(contact, now())));
         let task = spawn(async move {
-            let explanation = match line.call(id, || enter(CallPhase::Talking)).await {
+            let on_answer = |camera: CallCamera| change(&|call, now| call.answered(camera, now));
+            let explanation = match line.call(id, on_answer).await {
                 Ending::HungUp => None,
                 Ending::Unanswered => Some(CallPhase::Unanswered),
-                Ending::Failed => Some(CallPhase::Failed),
+                Ending::Failed | Ending::UsePhone => Some(CallPhase::Failed),
             };
             if let Some(phase) = explanation {
-                enter(phase);
+                change(&|call, now| call.enter(phase, now));
                 TimeoutFuture::new(ENDING_MILLISECONDS).await;
             }
             call.set(None);

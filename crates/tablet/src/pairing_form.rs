@@ -1,8 +1,7 @@
 use dioxus::prelude::*;
+use family_tablet_call::LocalMedia;
 use family_tablet_model::{PairingCode, paths};
 use gloo_net::http::Request;
-
-use crate::microphone;
 
 const TOO_MANY_REQUESTS: u16 = 429;
 
@@ -16,7 +15,10 @@ pub fn PairingForm(on_paired: EventHandler<()>) -> Element {
         event.prevent_default();
         match pair(code()).await {
             Ok(()) => {
-                microphone::ask().await;
+                // The browser asks now, with the family there, and not during the first call. What is
+                // refused shows then.
+                let _ = LocalMedia::microphone().await;
+                let _ = LocalMedia::camera().await;
                 on_paired.call(());
             }
             Err(text) => problem.set(Some(text)),

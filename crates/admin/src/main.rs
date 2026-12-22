@@ -2,12 +2,14 @@
 
 mod api;
 mod app;
+mod call_desk;
 mod contact_form;
 mod contacts_page;
 mod event_fields;
 mod event_form;
 mod event_list;
 mod events_page;
+mod feed;
 mod live_page;
 mod live_tablets;
 mod photo_interval_choice;

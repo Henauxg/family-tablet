@@ -1,21 +1,16 @@
 //! What the tablets show, sent to the family as it changes.
 
-use std::time::Duration;
-
 use axum::extract::State;
-use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
+use axum::extract::ws::WebSocketUpgrade;
 use axum::response::Response;
 use chrono::{DateTime, TimeDelta, Utc};
 use family_tablet_model::{LiveTablet, TabletStatus};
-use tokio::time;
 
 use crate::access::SignedInMember;
 use crate::app::App;
-use crate::secret::SecretHash;
+use crate::routes::feed;
 use crate::store::LastReport;
 
-/// Also how long a tablet can take to be shown offline, once it is.
-const REFRESH_INTERVAL: Duration = Duration::from_secs(5);
 /// A tablet reports every 10 seconds: after three missed reports, it is offline.
 const MAX_REPORT_AGE: TimeDelta = TimeDelta::seconds(30);
 /// The back-end sends nothing.
@@ -29,49 +24,24 @@ pub async fn socket(
     upgrade
         .max_message_size(MAX_MESSAGE_BYTES)
         .on_upgrade(async move |socket| {
-            if let Err(error) = send_reports(&app, &member.session, socket).await {
+            let changes = app.reports.subscribe();
+            let tablets = || live_tablets(&app);
+            if let Err(error) = feed::send(&app, &member.session, socket, changes, tablets).await {
                 tracing::warn!("a live view stopped: {error:#}");
             }
         })
 }
 
-/// Sends every tablet now, at each report and at each interval, until the session ends.
-async fn send_reports(
-    app: &App,
-    session: &SecretHash,
-    mut socket: WebSocket,
-) -> anyhow::Result<()> {
-    let mut reports = app.reports.subscribe();
-    let mut refresh = time::interval(REFRESH_INTERVAL);
-    loop {
-        tokio::select! {
-            changed = reports.changed() => changed?,
-            _ = refresh.tick() => {}
-            message = socket.recv() => match message {
-                Some(Ok(Message::Close(_)) | Err(_)) | None => return Ok(()),
-                Some(Ok(_)) => continue,
-            },
-        }
-        let now = Utc::now();
-        if app.store.session_member(session, now).await?.is_none() {
-            return Ok(());
-        }
-        let tablets: Vec<LiveTablet> = app
-            .store
-            .reporting_tablets()
-            .await?
-            .into_iter()
-            .map(|tablet| LiveTablet {
-                id: tablet.id,
-                name: tablet.name,
-                status: status(tablet.last, now),
-            })
-            .collect();
-        let text = serde_json::to_string(&tablets)?;
-        if socket.send(Message::Text(text.into())).await.is_err() {
-            return Ok(());
-        }
-    }
+async fn live_tablets(app: &App) -> anyhow::Result<Vec<LiveTablet>> {
+    let now = Utc::now();
+    let tablets = app.store.reporting_tablets().await?.into_iter();
+    Ok(tablets
+        .map(|tablet| LiveTablet {
+            id: tablet.id,
+            name: tablet.name,
+            status: status(tablet.last, now),
+        })
+        .collect())
 }
 
 fn status(last: Option<LastReport>, now: DateTime<Utc>) -> TabletStatus {

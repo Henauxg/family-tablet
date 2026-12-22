@@ -111,3 +111,12 @@ body { margin: 0; background: #f6f8f9; color: var(--ink); font: 1rem/1.4 "Segoe 
 .card .file-button:focus-within { outline: 3px solid #f0a63a; outline-offset: 2px; }
 .card .file-button input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
 @media (max-width: 40rem) { .contact-row { grid-template-columns: 4.5rem minmax(0, 1fr); } .contact-row .actions { grid-column: 1 / -1; } }
+.call-card { position: fixed; z-index: 1; top: 1rem; left: 50%; box-sizing: border-box; display: grid; justify-items: center; gap: .75rem; width: max-content; min-width: min(20rem, 100vw - 2rem); max-width: calc(100vw - 2rem); max-height: calc(100dvh - 2rem); padding: 1.25rem 1.5rem; border-radius: 1.1rem; background: #0c3b24; color: #fff; box-shadow: 0 .5rem 2.5rem #0008; text-align: center; transform: translateX(-50%); overflow: auto; }
+.call-card h2, .call-card p { margin: 0; }
+.call-card video { width: min(56rem, 100vw - 5rem); max-height: calc(100dvh - 15rem); border-radius: .75rem; background: #000; }
+.call-card button { padding: .8rem 1.4rem; border: 0; border-radius: 99px; background: #fff; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.call-card button.answer { background: #17823f; color: #fff; box-shadow: 0 0 0 2px #fff; }
+.call-card button.hang-up { background: #c4161c; color: #fff; }
+.ringing { animation: ringing 1.5s ease-in-out infinite; }
+@keyframes ringing { 50% { box-shadow: 0 .5rem 2.5rem #0008, 0 0 0 .6rem #17823f88; } }
+@media (prefers-reduced-motion: reduce) { .ringing { animation: none; } }

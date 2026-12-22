@@ -1,0 +1,21 @@
+[package]
+name = "family_tablet_call"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+family_tablet_link.workspace = true
+family_tablet_model.workspace = true
+futures-channel.workspace = true
+futures-util.workspace = true
+js-sys.workspace = true
+thiserror.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+web-sys.workspace = true
+web-time.workspace = true
+
+[lints]
+workspace = true

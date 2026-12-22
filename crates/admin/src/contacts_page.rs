@@ -1,6 +1,6 @@
 use dioxus::prelude::*;
 use family_tablet_model::{
-    CallService, Contact, ContactCard, ContactDraft, ContactId, MAX_CONTACTS,
+    Contact, ContactCard, ContactDraft, ContactId, MAX_CONTACTS, Member, PhoneNumber, PhoneService,
 };
 use family_tablet_screen::{Contact as ScreenContact, Face, STYLE as SCREEN_STYLE};
 
@@ -13,7 +13,8 @@ use crate::photo_picker::ACCEPTED_FILES;
 pub fn ContactsPage() -> Element {
     let session: Signal<Session> = use_context();
     let mut contacts: Signal<Option<Vec<Contact>>> = use_signal(|| None);
-    let mut service: Signal<Option<CallService>> = use_signal(|| None);
+    let mut members: Signal<Vec<Member>> = use_signal(Vec::new);
+    let mut phone_service = use_signal(|| PhoneService::NotSetUp);
     let mut problem: Signal<Option<&str>> = use_signal(|| None);
     // A new number gives a new form, with empty fields.
     let mut form_number = use_signal(|| 0_u32);
@@ -25,8 +26,15 @@ pub fn ContactsPage() -> Element {
         }
     };
     use_future(move || async move {
+        match api::members().await {
+            Ok(list) => members.set(list),
+            Err(error) => return problem.set(Some(note_error(session, error))),
+        }
+        // Without an answer, the page only lacks the numbers.
+        if let Ok(service) = api::phone_service().await {
+            phone_service.set(service);
+        }
         load().await;
-        service.set(api::call_service().await.ok());
     });
 
     let add = move |draft: ContactDraft| async move {
@@ -42,11 +50,6 @@ pub fn ContactsPage() -> Element {
     let count = contacts.read().as_ref().map_or(0, Vec::len);
     rsx! {
         document::Stylesheet { href: SCREEN_STYLE }
-        if service() == Some(CallService::NotSetUp) {
-            p { class: "notice",
-                "Les appels ne sont pas encore activés : la tablette montre les contacts, mais ne peut pas les appeler."
-            }
-        }
         if let Some(problem) = problem() {
             p { class: "problem", role: "alert", "{problem}" }
         }
@@ -60,6 +63,8 @@ pub fn ContactsPage() -> Element {
                     ContactRow {
                         key: "{contact.id.get()}",
                         contact,
+                        members: members(),
+                        phone_service: phone_service(),
                         on_change: move |()| load(),
                     }
                 }
@@ -68,7 +73,14 @@ pub fn ContactsPage() -> Element {
                 section { class: "card",
                     h2 { "Ajouter un contact" }
                     for number in [form_number()] {
-                        ContactForm { key: "{number}", id: "new", edited: None, on_save: add }
+                        ContactForm {
+                            key: "{number}",
+                            id: "new",
+                            edited: None,
+                            members: members(),
+                            phone_service: phone_service(),
+                            on_save: add,
+                        }
                     }
                 }
             } else {
@@ -86,7 +98,12 @@ enum RowMode {
 }
 
 #[component]
-fn ContactRow(contact: Contact, on_change: EventHandler<()>) -> Element {
+fn ContactRow(
+    contact: Contact,
+    members: Vec<Member>,
+    phone_service: PhoneService,
+    on_change: EventHandler<()>,
+) -> Element {
     let session: Signal<Session> = use_context();
     let mut mode = use_signal(|| RowMode::Shown);
     let mut problem: Signal<Option<&str>> = use_signal(|| None);
@@ -116,6 +133,10 @@ fn ContactRow(contact: Contact, on_change: EventHandler<()>) -> Element {
             answer => finish(answer),
         }
     };
+    let account = members
+        .iter()
+        .find(|member| contact.draft.member == Some(member.id));
+    let phone = contact.draft.phone.as_ref().map(PhoneNumber::readable);
     let face = ScreenContact::from(ContactCard::from(contact.clone()));
     rsx! {
         article { class: "card contact-row",
@@ -124,6 +145,8 @@ fn ContactRow(contact: Contact, on_change: EventHandler<()>) -> Element {
                 ContactForm {
                     id: "contact-{id.get()}",
                     edited: contact.draft,
+                    members,
+                    phone_service,
                     on_save: move |draft: ContactDraft| async move {
                         finish(api::update_contact(id, &draft).await);
                     },
@@ -132,7 +155,13 @@ fn ContactRow(contact: Contact, on_change: EventHandler<()>) -> Element {
             } else {
                 div {
                     h3 { "{contact.draft.name.as_str()}" }
-                    p { "{contact.draft.phone.readable()}" }
+                    if let Some(account) = account {
+                        p { "Sonne sur les pages ouvertes par le compte « {account.name} »." }
+                    } else if let (Some(phone), PhoneService::Ready) = (phone, phone_service) {
+                        p { "Sonne au {phone}." }
+                    } else {
+                        p { class: "problem", "La tablette ne peut pas l’appeler : choisissez un compte." }
+                    }
                 }
                 div { class: "actions",
                     if mode() == RowMode::AboutToGo {

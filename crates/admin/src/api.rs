@@ -1,9 +1,9 @@
 //! The requests to the server.
 
 use family_tablet_model::{
-    CallService, Caption, Contact, ContactDraft, ContactId, Credentials, Event, EventDraft,
-    EventId, Member, PairingCode, Photo, PhotoId, Tablet, TabletId, TabletName, TabletSettings,
-    paths,
+    CallId, Caption, Contact, ContactDraft, ContactId, Credentials, Event, EventDraft, EventId,
+    Member, PairingCode, PhoneService, Photo, PhotoId, Tablet, TabletId, TabletName,
+    TabletSettings, paths,
 };
 use gloo_net::http::{Request, RequestBuilder, Response};
 use js_sys::Uint8Array;
@@ -122,8 +122,16 @@ pub async fn set_face(id: ContactId, file: &[u8]) -> Result<(), ApiError> {
     send_file(Request::put(&address), file).await
 }
 
-pub async fn call_service() -> Result<CallService, ApiError> {
-    read(send(Request::get(paths::CALL_SERVICE)).await?).await
+pub async fn members() -> Result<Vec<Member>, ApiError> {
+    read(send(Request::get(paths::MEMBERS)).await?).await
+}
+
+pub async fn phone_service() -> Result<PhoneService, ApiError> {
+    read(send(Request::get(paths::PHONE_SERVICE)).await?).await
+}
+
+pub async fn decline_call(id: CallId) -> Result<(), ApiError> {
+    send(Request::delete(&paths::call(id))).await.map(drop)
 }
 
 pub async fn settings() -> Result<TabletSettings, ApiError> {

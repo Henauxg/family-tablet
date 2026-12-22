@@ -14,7 +14,10 @@ use crate::secret::SecretHash;
 use crate::{password, secret};
 
 pub async fn show(member: SignedInMember) -> Json<Member> {
-    Json(Member { name: member.name })
+    Json(Member {
+        id: member.id,
+        name: member.name,
+    })
 }
 
 pub async fn sign_in(
@@ -44,7 +47,13 @@ pub async fn sign_in(
         .add_session(member.id, &SecretHash::of(&token), now, expires_at)
         .await?;
     let cookie = CookieKind::Member.cookie(token, app.transport);
-    Ok((jar.add(cookie), Json(Member { name: member.name })))
+    Ok((
+        jar.add(cookie),
+        Json(Member {
+            id: member.id,
+            name: member.name,
+        }),
+    ))
 }
 
 pub async fn sign_out(

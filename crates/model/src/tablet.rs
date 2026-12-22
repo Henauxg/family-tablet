@@ -11,7 +11,7 @@ use crate::settings::TabletSettings;
 pub struct TabletId(u32);
 
 impl TabletId {
-    pub fn new(raw: u32) -> Self {
+    pub const fn new(raw: u32) -> Self {
         Self(raw)
     }
 

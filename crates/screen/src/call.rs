@@ -1,5 +1,5 @@
 use chrono::NaiveDateTime;
-use family_tablet_model::{CallPhase, CallReport};
+use family_tablet_model::{CallCamera, CallPhase, CallReport};
 
 use crate::contact::Contact;
 
@@ -9,6 +9,7 @@ pub struct Call {
     contact: Contact,
     phase: CallPhase,
     phase_start: NaiveDateTime,
+    camera: CallCamera,
 }
 
 impl Call {
@@ -17,6 +18,7 @@ impl Call {
             contact,
             phase: CallPhase::Ringing,
             phase_start: now,
+            camera: CallCamera::Off,
         }
     }
 
@@ -26,6 +28,16 @@ impl Call {
 
     pub fn phase(&self) -> CallPhase {
         self.phase
+    }
+
+    /// Whether the contact sees who calls.
+    pub fn camera(&self) -> CallCamera {
+        self.camera
+    }
+
+    pub fn answered(&mut self, camera: CallCamera, now: NaiveDateTime) {
+        self.enter(CallPhase::Talking, now);
+        self.camera = camera;
     }
 
     pub fn enter(&mut self, phase: CallPhase, now: NaiveDateTime) {
@@ -42,6 +54,7 @@ impl Call {
             contact: self.contact.card.clone(),
             phase: self.phase,
             phase_start: self.phase_start,
+            camera: self.camera,
         }
     }
 }
@@ -52,6 +65,7 @@ impl From<CallReport> for Call {
             contact: report.contact.into(),
             phase: report.phase,
             phase_start: report.phase_start,
+            camera: report.camera,
         }
     }
 }
@@ -75,7 +89,7 @@ mod tests {
         };
         let mut call = Call::new(card.into(), start);
         let answered = start + TimeDelta::seconds(30);
-        call.enter(CallPhase::Talking, answered);
+        call.answered(CallCamera::On, answered);
         assert_eq!(call.whole_minutes(answered + TimeDelta::seconds(59)), 0);
         assert_eq!(call.whole_minutes(answered + TimeDelta::minutes(95)), 95);
         assert_eq!(Call::from(call.report()), call);

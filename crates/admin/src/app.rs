@@ -2,6 +2,7 @@ use dioxus::prelude::*;
 use family_tablet_model::Member;
 
 use crate::api::{self, ApiError};
+use crate::call_desk::CallDesk;
 use crate::contacts_page::ContactsPage;
 use crate::events_page::EventsPage;
 use crate::live_page::LivePage;
@@ -109,6 +110,7 @@ fn SignedInApp(member: Member) -> Element {
                 button { onclick: sign_out, "Se déconnecter" }
             }
         }
+        CallDesk {}
         main { class: "admin",
             if let Some(problem) = problem() {
                 p { class: "problem", role: "alert", "{problem}" }
