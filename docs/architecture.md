@@ -1,6 +1,6 @@
 # Architecture
 
-Only the server's skeleton exists today. The rest of this page is the agreed plan.
+Only the tablet's screen, with made-up data, and the server that serves it exist today. The rest of this page is the agreed plan.
 
 | part | choice | why |
 | --- | --- | --- |
@@ -15,6 +15,17 @@ Only the server's skeleton exists today. The rest of this page is the agreed pla
 
 The server can change it without anyone touching the tablet.
 The page must survive a Wi-Fi outage, so it keeps the clock, the photos and the agenda locally.
+
+## The back-end's live view updates by itself
+
+The tablet reports what it shows over the WebSocket, at each change and with a heartbeat every 10 seconds. The back-end draws it with the tablet's own components, so there is no refresh button.
+The Kotlin app also sends a real screenshot at each change and every minute, which shows a problem the report cannot, such as a blank page.
+After 30 seconds without a heartbeat, the back-end says the tablet is offline and since when, and keeps the last known screen.
+Both sides reconnect by themselves, and the tablet then sends its whole state again.
+
+## Calls at night
+
+The night screen keeps dim call buttons. They are on by default, and a back-end setting turns them off.
 
 ## Test first
 

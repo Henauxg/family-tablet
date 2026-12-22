@@ -1,0 +1,95 @@
+//! Dates and times in French words.
+
+use chrono::{Datelike, NaiveDate, NaiveTime, Timelike, Weekday};
+
+pub fn weekday(date: NaiveDate) -> &'static str {
+    match date.weekday() {
+        Weekday::Mon => "lundi",
+        Weekday::Tue => "mardi",
+        Weekday::Wed => "mercredi",
+        Weekday::Thu => "jeudi",
+        Weekday::Fri => "vendredi",
+        Weekday::Sat => "samedi",
+        Weekday::Sun => "dimanche",
+    }
+}
+
+/// The day and the month, such as `22 décembre`, or `1er mai`.
+pub fn day_and_month(date: NaiveDate) -> String {
+    let month = match date.month() {
+        1 => "janvier",
+        2 => "février",
+        3 => "mars",
+        4 => "avril",
+        5 => "mai",
+        6 => "juin",
+        7 => "juillet",
+        8 => "août",
+        9 => "septembre",
+        10 => "octobre",
+        11 => "novembre",
+        _ => "décembre",
+    };
+    match date.day() {
+        1 => format!("1er {month}"),
+        day => format!("{day} {month}"),
+    }
+}
+
+/// A time as it is spoken, such as `15 h` or `15 h 30`.
+pub fn time(time: NaiveTime) -> String {
+    match (time.hour(), time.minute()) {
+        (hour, 0) => format!("{hour} h"),
+        (hour, minute) => format!("{hour} h {minute:02}"),
+    }
+}
+
+/// The name of a day as seen from `today`, such as `Demain, mercredi`.
+pub fn relative_day(date: NaiveDate, today: NaiveDate) -> String {
+    let weekday = weekday(date);
+    match (date - today).num_days() {
+        0 => "Aujourd’hui".to_owned(),
+        1 => format!("Demain, {weekday}"),
+        2..=6 => capitalized(weekday),
+        _ => format!("{} {}", capitalized(weekday), day_and_month(date)),
+    }
+}
+
+fn capitalized(word: &str) -> String {
+    let mut letters = word.chars();
+    match letters.next() {
+        Some(first) => format!("{}{}", first.to_uppercase(), letters.as_str()),
+        None => String::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn date(year: i32, month: u32, day: u32) -> NaiveDate {
+        NaiveDate::from_ymd_opt(year, month, day).unwrap()
+    }
+
+    #[test]
+    fn dates_read_in_french() {
+        assert_eq!(weekday(date(2026, 12, 22)), "mardi");
+        assert_eq!(day_and_month(date(2026, 12, 22)), "22 décembre");
+        assert_eq!(day_and_month(date(2027, 5, 1)), "1er mai");
+    }
+
+    #[test]
+    fn times_read_in_french() {
+        assert_eq!(time(NaiveTime::from_hms_opt(15, 0, 0).unwrap()), "15 h");
+        assert_eq!(time(NaiveTime::from_hms_opt(9, 5, 0).unwrap()), "9 h 05");
+    }
+
+    #[test]
+    fn days_are_named_from_today() {
+        let today = date(2026, 12, 22);
+        assert_eq!(relative_day(today, today), "Aujourd’hui");
+        assert_eq!(relative_day(date(2026, 12, 23), today), "Demain, mercredi");
+        assert_eq!(relative_day(date(2026, 12, 24), today), "Jeudi");
+        assert_eq!(relative_day(date(2026, 12, 29), today), "Mardi 29 décembre");
+    }
+}

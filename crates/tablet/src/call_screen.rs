@@ -1,0 +1,44 @@
+use chrono::NaiveDateTime;
+use dioxus::prelude::*;
+
+use crate::call::{Call, CallPhase};
+use crate::contact::Contact;
+
+#[component]
+pub fn CallScreen(call: Call, now: NaiveDateTime, on_end: EventHandler<()>) -> Element {
+    let Contact { name, face } = call.contact();
+    let (title, detail, button) = match call.phase() {
+        CallPhase::Ringing => (
+            format!("J’appelle {name}…"),
+            format!("{name} va bientôt répondre."),
+            "Annuler",
+        ),
+        CallPhase::Talking => (
+            format!("Tu parles avec {name}"),
+            duration(call.whole_minutes(now)),
+            "Raccrocher",
+        ),
+        CallPhase::Unanswered => (
+            format!("{name} ne répond pas"),
+            "Tu peux réessayer un peu plus tard.".to_owned(),
+            "Retour",
+        ),
+    };
+
+    rsx! {
+        main { class: "screen call",
+            img { class: "face", src: *face, alt: "" }
+            h1 { "{title}" }
+            p { "{detail}" }
+            button { class: "end", onclick: move |_| on_end.call(()), "{button}" }
+        }
+    }
+}
+
+fn duration(minutes: i64) -> String {
+    match minutes {
+        0 => "Appel en cours".to_owned(),
+        1 => "Appel en cours, 1 minute".to_owned(),
+        _ => format!("Appel en cours, {minutes} minutes"),
+    }
+}

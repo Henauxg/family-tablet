@@ -1,0 +1,5 @@
+[application]
+name = "family_tablet_screen"
+
+[web.app]
+title = "Tablette"
