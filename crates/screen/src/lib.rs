@@ -8,6 +8,7 @@ mod contact_bar;
 mod day_part;
 pub mod french;
 mod home_screen;
+mod message_panel;
 mod night_screen;
 pub mod sample;
 mod schedule;
@@ -15,5 +16,6 @@ mod tablet_screen;
 
 pub use call::Call;
 pub use contact::{Contact, Face};
+pub use message_panel::MessagePanel;
 pub use schedule::Schedule;
 pub use tablet_screen::{STYLE, TabletScreen};

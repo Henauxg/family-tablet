@@ -1,13 +1,13 @@
 use chrono::Local;
 use dioxus::prelude::*;
-use family_tablet_model::{ContactCard, Event, EventId, EventText, Member, TabletState};
-use family_tablet_screen::{Schedule, TabletScreen};
+use family_tablet_model::{ContactCard, Event, EventText, Member};
+use family_tablet_screen::{Contact, MessagePanel, STYLE as SCREEN_STYLE};
 
 use crate::api;
 use crate::app::{Session, note_error};
 use crate::event_fields::{self, EventFields};
 
-/// Adds an event, or changes `edited`, with a preview of the tablet.
+/// Adds an event, or changes `edited`. The text is written in the message as the tablet shows it.
 #[component]
 pub fn EventForm(
     edited: Option<Event>,
@@ -26,6 +26,7 @@ pub fn EventForm(
     });
     let mut problem: Signal<Option<String>> = use_signal(|| None);
     let mut is_busy = use_signal(|| false);
+    let mut is_period_open = use_signal(|| false);
 
     let save = move |event: FormEvent| async move {
         event.prevent_default();
@@ -45,62 +46,75 @@ pub fn EventForm(
         }
     };
 
-    let draft = fields.read().draft();
     let now = Local::now().naive_local();
     let characters = fields.read().text.trim().chars().count();
-    let (preview_time, events) = match &draft {
-        Ok(draft) => {
-            let time = if draft.display.contains(now) {
-                now
-            } else {
-                draft.display.appears_at()
-            };
-            let event = Event {
-                id: EventId::new(0),
-                author,
-                draft: draft.clone(),
-            };
-            (time, vec![event])
-        }
-        Err(_) => (now, Vec::new()),
-    };
-    let schedule = Schedule::from_state(TabletState {
-        events,
-        contacts,
-        ..TabletState::default()
-    });
+    let period = fields.read().period().map_or_else(
+        |text| text,
+        |display| event_fields::display_sentence(now, display),
+    );
+    let contacts: Vec<Contact> = contacts.into_iter().map(Contact::from).collect();
 
     rsx! {
-        div { class: "editor",
-            form { class: "card", onsubmit: save,
-                h2 { if edited_id.is_some() { "Modifier le message" } else { "Nouveau message" } }
-                label { r#for: "text", "Message" }
-                textarea {
-                    id: "text",
-                    rows: "3",
-                    value: "{fields.read().text}",
-                    oninput: move |event| fields.write().text = event.value(),
+        document::Stylesheet { href: SCREEN_STYLE }
+        form { class: "card editor", onsubmit: save,
+            h2 { if edited_id.is_some() { "Modifier le message" } else { "Nouveau message" } }
+            div { class: "poster",
+                MessagePanel { heading: fields.read().heading(now), author, contacts,
+                    div { class: "writing",
+                        // It has the text's size, which a text area does not take by itself.
+                        div { class: "text-size", "aria-hidden": "true", "{fields.read().text} " }
+                        textarea {
+                            "aria-label": "Message",
+                            "aria-describedby": "characters",
+                            placeholder: "Écrivez votre message ici…",
+                            value: "{fields.read().text}",
+                            oninput: move |event| fields.write().set_text(&event.value()),
+                            onmounted: move |event| async move {
+                                if edited_id.is_some() {
+                                    // Without the focus, the field still works.
+                                    let _ = event.set_focus(true).await;
+                                }
+                            },
+                        }
+                    }
                 }
-                p { class: "hint", "{characters} caractères sur {EventText::MAX_CHARACTERS}" }
+            }
+            p {
+                id: "characters",
+                class: "hint count",
+                class: if characters > EventText::MAX_CHARACTERS { "over" },
+                "{characters} caractères sur {EventText::MAX_CHARACTERS}"
+            }
+            div { class: "pair",
+                div {
+                    label { r#for: "date", "Jour" }
+                    input {
+                        id: "date",
+                        r#type: "date",
+                        value: "{fields.read().date()}",
+                        oninput: move |event| fields.write().set_date(event.value()),
+                    }
+                }
+                div {
+                    label { r#for: "time", "Heure de l’événement" }
+                    input {
+                        id: "time",
+                        r#type: "time",
+                        value: "{fields.read().time()}",
+                        oninput: move |event| fields.write().set_time(event.value()),
+                    }
+                }
+            }
+            div { class: "period",
+                p { class: "sentence", "{period}" }
+                if !is_period_open() {
+                    button { r#type: "button", class: "link", onclick: move |_| is_period_open.set(true),
+                        "Choisir d’autres heures"
+                    }
+                }
+            }
+            if is_period_open() {
                 div { class: "pair",
-                    div {
-                        label { r#for: "date", "Jour" }
-                        input {
-                            id: "date",
-                            r#type: "date",
-                            value: "{fields.read().date()}",
-                            oninput: move |event| fields.write().set_date(event.value()),
-                        }
-                    }
-                    div {
-                        label { r#for: "time", "Heure de l’événement" }
-                        input {
-                            id: "time",
-                            r#type: "time",
-                            value: "{fields.read().time()}",
-                            oninput: move |event| fields.write().set_time(event.value()),
-                        }
-                    }
                     div {
                         label { r#for: "appears", "Apparaît" }
                         input {
@@ -120,23 +134,14 @@ pub fn EventForm(
                         }
                     }
                 }
-                if let Ok(draft) = &draft {
-                    p { class: "sentence", "{event_fields::display_sentence(now, draft.display)}" }
-                }
-                if let Some(problem) = problem() {
-                    p { class: "problem", role: "alert", "{problem}" }
-                }
-                div { class: "actions",
-                    button { class: "primary", r#type: "submit", disabled: is_busy(), "Enregistrer" }
-                    if edited_id.is_some() {
-                        button { r#type: "button", onclick: move |_| on_done.call(()), "Annuler" }
-                    }
-                }
             }
-            section { class: "preview", "aria-label": "Aperçu de la tablette",
-                h2 { "Aperçu" }
-                div { class: "preview-screen", "inert": "true",
-                    TabletScreen { now: preview_time, schedule, call: None, on_call: |_| {}, on_end: |()| {} }
+            if let Some(problem) = problem() {
+                p { class: "problem", role: "alert", "{problem}" }
+            }
+            div { class: "actions",
+                button { class: "primary", r#type: "submit", disabled: is_busy(), "Enregistrer" }
+                if edited_id.is_some() {
+                    button { r#type: "button", onclick: move |_| on_done.call(()), "Annuler" }
                 }
             }
         }

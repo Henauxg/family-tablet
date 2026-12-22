@@ -1,63 +1,23 @@
-use std::time::Duration;
-
 use chrono::{DateTime, Local, Utc};
 use dioxus::prelude::*;
-use family_tablet_link::Link;
-use family_tablet_model::{LiveTablet, TabletReport, TabletStatus, paths};
+use family_tablet_model::{LiveTablet, TabletReport, TabletStatus};
 use family_tablet_screen::{Call, Schedule, TabletScreen, french};
-use gloo_timers::future::TimeoutFuture;
 
-use crate::api::{self, ApiError};
-use crate::app::{Session, note_error};
+use crate::live_tablets::{LinkState, use_live_tablets};
 use crate::tablet_title::tablet_title;
 
-const RETRY_MILLISECONDS: u32 = 3_000;
-const CHECK_MILLISECONDS: u32 = 1_000;
-/// The server speaks every 5 seconds. A view older than this is not live.
-const MAX_SILENCE: Duration = Duration::from_secs(12);
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum LinkState {
-    Connecting,
-    Connected,
-    Lost,
-}
-
-/// Each tablet's screen, as it is now. It updates and connects again by itself.
+/// Each tablet's screen, as it is now.
 #[component]
 pub fn LivePage() -> Element {
-    let session: Signal<Session> = use_context();
-    let mut tablets: Signal<Option<Vec<LiveTablet>>> = use_signal(|| None);
-    let mut state = use_signal(|| LinkState::Connecting);
-
-    use_future(move || async move {
-        loop {
-            if let Ok(mut link) = Link::open(paths::LIVE_SOCKET, MAX_SILENCE) {
-                while let Ok(update) = link.receive(CHECK_MILLISECONDS).await {
-                    if let Some(update) = update {
-                        tablets.set(Some(update));
-                        state.set(LinkState::Connected);
-                    }
-                }
-            }
-            state.set(LinkState::Lost);
-            // A socket does not say why it closed.
-            if let Err(error @ ApiError::SignedOut) = api::current_member().await {
-                note_error(session, error);
-                return;
-            }
-            TimeoutFuture::new(RETRY_MILLISECONDS).await;
-        }
-    });
-
-    let is_lost = state() == LinkState::Lost;
+    let live = use_live_tablets();
+    let is_lost = (live.link)() == LinkState::Lost;
     rsx! {
         if is_lost {
             p { class: "problem", role: "alert",
                 "Le serveur ne répond pas. Nouvel essai en cours…"
             }
         }
-        match tablets() {
+        match (live.tablets)() {
             None if is_lost => rsx! {},
             None => rsx! { p { class: "hint", "Connexion…" } },
             Some(tablets) if tablets.is_empty() => rsx! {

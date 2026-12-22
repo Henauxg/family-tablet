@@ -7,7 +7,7 @@ use family_tablet_screen::{Contact as ScreenContact, Face, STYLE as SCREEN_STYLE
 use crate::api::{self, ApiError};
 use crate::app::{Session, note_error};
 use crate::contact_form::ContactForm;
-use crate::photos_page::ACCEPTED_FILES;
+use crate::photo_picker::ACCEPTED_FILES;
 
 #[component]
 pub fn ContactsPage() -> Element {

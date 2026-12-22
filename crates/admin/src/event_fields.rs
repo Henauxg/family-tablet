@@ -53,6 +53,21 @@ impl EventFields {
         }
     }
 
+    /// The tablet shows a message in one flow, so the text has no line break.
+    pub fn set_text(&mut self, text: &str) {
+        self.text = text.replace(['\r', '\n'], " ");
+    }
+
+    /// The message's title on the tablet, when it appears.
+    pub fn heading(&self, now: NaiveDateTime) -> String {
+        let Some(time) = self.event_time() else {
+            return "Quel jour, à quelle heure ?".to_owned();
+        };
+        let seen_at = moment(&self.appears_at).map_or(now, |appears_at| appears_at.max(now));
+        let day = french::relative_day(time.date(), seen_at.date());
+        format!("{day} à {}", french::time(time.time()))
+    }
+
     pub fn date(&self) -> &str {
         &self.date
     }
@@ -103,16 +118,20 @@ impl EventFields {
         let time = self
             .event_time()
             .ok_or("Indiquez le jour et l’heure de l’événement.")?;
-        let appears_at = moment(&self.appears_at).ok_or("Indiquez quand le message apparaît.")?;
-        let disappears_at =
-            moment(&self.disappears_at).ok_or("Indiquez quand le message disparaît.")?;
-        let display = DisplayPeriod::try_new(appears_at, disappears_at)
-            .map_err(|_| "Le message doit disparaître après être apparu.")?;
         Ok(EventDraft {
             text,
             time,
-            display,
+            display: self.period()?,
         })
+    }
+
+    /// When the message is on screen, or what is wrong with it, for the user.
+    pub fn period(&self) -> Result<DisplayPeriod, String> {
+        let appears_at = moment(&self.appears_at).ok_or("Indiquez quand le message apparaît.")?;
+        let disappears_at =
+            moment(&self.disappears_at).ok_or("Indiquez quand le message disparaît.")?;
+        DisplayPeriod::try_new(appears_at, disappears_at)
+            .map_err(|_| "Le message doit disparaître après être apparu.".to_owned())
     }
 
     fn event_time(&self) -> Option<NaiveDateTime> {
@@ -192,6 +211,18 @@ mod tests {
     }
 
     #[test]
+    fn the_heading_is_the_one_seen_when_the_message_appears() {
+        let mut fields = EventFields::new(at(13, 20));
+        assert_eq!(fields.heading(at(13, 20)), "Aujourd’hui à 14\u{a0}h");
+        fields.set_date("2026-12-25".to_owned());
+        assert_eq!(fields.heading(at(13, 20)), "Aujourd’hui à 14\u{a0}h");
+        fields.set_appears_at("2026-12-24T09:00".to_owned());
+        assert_eq!(fields.heading(at(13, 20)), "Demain, vendredi à 14\u{a0}h");
+        fields.set_time(String::new());
+        assert_eq!(fields.heading(at(13, 20)), "Quel jour, à quelle heure ?");
+    }
+
+    #[test]
     fn a_draft_goes_through_the_fields_unchanged() {
         let mut fields = EventFields::new(at(13, 20));
         assert!(fields.draft().is_err(), "the text is empty");
@@ -208,11 +239,11 @@ mod tests {
         let display = DisplayPeriod::try_new(at(12, 0), at(17, 0)).unwrap();
         assert_eq!(
             display_sentence(at(14, 5), display),
-            "S’affichera tout de suite, jusqu’à 17 h."
+            "S’affichera tout de suite, jusqu’à 17\u{a0}h."
         );
         assert_eq!(
             display_sentence(at(9, 0), display),
-            "S’affichera à partir de : 12 h, jusqu’à 17 h."
+            "S’affichera à partir de : 12\u{a0}h, jusqu’à 17\u{a0}h."
         );
         assert_eq!(Phase::at(at(17, 0), display), Phase::Over);
     }

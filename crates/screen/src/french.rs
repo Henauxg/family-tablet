@@ -39,8 +39,8 @@ pub fn day_and_month(date: NaiveDate) -> String {
 /// A time as it is spoken, such as `15 h` or `15 h 30`.
 pub fn time(time: NaiveTime) -> String {
     match (time.hour(), time.minute()) {
-        (hour, 0) => format!("{hour} h"),
-        (hour, minute) => format!("{hour} h {minute:02}"),
+        (hour, 0) => format!("{hour}\u{a0}h"),
+        (hour, minute) => format!("{hour}\u{a0}h\u{a0}{minute:02}"),
     }
 }
 
@@ -90,16 +90,28 @@ mod tests {
 
     #[test]
     fn times_read_in_french() {
-        assert_eq!(time(NaiveTime::from_hms_opt(15, 0, 0).unwrap()), "15 h");
-        assert_eq!(time(NaiveTime::from_hms_opt(9, 5, 0).unwrap()), "9 h 05");
+        assert_eq!(
+            time(NaiveTime::from_hms_opt(15, 0, 0).unwrap()),
+            "15\u{a0}h"
+        );
+        assert_eq!(
+            time(NaiveTime::from_hms_opt(9, 5, 0).unwrap()),
+            "9\u{a0}h\u{a0}05"
+        );
     }
 
     #[test]
     fn a_moment_names_its_day_unless_it_is_today() {
         let today = date(2026, 12, 22);
-        assert_eq!(moment(today.and_hms_opt(17, 0, 0).unwrap(), today), "17 h");
+        assert_eq!(
+            moment(today.and_hms_opt(17, 0, 0).unwrap(), today),
+            "17\u{a0}h"
+        );
         let tomorrow = date(2026, 12, 23).and_hms_opt(10, 30, 0).unwrap();
-        assert_eq!(moment(tomorrow, today), "mercredi 23 décembre à 10 h 30");
+        assert_eq!(
+            moment(tomorrow, today),
+            "mercredi 23 décembre à 10\u{a0}h\u{a0}30"
+        );
     }
 
     #[test]

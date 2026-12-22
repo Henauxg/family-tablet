@@ -25,7 +25,7 @@ pub fn EventsPage(member: Member) -> Element {
         }
     };
     use_future(load);
-    // The preview shows them. Without them, it only lacks the buttons.
+    // The form shows the author's face. Without them, it only lacks that.
     let contacts = use_resource(|| async { api::contacts().await.unwrap_or_default() });
     let contacts: Vec<ContactCard> = contacts()
         .unwrap_or_default()
