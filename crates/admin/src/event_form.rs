@@ -54,6 +54,7 @@ pub fn EventForm(
         |text| text,
         |display| event_fields::display_sentence(now, display),
     );
+    let headings = fields.read().headings_sentence(now);
     let stay = fields.read().stay();
     let contacts: Vec<Contact> = contacts.into_iter().map(Contact::from).collect();
 
@@ -88,55 +89,47 @@ pub fn EventForm(
                 class: if characters > EventText::MAX_CHARACTERS { "over" },
                 "{characters} caractères sur {EventText::MAX_CHARACTERS}"
             }
-            div { class: "pair",
-                div {
-                    label { r#for: "day", "Jour" }
-                    input {
-                        id: "day",
-                        r#type: "date",
-                        value: "{fields.read().day()}",
-                        oninput: move |event| {
-                            fields.write().set_day(event.value(), Local::now().naive_local());
-                        },
-                    }
+            div { class: "rows",
+                label { r#for: "day", "Jour" }
+                input {
+                    id: "day",
+                    r#type: "date",
+                    value: "{fields.read().day()}",
+                    oninput: move |event| {
+                        fields.write().set_day(event.value(), Local::now().naive_local());
+                    },
                 }
-                div {
-                    label { r#for: "appears", "Apparaît" }
-                    input {
-                        id: "appears",
-                        r#type: "datetime-local",
-                        value: "{fields.read().appears_at()}",
-                        oninput: move |event| fields.write().set_appears_at(event.value()),
-                    }
+                label { r#for: "appears", "Apparaît" }
+                input {
+                    id: "appears",
+                    r#type: "datetime-local",
+                    value: "{fields.read().appears_at()}",
+                    oninput: move |event| fields.write().set_appears_at(event.value()),
                 }
-                div {
-                    label { r#for: "stay", "Disparaît" }
-                    select {
-                        id: "stay",
-                        oninput: move |event| {
-                            let chosen = Stay::ALL.into_iter().find(|stay| stay.label() == event.value());
-                            fields.write().set_stay(chosen);
-                        },
-                        for choice in Stay::ALL {
-                            option {
-                                value: choice.label(),
-                                selected: stay == Some(choice),
-                                "{choice.label()}"
-                            }
+                label { r#for: "stay", "Disparaît" }
+                select {
+                    id: "stay",
+                    oninput: move |event| {
+                        let chosen = Stay::ALL.into_iter().find(|stay| stay.label() == event.value());
+                        fields.write().set_stay(chosen);
+                    },
+                    for choice in Stay::ALL {
+                        option {
+                            value: choice.label(),
+                            selected: stay == Some(choice),
+                            "{choice.label()}"
                         }
-                        option { value: "", selected: stay.is_none(), "Une date précise…" }
                     }
+                    option { value: "", selected: stay.is_none(), "Une date précise…" }
                 }
                 if stay.is_none() {
-                    div {
-                        label { r#for: "disappears", "Date précise" }
-                        input {
-                            id: "disappears",
-                            r#type: "datetime-local",
-                            "aria-invalid": is_never_shown,
-                            value: "{fields.read().disappears_at()}",
-                            oninput: move |event| fields.write().set_disappears_at(event.value()),
-                        }
+                    label { r#for: "disappears", "Le" }
+                    input {
+                        id: "disappears",
+                        r#type: "datetime-local",
+                        "aria-invalid": is_never_shown,
+                        value: "{fields.read().disappears_at()}",
+                        oninput: move |event| fields.write().set_disappears_at(event.value()),
                     }
                 }
             }
@@ -144,6 +137,9 @@ pub fn EventForm(
                 class: if is_never_shown { "problem" } else { "sentence" },
                 role: "status",
                 "{sentence}"
+            }
+            if let Some(headings) = headings {
+                p { class: "hint", "{headings}" }
             }
             if let Some(problem) = problem() {
                 p { class: "problem", role: "alert", "{problem}" }

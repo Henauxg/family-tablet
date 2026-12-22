@@ -1,4 +1,6 @@
-use chrono::{NaiveDate, NaiveDateTime, NaiveTime};
+use std::iter;
+
+use chrono::{Days, NaiveDate, NaiveDateTime, NaiveTime};
 use family_tablet_model::{DisplayPeriod, EventDraft, EventText, EventTextError};
 use family_tablet_screen::{DayPart, french};
 
@@ -73,6 +75,42 @@ impl EventFields {
         };
         let appears_at = moment(&self.appears_at).map_or(now, |appears_at| appears_at.max(now));
         french::relative_day(day, DayPart::after_night(appears_at).date())
+    }
+
+    /// Says which titles the message has while it is on screen: they follow the date.
+    pub fn headings_sentence(&self, now: NaiveDateTime) -> Option<String> {
+        let (day, display) = (parse_day(&self.day)?, self.period(now).ok()?);
+        let first = first_shown(now, display).date();
+        let is_shown = |date: &NaiveDate| {
+            DayPart::after_night(date.and_time(NaiveTime::MIN)) < display.disappears_at()
+        };
+        // The dates on which `french::relative_day` changes its words.
+        let changes = [
+            day.checked_sub_days(Days::new(6)),
+            day.checked_sub_days(Days::new(1)),
+            Some(day),
+            day.checked_add_days(Days::new(1)),
+        ];
+        let changes = changes.into_iter().flatten();
+        let starts: Vec<NaiveDate> = iter::once(first)
+            .chain(changes.filter(|date| *date > first).filter(is_shown))
+            .collect();
+        let headings = starts.iter().enumerate().map(|(index, start)| {
+            let next = start.checked_add_days(Days::new(1));
+            let lasts =
+                next.is_some_and(|next| starts.get(index + 1) != Some(&next) && is_shown(&next));
+            let from = if lasts { "dès le" } else { "le" };
+            let (heading, date) = (
+                french::relative_day(day, *start),
+                french::day_and_month(*start),
+            );
+            format!("« {heading} » {from} {date}")
+        });
+        let headings: Vec<String> = headings.collect();
+        Some(french::unbroken(&format!(
+            "Titre : {}.",
+            headings.join(", puis ")
+        )))
     }
 
     pub fn day(&self) -> &str {
@@ -338,6 +376,36 @@ mod tests {
         assert_eq!(fields.heading(now), "Aujourd’hui");
         fields.set_day(String::new(), now);
         assert_eq!(fields.heading(now), "Quel jour ?");
+    }
+
+    #[test]
+    fn the_titles_follow_the_date_while_the_message_shows() {
+        let now = on(22, 13, 20);
+        let mut fields = EventFields::new(now);
+        let sentence = |fields: &EventFields| {
+            let sentence = fields.headings_sentence(now).unwrap();
+            sentence.replace('\u{a0}', " ")
+        };
+        assert_eq!(sentence(&fields), "Titre : « Aujourd’hui » le 22 décembre.");
+        fields.set_day("2026-12-23".to_owned(), now);
+        assert_eq!(sentence(&fields), "Titre : « Aujourd’hui » le 23 décembre.");
+        fields.set_stay(Some(Stay::ThreeDays));
+        assert_eq!(
+            sentence(&fields),
+            "Titre : « Aujourd’hui » le 23 décembre, puis « Mercredi 23 décembre » dès le 24 décembre."
+        );
+
+        fields.set_day("2026-12-30".to_owned(), now);
+        fields.set_appears_at("2026-12-22T09:00".to_owned());
+        fields.set_disappears_at("2026-12-30T22:00".to_owned());
+        assert_eq!(
+            sentence(&fields),
+            "Titre : « Mercredi 30 décembre » dès le 22 décembre, \
+             puis « Mercredi » dès le 24 décembre, puis « Demain, mercredi » le 29 décembre, \
+             puis « Aujourd’hui » le 30 décembre."
+        );
+        fields.set_day(String::new(), now);
+        assert_eq!(fields.headings_sentence(now), None);
     }
 
     #[test]
