@@ -2,6 +2,8 @@ use dioxus::prelude::*;
 use family_tablet_model::{PairingCode, paths};
 use gloo_net::http::Request;
 
+use crate::microphone;
+
 const TOO_MANY_REQUESTS: u16 = 429;
 
 /// Asks for the code that the back-end gives, once, when the tablet is set up.
@@ -13,7 +15,10 @@ pub fn PairingForm(on_paired: EventHandler<()>) -> Element {
     let connect = move |event: FormEvent| async move {
         event.prevent_default();
         match pair(code()).await {
-            Ok(()) => on_paired.call(()),
+            Ok(()) => {
+                microphone::ask().await;
+                on_paired.call(());
+            }
             Err(text) => problem.set(Some(text)),
         }
     };

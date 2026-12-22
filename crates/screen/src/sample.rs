@@ -1,9 +1,10 @@
-//! Made-up data, for the demo and for what the back-end cannot set yet.
+//! Made-up data, for the demo and the tests.
 
 use chrono::{NaiveDate, NaiveTime, TimeDelta};
 use dioxus::prelude::*;
 use family_tablet_model::{
-    Caption, DisplayPeriod, Event, EventDraft, EventId, EventText, Photo, PhotoId, TabletState,
+    Caption, ContactCard, ContactId, ContactName, DisplayPeriod, Event, EventDraft, EventId,
+    EventText, Photo, PhotoId, TabletState,
 };
 
 use crate::contact::Contact;
@@ -24,16 +25,24 @@ pub fn schedule(today: NaiveDate) -> Schedule {
         ..TabletState::default()
     };
     Schedule {
+        contacts: contacts(),
         photos: photos.into_iter().flatten().collect(),
         ..Schedule::from_state(state)
     }
 }
 
 pub fn contacts() -> Vec<Contact> {
-    vec![Contact {
-        name: NAME.to_owned(),
-        face: asset!("/assets/face_marie.svg"),
-    }]
+    let card = ContactName::try_new(NAME).ok().map(|name| ContactCard {
+        id: ContactId::new(1),
+        name,
+        face: None,
+    });
+    let image = asset!("/assets/face_marie.svg").to_string();
+    let contact = card.map(|card| Contact {
+        card,
+        image: Some(image),
+    });
+    contact.into_iter().collect()
 }
 
 pub fn events(today: NaiveDate) -> Vec<Event> {

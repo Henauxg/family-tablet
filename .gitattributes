@@ -1,2 +1,5 @@
 * text=auto eol=lf
 *.png binary
+
+# Another project's file, kept byte for byte.
+crates/tablet/assets/twilio/twilio.min.js -text -diff linguist-vendored

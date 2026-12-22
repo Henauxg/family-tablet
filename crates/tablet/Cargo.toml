@@ -10,9 +10,14 @@ dioxus.workspace = true
 family_tablet_link.workspace = true
 family_tablet_model.workspace = true
 family_tablet_screen.workspace = true
+futures-channel.workspace = true
+futures-util.workspace = true
 gloo-net.workspace = true
 gloo-timers.workspace = true
+js-sys.workspace = true
 serde_json.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
 web-sys.workspace = true
 web-time.workspace = true
 

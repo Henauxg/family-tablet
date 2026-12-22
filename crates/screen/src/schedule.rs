@@ -8,7 +8,6 @@ use family_tablet_model::{
 use crate::call::Call;
 use crate::contact::Contact;
 use crate::day_part::DayPart;
-use crate::sample;
 
 /// Messages shown at the same time take turns.
 const MESSAGE_INTERVAL: Duration = Duration::from_secs(20);
@@ -53,10 +52,9 @@ pub enum Panel<'schedule> {
 }
 
 impl Schedule {
-    /// The family's messages, photos and settings. The contacts are made up for now.
     pub fn from_state(state: TabletState) -> Self {
         Self {
-            contacts: sample::contacts(),
+            contacts: state.contacts.into_iter().map(Contact::from).collect(),
             events: state.events,
             photos: state.photos.into_iter().map(ScreenPhoto::from).collect(),
             photo_interval: state.settings.photo_interval,
@@ -67,7 +65,7 @@ impl Schedule {
     /// Only what was on the screen that `report` tells of, so at its time it shows the same.
     pub fn from_report(report: &TabletReport) -> Self {
         Self {
-            contacts: sample::contacts(),
+            contacts: report.contacts.iter().cloned().map(Contact::from).collect(),
             events: report.events.clone(),
             photos: report
                 .photo
@@ -96,6 +94,11 @@ impl Schedule {
             time: now,
             events,
             photo,
+            contacts: self
+                .contacts
+                .iter()
+                .map(|contact| contact.card.clone())
+                .collect(),
             night_calls: self.night_calls,
             call: call.map(Call::report),
         }
@@ -142,6 +145,7 @@ fn turn<T>(items: &[T], interval: Duration, now: NaiveDateTime) -> Option<&T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sample;
     use family_tablet_model::{Caption, PhotoId, TabletSettings};
 
     fn today() -> NaiveDate {
@@ -160,6 +164,10 @@ mod tests {
         };
         Schedule::from_state(TabletState {
             events: sample::events(today()),
+            contacts: sample::contacts()
+                .into_iter()
+                .map(|contact| contact.card)
+                .collect(),
             photos: [1, 2, 3].map(photo).to_vec(),
             settings: TabletSettings::default(),
         })

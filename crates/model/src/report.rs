@@ -1,10 +1,11 @@
 use chrono::{DateTime, NaiveDateTime, Utc};
 use serde::{Deserialize, Serialize};
 
+use crate::contact::ContactCard;
 use crate::event::Event;
 use crate::photo::Photo;
 use crate::settings::NightCalls;
-use crate::tablet::TabletId;
+use crate::tablet::{TabletId, TabletName};
 
 /// What a tablet has on its screen. The back-end draws the same screen from it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -14,13 +15,14 @@ pub struct TabletReport {
     /// The message on screen, or the agenda's events.
     pub events: Vec<Event>,
     pub photo: Option<Photo>,
+    pub contacts: Vec<ContactCard>,
     pub night_calls: NightCalls,
     pub call: Option<CallReport>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CallReport {
-    pub contact: String,
+    pub contact: ContactCard,
     pub phase: CallPhase,
     pub phase_start: NaiveDateTime,
 }
@@ -30,6 +32,8 @@ pub enum CallPhase {
     Ringing,
     Talking,
     Unanswered,
+    /// The call could not be placed.
+    Failed,
 }
 
 impl TabletReport {
@@ -48,6 +52,7 @@ impl TabletReport {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LiveTablet {
     pub id: TabletId,
+    pub name: Option<TabletName>,
     pub status: TabletStatus,
 }
 

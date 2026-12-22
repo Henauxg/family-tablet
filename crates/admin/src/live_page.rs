@@ -4,11 +4,12 @@ use chrono::{DateTime, Local, Utc};
 use dioxus::prelude::*;
 use family_tablet_link::Link;
 use family_tablet_model::{LiveTablet, TabletReport, TabletStatus, paths};
-use family_tablet_screen::{Call, Schedule, TabletScreen, french, sample};
+use family_tablet_screen::{Call, Schedule, TabletScreen, french};
 use gloo_timers::future::TimeoutFuture;
 
 use crate::api::{self, ApiError};
 use crate::app::{Session, note_error};
+use crate::tablet_title::tablet_title;
 
 const RETRY_MILLISECONDS: u32 = 3_000;
 const CHECK_MILLISECONDS: u32 = 1_000;
@@ -75,6 +76,7 @@ pub fn LivePage() -> Element {
 
 #[component]
 fn LiveView(tablet: LiveTablet, is_lost: bool) -> Element {
+    let title = tablet_title(tablet.id, tablet.name.as_ref());
     let (class, sentence, report) = match tablet.status {
         TabletStatus::NeverSeen => ("offline", "Pas encore vue".to_owned(), None),
         TabletStatus::Offline { since, last } => {
@@ -89,7 +91,7 @@ fn LiveView(tablet: LiveTablet, is_lost: bool) -> Element {
     rsx! {
         section { class: "live-tablet {class}",
             header {
-                h2 { "Tablette {tablet.id.get()}" }
+                h2 { "{title}" }
                 p { class: "status", "{sentence}" }
             }
             if let Some(report) = report {
@@ -101,15 +103,12 @@ fn LiveView(tablet: LiveTablet, is_lost: bool) -> Element {
 
 #[component]
 fn ReportedScreen(report: TabletReport) -> Element {
-    let call = report
-        .call
-        .as_ref()
-        .and_then(|call| Call::from_report(call, &sample::contacts()));
+    let schedule = Schedule::from_report(&report);
     rsx! {
         TabletScreen {
             now: report.time,
-            schedule: Schedule::from_report(&report),
-            call,
+            schedule,
+            call: report.call.map(Call::from),
             on_call: |_| {},
             on_end: |()| {},
         }

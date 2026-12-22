@@ -3,7 +3,7 @@ use dioxus::prelude::*;
 use family_tablet_model::Event;
 
 use crate::clock_face::ClockFace;
-use crate::contact::Contact;
+use crate::contact::{Contact, Face};
 use crate::contact_bar::ContactBar;
 use crate::day_part::DayPart;
 use crate::french;
@@ -54,14 +54,16 @@ pub fn HomeScreen(
 fn message_panel(event: &Event, contacts: &[Contact], today: NaiveDate) -> Element {
     let day = french::relative_day(event.draft.time.date(), today);
     let time = french::time(event.draft.time.time());
-    let author = contacts.iter().find(|contact| contact.name == event.author);
+    let author = contacts
+        .iter()
+        .find(|contact| contact.name() == event.author);
     rsx! {
         div { class: "message",
             h1 { "{day} à {time}" }
             p { "{event.draft.text.as_str()}" }
             footer {
                 if let Some(author) = author {
-                    img { class: "face", src: author.face, alt: "" }
+                    Face { contact: author.clone() }
                 }
                 "Message de {event.author}"
             }

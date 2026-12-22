@@ -13,7 +13,7 @@ pub mod sample;
 mod schedule;
 mod tablet_screen;
 
-pub use call::{Call, Outcome};
-pub use contact::Contact;
+pub use call::Call;
+pub use contact::{Contact, Face};
 pub use schedule::Schedule;
-pub use tablet_screen::TabletScreen;
+pub use tablet_screen::{STYLE, TabletScreen};

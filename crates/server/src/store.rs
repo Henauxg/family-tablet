@@ -2,9 +2,11 @@ use std::path::Path;
 
 use chrono::{DateTime, NaiveDateTime, Utc};
 use family_tablet_model::{
-    Caption, CaptionTooLong, DisplayPeriod, DisplayPeriodError, Event, EventDraft, EventId,
-    EventText, EventTextError, NightCalls, Photo, PhotoId, PhotoInterval, PhotoIntervalError,
-    Tablet, TabletId, TabletReport, TabletSettings,
+    Caption, CaptionTooLong, Contact, ContactDraft, ContactId, ContactName, ContactNameError,
+    DisplayPeriod, DisplayPeriodError, Event, EventDraft, EventId, EventText, EventTextError,
+    FaceVersion, MAX_CONTACTS, NightCalls, PhoneNumber, PhoneNumberError, Photo, PhotoId,
+    PhotoInterval, PhotoIntervalError, Tablet, TabletId, TabletName, TabletNameError, TabletReport,
+    TabletSettings,
 };
 use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode};
@@ -25,6 +27,13 @@ pub struct StoredMember {
     pub id: MemberId,
     pub name: String,
     pub password_hash: String,
+}
+
+/// A tablet, with its last report.
+pub struct ReportingTablet {
+    pub id: TabletId,
+    pub name: Option<TabletName>,
+    pub last: Option<LastReport>,
 }
 
 /// What a tablet reported last.
@@ -51,6 +60,12 @@ pub enum StoreError {
     Caption(#[from] CaptionTooLong),
     #[error("the database holds a bad setting: {0}")]
     PhotoInterval(#[from] PhotoIntervalError),
+    #[error("the database holds a bad contact: {0}")]
+    ContactName(#[from] ContactNameError),
+    #[error("the database holds a bad number: {0}")]
+    PhoneNumber(#[from] PhoneNumberError),
+    #[error("the database holds a bad tablet name: {0}")]
+    TabletName(#[from] TabletNameError),
     #[error("a report cannot be written: {0}")]
     Report(#[from] serde_json::Error),
 }
@@ -303,7 +318,7 @@ impl Store {
     }
 
     pub async fn tablets(&self) -> Result<Vec<Tablet>, StoreError> {
-        let rows = sqlx::query!("SELECT id, paired_at_seconds FROM tablets ORDER BY id")
+        let rows = sqlx::query!("SELECT id, name, paired_at_seconds FROM tablets ORDER BY id")
             .fetch_all(&self.pool)
             .await?;
         rows.into_iter()
@@ -311,6 +326,7 @@ impl Store {
                 let paired_at = DateTime::from_timestamp(row.paired_at_seconds, 0);
                 Ok(Tablet {
                     id: TabletId::new(u32::try_from(row.id)?),
+                    name: row.name.as_deref().map(TabletName::try_new).transpose()?,
                     paired_at: paired_at.ok_or(StoreError::Time)?,
                 })
             })
@@ -362,31 +378,122 @@ impl Store {
         Ok(update.rows_affected() > 0)
     }
 
-    /// Every tablet, with its last report.
-    pub async fn last_reports(&self) -> Result<Vec<(TabletId, Option<LastReport>)>, StoreError> {
-        let rows = sqlx::query!("SELECT id, report, reported_at_seconds FROM tablets ORDER BY id")
+    pub async fn reporting_tablets(&self) -> Result<Vec<ReportingTablet>, StoreError> {
+        let rows =
+            sqlx::query!("SELECT id, name, report, reported_at_seconds FROM tablets ORDER BY id")
+                .fetch_all(&self.pool)
+                .await?;
+        rows.into_iter()
+            .map(|row| {
+                // An older server may have kept a report of another shape. The next one replaces it.
+                let report = row
+                    .report
+                    .and_then(|report| serde_json::from_str(&report).ok());
+                let last = match (report, row.reported_at_seconds) {
+                    (Some(report), Some(seconds)) => Some(LastReport {
+                        report,
+                        received_at: DateTime::from_timestamp(seconds, 0)
+                            .ok_or(StoreError::Time)?,
+                    }),
+                    _ => None,
+                };
+                Ok(ReportingTablet {
+                    id: TabletId::new(u32::try_from(row.id)?),
+                    name: row.name.as_deref().map(TabletName::try_new).transpose()?,
+                    last,
+                })
+            })
+            .collect()
+    }
+
+    pub async fn set_tablet_name(
+        &self,
+        id: TabletId,
+        name: Option<&TabletName>,
+    ) -> Result<bool, StoreError> {
+        let (id, name) = (id.get(), name.map(TabletName::as_str));
+        let update = sqlx::query!("UPDATE tablets SET name = $1 WHERE id = $2", name, id)
+            .execute(&self.pool)
+            .await?;
+        Ok(update.rows_affected() > 0)
+    }
+
+    pub async fn contacts(&self) -> Result<Vec<Contact>, StoreError> {
+        let rows = sqlx::query!("SELECT id, name, phone, face_version FROM contacts ORDER BY id")
             .fetch_all(&self.pool)
             .await?;
         rows.into_iter()
             .map(|row| {
-                let id = TabletId::new(u32::try_from(row.id)?);
-                let (Some(report), Some(seconds)) = (row.report, row.reported_at_seconds) else {
-                    return Ok((id, None));
-                };
-                // An older server may have kept a report of another shape. The next one replaces it.
-                let Ok(report) = serde_json::from_str(&report) else {
-                    return Ok((id, None));
-                };
-                let received_at = DateTime::from_timestamp(seconds, 0).ok_or(StoreError::Time)?;
-                Ok((
-                    id,
-                    Some(LastReport {
-                        report,
-                        received_at,
-                    }),
-                ))
+                let face_version = u32::try_from(row.face_version)?;
+                Ok(Contact {
+                    id: ContactId::new(u32::try_from(row.id)?),
+                    draft: ContactDraft {
+                        name: ContactName::try_new(&row.name)?,
+                        phone: PhoneNumber::try_new(&row.phone)?,
+                    },
+                    face: (face_version > 0).then(|| FaceVersion::new(face_version)),
+                })
             })
             .collect()
+    }
+
+    /// Returns `false` when there are already as many contacts as the screen can show.
+    pub async fn add_contact(&self, draft: &ContactDraft) -> Result<bool, StoreError> {
+        let (name, phone) = (draft.name.as_str(), draft.phone.as_str());
+        let max = i64::try_from(MAX_CONTACTS)?;
+        let insertion = sqlx::query!(
+            "INSERT INTO contacts (name, phone)
+             SELECT $1, $2 WHERE (SELECT COUNT(*) FROM contacts) < $3",
+            name,
+            phone,
+            max
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(insertion.rows_affected() > 0)
+    }
+
+    pub async fn update_contact(
+        &self,
+        id: ContactId,
+        draft: &ContactDraft,
+    ) -> Result<bool, StoreError> {
+        let (id, name, phone) = (id.get(), draft.name.as_str(), draft.phone.as_str());
+        let update = sqlx::query!(
+            "UPDATE contacts SET name = $1, phone = $2 WHERE id = $3",
+            name,
+            phone,
+            id
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(update.rows_affected() > 0)
+    }
+
+    pub async fn remove_contact(&self, id: ContactId) -> Result<bool, StoreError> {
+        let id = id.get();
+        let deletion = sqlx::query!("DELETE FROM contacts WHERE id = $1", id)
+            .execute(&self.pool)
+            .await?;
+        Ok(deletion.rows_affected() > 0)
+    }
+
+    pub async fn set_face(&self, id: ContactId, file_name: &str) -> Result<bool, StoreError> {
+        let id = id.get();
+        let update = sqlx::query!(
+            "UPDATE contacts SET face_file_name = $1, face_version = face_version + 1 WHERE id = $2",
+            file_name,
+            id
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(update.rows_affected() > 0)
+    }
+
+    pub async fn face_file_name(&self, id: ContactId) -> Result<Option<String>, StoreError> {
+        let id = id.get();
+        let name = sqlx::query_scalar!("SELECT face_file_name FROM contacts WHERE id = $1", id);
+        Ok(name.fetch_optional(&self.pool).await?.flatten())
     }
 
     pub async fn photos(&self) -> Result<Vec<Photo>, StoreError> {

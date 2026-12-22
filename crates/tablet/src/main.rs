@@ -1,9 +1,12 @@
-//! The page the tablet shows. Its calls are simulated, and its contacts are made up.
+//! The page the tablet shows.
 
 mod app;
 mod connection;
+mod line;
+mod microphone;
 mod page_parameters;
 mod pairing_form;
+mod phone;
 mod photo_cache;
 mod saved_state;
 

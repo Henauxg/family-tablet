@@ -1,11 +1,18 @@
 use std::sync::Arc;
 
+use axum::body::Bytes;
+use axum::http::header;
+use axum::response::IntoResponse;
 use tokio::sync::{Semaphore, watch};
+use tokio::task;
 
+use crate::api_error::ApiError;
 use crate::attempt_limiter::AttemptLimiter;
 use crate::config::Transport;
+use crate::photo_conversion::PhotoError;
 use crate::photo_folder::PhotoFolder;
 use crate::store::Store;
+use crate::twilio::Twilio;
 use crate::{password, secret};
 
 /// Each password check takes 19 MB and some time, so only a few run at once.
@@ -13,12 +20,16 @@ const PASSWORD_CHECKS: usize = 2;
 /// Converting a photo takes up to a few hundred MB.
 const PHOTO_CONVERSIONS: usize = 1;
 
+/// The image at an address never changes. Only the browser that asked may keep it.
+const IMAGE_CACHING: &str = "private, max-age=31536000, immutable";
+
 /// What every request shares.
 #[derive(Clone)]
 pub struct App {
     pub store: Store,
     pub photo_folder: PhotoFolder,
     pub transport: Transport,
+    pub twilio: Option<Arc<Twilio>>,
     pub limiter: Arc<AttemptLimiter>,
     pub password_checks: Arc<Semaphore>,
     pub photo_conversions: Arc<Semaphore>,
@@ -35,11 +46,13 @@ impl App {
         store: Store,
         photo_folder: PhotoFolder,
         transport: Transport,
+        twilio: Option<Twilio>,
     ) -> anyhow::Result<Self> {
         Ok(Self {
             store,
             photo_folder,
             transport,
+            twilio: twilio.map(Arc::new),
             limiter: Arc::default(),
             password_checks: Arc::new(Semaphore::new(PASSWORD_CHECKS)),
             photo_conversions: Arc::new(Semaphore::new(PHOTO_CONVERSIONS)),
@@ -47,5 +60,39 @@ impl App {
             changes: watch::Sender::new(()),
             reports: watch::Sender::new(()),
         })
+    }
+
+    /// Converts a photo, in its turn, and returns the name of the new file.
+    pub async fn keep_photo(
+        &self,
+        file: Bytes,
+        convert: fn(&[u8]) -> Result<Vec<u8>, PhotoError>,
+    ) -> Result<String, ApiError> {
+        let turn = self
+            .photo_conversions
+            .acquire()
+            .await
+            .map_err(|_| ApiError::Interrupted)?;
+        let jpeg = task::spawn_blocking(move || convert(&file))
+            .await
+            .map_err(|_| ApiError::Interrupted)??;
+        drop(turn);
+
+        let file_name = format!("{}.jpg", secret::random_token()?);
+        self.photo_folder.add(&file_name, &jpeg).await?;
+        Ok(file_name)
+    }
+
+    pub async fn photo_answer(
+        &self,
+        file_name: Option<String>,
+    ) -> Result<impl IntoResponse + use<>, ApiError> {
+        let file_name = file_name.ok_or(ApiError::NotFound)?;
+        let jpeg = self.photo_folder.read(&file_name).await?;
+        let headers = [
+            (header::CONTENT_TYPE, "image/jpeg"),
+            (header::CACHE_CONTROL, IMAGE_CACHING),
+        ];
+        Ok((headers, jpeg))
     }
 }

@@ -9,7 +9,9 @@ use axum::http::{HeaderName, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum_extra::extract::CookieJar;
 use chrono::{TimeDelta, Utc};
-use family_tablet_model::{PairingCode, TabletId, TabletReport, TabletState, TabletUpdate};
+use family_tablet_model::{
+    ContactCard, PairingCode, TabletId, TabletReport, TabletState, TabletUpdate,
+};
 use tokio::time;
 
 use crate::access::{CookieKind, PairedTablet};
@@ -136,6 +138,13 @@ async fn current_state(app: &App) -> Result<TabletState, ApiError> {
         .await?;
     Ok(TabletState {
         events,
+        contacts: app
+            .store
+            .contacts()
+            .await?
+            .into_iter()
+            .map(ContactCard::from)
+            .collect(),
         photos: app.store.photos().await?,
         settings: app.store.settings().await?,
     })

@@ -1,8 +1,9 @@
 //! The requests to the server.
 
 use family_tablet_model::{
-    Caption, Credentials, Event, EventDraft, EventId, Member, PairingCode, Photo, PhotoId, Tablet,
-    TabletId, TabletSettings, paths,
+    CallService, Caption, Contact, ContactDraft, ContactId, Credentials, Event, EventDraft,
+    EventId, Member, PairingCode, Photo, PhotoId, Tablet, TabletId, TabletName, TabletSettings,
+    paths,
 };
 use gloo_net::http::{Request, RequestBuilder, Response};
 use js_sys::Uint8Array;
@@ -69,10 +70,7 @@ pub async fn photos() -> Result<Vec<Photo>, ApiError> {
 }
 
 pub async fn add_photo(file: &[u8]) -> Result<(), ApiError> {
-    let request = Request::post(paths::PHOTOS)
-        .body(Uint8Array::from(file))
-        .map_err(|_| ApiError::Refused)?;
-    check(request.send().await).map(drop)
+    send_file(Request::post(paths::PHOTOS), file).await
 }
 
 pub async fn set_caption(id: PhotoId, caption: &Caption) -> Result<(), ApiError> {
@@ -88,6 +86,44 @@ pub async fn remove_photo(id: PhotoId) -> Result<(), ApiError> {
     send(Request::delete(&format!("{}/{}", paths::PHOTOS, id.get())))
         .await
         .map(drop)
+}
+
+pub async fn contacts() -> Result<Vec<Contact>, ApiError> {
+    read(send(Request::get(paths::CONTACTS)).await?).await
+}
+
+pub async fn add_contact(draft: &ContactDraft) -> Result<(), ApiError> {
+    send_json(Request::post(paths::CONTACTS), draft)
+        .await
+        .map(drop)
+}
+
+pub async fn update_contact(id: ContactId, draft: &ContactDraft) -> Result<(), ApiError> {
+    send_json(
+        Request::put(&format!("{}/{}", paths::CONTACTS, id.get())),
+        draft,
+    )
+    .await
+    .map(drop)
+}
+
+pub async fn remove_contact(id: ContactId) -> Result<(), ApiError> {
+    send(Request::delete(&format!(
+        "{}/{}",
+        paths::CONTACTS,
+        id.get()
+    )))
+    .await
+    .map(drop)
+}
+
+pub async fn set_face(id: ContactId, file: &[u8]) -> Result<(), ApiError> {
+    let address = format!("{}/{}/face", paths::CONTACTS, id.get());
+    send_file(Request::put(&address), file).await
+}
+
+pub async fn call_service() -> Result<CallService, ApiError> {
+    read(send(Request::get(paths::CALL_SERVICE)).await?).await
 }
 
 pub async fn settings() -> Result<TabletSettings, ApiError> {
@@ -108,6 +144,15 @@ pub async fn create_pairing_code() -> Result<PairingCode, ApiError> {
     read(send(Request::post(paths::PAIRING_CODE)).await?).await
 }
 
+pub async fn rename_tablet(id: TabletId, name: Option<&TabletName>) -> Result<(), ApiError> {
+    send_json(
+        Request::put(&format!("{}/{}", paths::TABLETS, id.get())),
+        &name,
+    )
+    .await
+    .map(drop)
+}
+
 pub async fn remove_tablet(id: TabletId) -> Result<(), ApiError> {
     send(Request::delete(&format!("{}/{}", paths::TABLETS, id.get())))
         .await
@@ -121,6 +166,13 @@ async fn send(request: RequestBuilder) -> Result<Response, ApiError> {
 async fn send_json(request: RequestBuilder, body: &impl Serialize) -> Result<Response, ApiError> {
     let request = request.json(body).map_err(|_| ApiError::Refused)?;
     check(request.send().await)
+}
+
+async fn send_file(request: RequestBuilder, file: &[u8]) -> Result<(), ApiError> {
+    let request = request
+        .body(Uint8Array::from(file))
+        .map_err(|_| ApiError::Refused)?;
+    check(request.send().await).map(drop)
 }
 
 fn check(answer: Result<Response, gloo_net::Error>) -> Result<Response, ApiError> {

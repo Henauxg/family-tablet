@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, report, reported_at_seconds FROM tablets ORDER BY id",
+  "query": "SELECT id, name, paired_at_seconds FROM tablets ORDER BY id",
   "describe": {
     "columns": [
       {
@@ -9,12 +9,12 @@
         "type_info": "Integer"
       },
       {
-        "name": "report",
+        "name": "name",
         "ordinal": 1,
         "type_info": "Text"
       },
       {
-        "name": "reported_at_seconds",
+        "name": "paired_at_seconds",
         "ordinal": 2,
         "type_info": "Integer"
       }
@@ -25,8 +25,8 @@
     "nullable": [
       false,
       true,
-      true
+      false
     ]
   },
-  "hash": "c54d3e2a33b2d3f735e460da034d4ab56197cddac65b302bb975cdc3ba05b4d5"
+  "hash": "61b67d1a2e91291d1dc4f8d0ea4e7ff6db1ecfea74f995eb23fa4a63f2d804a6"
 }

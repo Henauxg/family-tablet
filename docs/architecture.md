@@ -1,6 +1,6 @@
 # Architecture
 
-Messages, the agenda, photos, settings, the live view, accounts and tablets work today. Contacts are made up, calls are simulated, and the Kotlin app is to come. The rest of this page is the agreed plan.
+The server, the back-end, the tablet's page and calls work today. The Kotlin app is to come, and its parts of this page are the agreed plan.
 
 | part | choice | why |
 | --- | --- | --- |
@@ -26,10 +26,10 @@ The agenda is not entered apart: in the evening, the tablet lists the next days'
 
 ## Security
 
-The server holds family messages and photos, and later phone numbers. Everything but the empty pages needs access:
+The server holds family messages, photos and phone numbers. Everything but the empty pages needs access:
 
 - **Family members** each have an account, made on the server's command line: no page creates one. Passwords have at least 12 characters and are hashed with Argon2id.
-- **A tablet** is connected with a code that a member asks for. The code works once, within 10 minutes. The tablet reads its state and the photos, reports what it shows, and can do nothing else. A member can remove it at any time.
+- **A tablet** is connected with a code that a member asks for. The code works once, within 10 minutes. The tablet reads its state and the photos, reports what it shows, calls the contacts, and can do nothing else. It never receives a phone number. A member can remove it at any time.
 - **Sessions** are random tokens in cookies that scripts cannot read and that only HTTPS carries. The database keeps only the tokens' hashes. A session lasts 90 days, and a new password ends them all.
 - **Guessing** a password or a code stops after 10 attempts in 15 minutes. Someone who guesses can so keep a member from signing in for that time, but not end a session already open.
 - **Other sites** cannot act through a member's browser: changes and sockets must come from the server's own pages.
@@ -52,6 +52,16 @@ The tablet looks for a change twice a second, and the server passes each report 
 The Kotlin app will also send a real screenshot at each change and every minute, which shows a problem the report cannot, such as a blank page.
 After 30 seconds without a report, the back-end says the tablet is offline and since when, and keeps the last known screen.
 Both sides reconnect by themselves, and the tablet then sends its whole report again. When the back-end itself loses the server, it says so, and shows nothing as live.
+
+## Calls
+
+1. A touch on a contact makes the tablet's page ask the server for a token. It lets this tablet place calls for two hours, through the family's Twilio application only.
+2. The page opens the call with Twilio's SDK, and gives the contact's ID.
+3. Twilio asks the server which number to dial. The server checks Twilio's signature, the tablet and the contact, and answers with the number.
+
+So the page cannot call any other number, and a removed tablet cannot call at all. Special French numbers, in 08 or with four digits, are refused as contacts. A call lasts an hour at most.
+The SDK's file is kept in `crates/tablet/assets/twilio/`, as the pages load no script from another site. Only the tablet's page may reach Twilio and use the microphone.
+Without a Twilio account, the tablet says that the call does not work, and the back-end says why. Only the demo pretends to call.
 
 ## Calls at night
 

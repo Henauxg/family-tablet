@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT face_file_name FROM contacts WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "name": "face_file_name",
+        "ordinal": 0,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "e589bcf9f92cdce037aca143263a839f34bbe5157c8c2a90ae6868709481e0fd"
+}

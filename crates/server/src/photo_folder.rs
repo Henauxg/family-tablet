@@ -25,7 +25,10 @@ impl PhotoFolder {
         fs::read(self.path.join(name)).await
     }
 
-    pub async fn remove(&self, name: &str) -> io::Result<()> {
-        fs::remove_file(self.path.join(name)).await
+    /// Removes a file that nothing shows any more, so the family only sees a failure in the log.
+    pub async fn remove_or_log(&self, name: &str) {
+        if let Err(error) = fs::remove_file(self.path.join(name)).await {
+            tracing::error!("the file {name} of a removed photo is left: {error}");
+        }
     }
 }

@@ -2,6 +2,7 @@ use dioxus::prelude::*;
 use family_tablet_model::Member;
 
 use crate::api::{self, ApiError};
+use crate::contacts_page::ContactsPage;
 use crate::events_page::EventsPage;
 use crate::live_page::LivePage;
 use crate::photos_page::PhotosPage;
@@ -23,15 +24,17 @@ enum Page {
     Live,
     Events,
     Photos,
+    Contacts,
     Settings,
     Tablets,
 }
 
 impl Page {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::Live,
         Self::Events,
         Self::Photos,
+        Self::Contacts,
         Self::Settings,
         Self::Tablets,
     ];
@@ -41,6 +44,7 @@ impl Page {
             Self::Live => "En direct",
             Self::Events => "Messages et agenda",
             Self::Photos => "Photos",
+            Self::Contacts => "Contacts",
             Self::Settings => "Réglages",
             Self::Tablets => "Tablettes",
         }
@@ -113,6 +117,7 @@ fn SignedInApp(member: Member) -> Element {
                 Page::Events => rsx! { EventsPage { member: member.clone() } },
                 Page::Live => rsx! { LivePage {} },
                 Page::Photos => rsx! { PhotosPage {} },
+                Page::Contacts => rsx! { ContactsPage {} },
                 Page::Settings => rsx! { SettingsPage {} },
                 Page::Tablets => rsx! { TabletsPage {} },
             }

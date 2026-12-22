@@ -1,6 +1,6 @@
 use chrono::Local;
 use dioxus::prelude::*;
-use family_tablet_model::{Event, EventId, EventText, Member, TabletState};
+use family_tablet_model::{ContactCard, Event, EventId, EventText, Member, TabletState};
 use family_tablet_screen::{Schedule, TabletScreen};
 
 use crate::api;
@@ -9,7 +9,12 @@ use crate::event_fields::{self, EventFields};
 
 /// Adds an event, or changes `edited`, with a preview of the tablet.
 #[component]
-pub fn EventForm(edited: Option<Event>, member: Member, on_done: EventHandler<()>) -> Element {
+pub fn EventForm(
+    edited: Option<Event>,
+    member: Member,
+    contacts: Vec<ContactCard>,
+    on_done: EventHandler<()>,
+) -> Element {
     let session: Signal<Session> = use_context();
     let edited_id = edited.as_ref().map(|event| event.id);
     let author = edited
@@ -61,6 +66,7 @@ pub fn EventForm(edited: Option<Event>, member: Member, on_done: EventHandler<()
     };
     let schedule = Schedule::from_state(TabletState {
         events,
+        contacts,
         ..TabletState::default()
     });
 

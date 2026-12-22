@@ -92,13 +92,16 @@ async fn serve(config: Config, store: Store) -> anyhow::Result<()> {
     if store.has_no_member().await? {
         tracing::warn!("nobody can sign in yet: add someone with `{ADD_MEMBER} <name>`");
     }
+    if config.twilio.is_none() {
+        tracing::warn!("the tablets cannot call yet: docs/calls.md says how to set calls up");
+    }
     let address = config.address;
     let listener = TcpListener::bind(address)
         .await
         .with_context(|| format!("cannot listen on {address}"))?;
     tracing::info!("listening on http://{address}");
     let photo_folder = PhotoFolder::open(&config.data_folder.join(PHOTO_FOLDER)).await?;
-    let app = App::try_new(store, photo_folder, config.transport)?;
+    let app = App::try_new(store, photo_folder, config.transport, config.twilio)?;
     axum::serve(listener, routes::router(app, &config.web_folder))
         .await
         .context("the server stopped")

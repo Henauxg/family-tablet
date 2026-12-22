@@ -3,11 +3,11 @@ use dioxus::prelude::*;
 use family_tablet_model::CallPhase;
 
 use crate::call::Call;
-use crate::contact::Contact;
+use crate::contact::Face;
 
 #[component]
 pub fn CallScreen(call: Call, now: NaiveDateTime, on_end: EventHandler<()>) -> Element {
-    let Contact { name, face } = call.contact();
+    let name = call.contact().name();
     let (title, detail, button) = match call.phase() {
         CallPhase::Ringing => (
             format!("J’appelle {name}…"),
@@ -24,11 +24,16 @@ pub fn CallScreen(call: Call, now: NaiveDateTime, on_end: EventHandler<()>) -> E
             "Tu peux réessayer un peu plus tard.".to_owned(),
             "Retour",
         ),
+        CallPhase::Failed => (
+            "L’appel ne marche pas".to_owned(),
+            "Tu peux réessayer un peu plus tard.".to_owned(),
+            "Retour",
+        ),
     };
 
     rsx! {
         main { class: "screen call",
-            img { class: "face", src: *face, alt: "" }
+            Face { contact: call.contact().clone() }
             h1 { "{title}" }
             p { "{detail}" }
             button { class: "end", onclick: move |_| on_end.call(()), "{button}" }

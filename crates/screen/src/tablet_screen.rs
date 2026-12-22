@@ -9,7 +9,7 @@ use crate::home_screen::HomeScreen;
 use crate::night_screen::NightScreen;
 use crate::schedule::Schedule;
 
-const STYLE: Asset = asset!("/assets/screen.css");
+pub const STYLE: Asset = asset!("/assets/screen.css");
 
 /// The whole screen. It fills its container and scales to its size.
 #[component]

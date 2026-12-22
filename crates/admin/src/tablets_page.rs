@@ -1,11 +1,12 @@
 use chrono::Local;
 use dioxus::prelude::*;
-use family_tablet_model::{PairingCode, Tablet, TabletId, paths};
+use family_tablet_model::{PairingCode, Tablet, TabletId, TabletName, paths};
 use family_tablet_screen::french;
 use gloo_timers::future::TimeoutFuture;
 
 use crate::api;
 use crate::app::{Session, note_error};
+use crate::tablet_title::tablet_title;
 
 /// A tablet that connects appears in the list by itself.
 const REFRESH_MILLISECONDS: u32 = 3_000;
@@ -71,31 +72,90 @@ pub fn TabletsPage() -> Element {
                     p { class: "hint", "Aucune tablette pour l’instant." }
                 }
                 for tablet in tablets {
-                    TabletRow { key: "{tablet.id.get()}", tablet, on_remove }
+                    TabletRow { key: "{tablet.id.get()}", tablet, on_rename: move |()| load(), on_remove }
                 }
             }
         }
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RowMode {
+    Shown,
+    Renamed,
+    AboutToGo,
+}
+
 #[component]
-fn TabletRow(tablet: Tablet, on_remove: EventHandler<TabletId>) -> Element {
-    let mut is_confirming = use_signal(|| false);
+fn TabletRow(
+    tablet: Tablet,
+    on_rename: EventHandler<()>,
+    on_remove: EventHandler<TabletId>,
+) -> Element {
+    let session: Signal<Session> = use_context();
+    let mut mode = use_signal(|| RowMode::Shown);
+    let mut name = use_signal(String::new);
+    let mut problem: Signal<Option<&str>> = use_signal(|| None);
+    let id = tablet.id;
+    let title = tablet_title(id, tablet.name.as_ref());
+    let current_name = tablet.name.map_or(String::new(), String::from);
     let paired_at = tablet.paired_at.with_timezone(&Local).naive_local();
     let since = french::moment(paired_at, Local::now().date_naive());
+
+    let rename = move |event: FormEvent| async move {
+        event.prevent_default();
+        // An empty name gives the number back.
+        let name = TabletName::try_new(&name.peek()).ok();
+        match api::rename_tablet(id, name.as_ref()).await {
+            Ok(()) => {
+                problem.set(None);
+                on_rename.call(());
+                mode.set(RowMode::Shown);
+            }
+            Err(error) => problem.set(Some(note_error(session, error))),
+        }
+    };
     rsx! {
         article { class: "card event",
-            div {
-                h3 { "Tablette {tablet.id.get()}" }
-                p { class: "hint", "Connectée depuis : {since}" }
-            }
-            div { class: "actions",
-                if is_confirming() {
-                    button { class: "danger", onclick: move |_| on_remove.call(tablet.id), "Déconnecter pour de bon" }
-                    button { onclick: move |_| is_confirming.set(false), "Garder" }
-                } else {
-                    button { onclick: move |_| is_confirming.set(true), "Déconnecter" }
+            if mode() == RowMode::Renamed {
+                form { class: "rename", onsubmit: rename,
+                    label { r#for: "tablet-{id.get()}", "Nom de la tablette" }
+                    input {
+                        id: "tablet-{id.get()}",
+                        value: "{name}",
+                        maxlength: TabletName::MAX_CHARACTERS as i64,
+                        placeholder: "Salon",
+                        autocomplete: "off",
+                        oninput: move |event| name.set(event.value()),
+                    }
+                    div { class: "actions",
+                        button { class: "primary", r#type: "submit", "Enregistrer" }
+                        button { r#type: "button", onclick: move |_| mode.set(RowMode::Shown), "Annuler" }
+                    }
                 }
+            } else {
+                div {
+                    h3 { "{title}" }
+                    p { class: "hint", "Connectée depuis : {since}" }
+                }
+                div { class: "actions",
+                    if mode() == RowMode::AboutToGo {
+                        button { class: "danger", onclick: move |_| on_remove.call(id), "Déconnecter pour de bon" }
+                        button { onclick: move |_| mode.set(RowMode::Shown), "Garder" }
+                    } else {
+                        button {
+                            onclick: move |_| {
+                                name.set(current_name.clone());
+                                mode.set(RowMode::Renamed);
+                            },
+                            "Renommer"
+                        }
+                        button { onclick: move |_| mode.set(RowMode::AboutToGo), "Déconnecter" }
+                    }
+                }
+            }
+            if let Some(problem) = problem() {
+                p { class: "problem", role: "alert", "{problem}" }
             }
         }
     }

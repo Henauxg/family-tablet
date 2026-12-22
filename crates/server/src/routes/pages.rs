@@ -6,6 +6,8 @@ use family_tablet_model::paths;
 use tower_http::services::{ServeDir, ServeFile};
 use tower_http::set_header::SetResponseHeaderLayer;
 
+use crate::security_headers;
+
 const ADMIN_PAGE: &str = "/";
 const ASSETS: &str = "/assets";
 const ADMIN_CRATE: &str = "family_tablet_admin";
@@ -18,13 +20,14 @@ pub fn router(web_folder: &Path) -> Router {
     let tablet = page_folder(web_folder, TABLET_CRATE);
     // The name of an asset holds a hash of its content, so the two pages can share one address.
     let assets = ServeDir::new(admin.join("assets")).fallback(ServeDir::new(tablet.join("assets")));
+    let tablet_page = Router::new().route_service(
+        paths::TABLET_PAGE,
+        ServeFile::new(tablet.join("index.html")),
+    );
     let revalidate = HeaderValue::from_static("no-cache");
     Router::new()
         .route_service(ADMIN_PAGE, ServeFile::new(admin.join("index.html")))
-        .route_service(
-            paths::TABLET_PAGE,
-            ServeFile::new(tablet.join("index.html")),
-        )
+        .merge(security_headers::add_to_tablet_page(tablet_page))
         .nest_service(ASSETS, assets)
         .layer(SetResponseHeaderLayer::overriding(
             header::CACHE_CONTROL,

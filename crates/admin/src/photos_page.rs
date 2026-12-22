@@ -4,8 +4,9 @@ use family_tablet_model::{Caption, Photo, PhotoId, paths};
 
 use crate::api::{self, ApiError};
 use crate::app::{Session, note_error};
+use crate::photo_interval_choice::PhotoIntervalChoice;
 
-const ACCEPTED_FILES: &str = "image/jpeg,image/png,image/webp";
+pub const ACCEPTED_FILES: &str = "image/jpeg,image/png,image/webp";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Upload {
@@ -76,6 +77,7 @@ pub fn PhotosPage() -> Element {
                 p { class: "problem", role: "alert", "{problem}" }
             }
         }
+        PhotoIntervalChoice {}
         if let Some(photos) = photos() {
             section { class: "events",
                 h2 { "Photos de la tablette ({photos.len()})" }

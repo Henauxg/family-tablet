@@ -1,18 +1,27 @@
 use std::collections::HashSet;
 
 use chrono::{Local, NaiveDateTime, TimeDelta};
+use dioxus::core::Task;
 use dioxus::prelude::*;
-use family_tablet_model::TabletReport;
+use family_tablet_model::{CallPhase, TabletReport};
 use family_tablet_screen::{Call, Contact, Schedule, TabletScreen, sample};
 use gloo_timers::future::TimeoutFuture;
 
 use crate::connection::Connection;
+use crate::line::{Ending, Line};
 use crate::page_parameters::{self, DataSource};
 use crate::pairing_form::PairingForm;
 use crate::{connection, photo_cache, saved_state};
 
 const STYLE: Asset = asset!("/assets/page.css");
+/// Twilio's SDK, which `phone` uses. It is already minified.
+const TWILIO: Asset = asset!(
+    "/assets/twilio/twilio.min.js",
+    AssetOptions::js().with_minify(false)
+);
 const TICK_MILLISECONDS: u32 = 1_000;
+/// How long the screen says why a call ended.
+const ENDING_MILLISECONDS: u32 = 10_000;
 
 #[component]
 pub fn App() -> Element {
@@ -29,7 +38,11 @@ pub fn App() -> Element {
 #[component]
 fn Demo() -> Element {
     let schedule = use_hook(|| sample::schedule(Local::now().date_naive()));
-    rsx! { LiveScreen { schedule, on_change: |_| {} } }
+    rsx! { LiveScreen {
+        schedule,
+        line: Line::Simulated(page_parameters::answer()),
+        on_change: |_| {},
+    } }
 }
 
 #[component]
@@ -62,7 +75,12 @@ fn FamilyTablet() -> Element {
         Connection::Paired(state) => {
             let schedule = Schedule::from_state(state);
             rsx! {
-                LiveScreen { schedule, on_change: move |report| on_screen.set(Some(report)) }
+                document::Script { src: TWILIO }
+                LiveScreen {
+                    schedule,
+                    line: Line::Phone,
+                    on_change: move |report| on_screen.set(Some(report)),
+                }
             }
         }
     }
@@ -70,20 +88,16 @@ fn FamilyTablet() -> Element {
 
 /// The screen with its clock running. It tells `on_change` what it shows.
 #[component]
-fn LiveScreen(schedule: Schedule, on_change: EventHandler<TabletReport>) -> Element {
+fn LiveScreen(schedule: Schedule, line: Line, on_change: EventHandler<TabletReport>) -> Element {
     let offset: TimeDelta = use_hook(|| page_parameters::clock_offset(Local::now().naive_local()));
     let mut now: Signal<NaiveDateTime> = use_signal(|| Local::now().naive_local() + offset);
     let mut call: Signal<Option<Call>> = use_signal(|| None);
+    let mut call_task: Signal<Option<Task>> = use_signal(|| None);
 
     use_future(move || async move {
         loop {
             TimeoutFuture::new(TICK_MILLISECONDS).await;
-            let time = Local::now().naive_local() + offset;
-            now.set(time);
-            let current = call.peek().clone();
-            if let Some(current) = current {
-                call.set(current.advance(time));
-            }
+            now.set(Local::now().naive_local() + offset);
         }
     });
 
@@ -91,14 +105,39 @@ fn LiveScreen(schedule: Schedule, on_change: EventHandler<TabletReport>) -> Elem
         on_change.call(schedule.report(now(), call().as_ref()));
     }));
 
+    let mut enter = move |phase: CallPhase| {
+        if let Some(call) = call.write().as_mut() {
+            call.enter(phase, Local::now().naive_local() + offset);
+        }
+    };
     let on_call = move |contact: Contact| {
-        call.set(Some(Call::new(
-            contact,
-            page_parameters::call_outcome(),
-            now(),
-        )));
+        // A hand that trembles touches the button twice.
+        if call.peek().is_some() {
+            return;
+        }
+        let id = contact.card.id;
+        call.set(Some(Call::new(contact, now())));
+        let task = spawn(async move {
+            let explanation = match line.call(id, || enter(CallPhase::Talking)).await {
+                Ending::HungUp => None,
+                Ending::Unanswered => Some(CallPhase::Unanswered),
+                Ending::Failed => Some(CallPhase::Failed),
+            };
+            if let Some(phase) = explanation {
+                enter(phase);
+                TimeoutFuture::new(ENDING_MILLISECONDS).await;
+            }
+            call.set(None);
+        });
+        call_task.set(Some(task));
+    };
+    let on_end = move |()| {
+        if let Some(task) = call_task.take() {
+            task.cancel();
+        }
+        call.set(None);
     };
     rsx! {
-        TabletScreen { now: now(), schedule, call: call(), on_call, on_end: move |()| call.set(None) }
+        TabletScreen { now: now(), schedule, call: call(), on_call, on_end }
     }
 }

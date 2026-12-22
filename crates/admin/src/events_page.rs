@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use family_tablet_model::{Event, EventId, Member};
+use family_tablet_model::{ContactCard, Event, EventId, Member};
 
 use crate::api;
 use crate::app::{Session, note_error};
@@ -25,6 +25,13 @@ pub fn EventsPage(member: Member) -> Element {
         }
     };
     use_future(load);
+    // The preview shows them. Without them, it only lacks the buttons.
+    let contacts = use_resource(|| async { api::contacts().await.unwrap_or_default() });
+    let contacts: Vec<ContactCard> = contacts()
+        .unwrap_or_default()
+        .into_iter()
+        .map(ContactCard::from)
+        .collect();
 
     let mut open_form = move |event: Option<Event>| {
         edited.set(event);
@@ -47,6 +54,7 @@ pub fn EventsPage(member: Member) -> Element {
                 key: "{number}",
                 edited: edited(),
                 member: member.clone(),
+                contacts: contacts.clone(),
                 on_done: move |()| async move {
                     open_form(None);
                     load().await;

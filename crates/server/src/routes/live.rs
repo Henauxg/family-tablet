@@ -58,12 +58,13 @@ async fn send_reports(
         }
         let tablets: Vec<LiveTablet> = app
             .store
-            .last_reports()
+            .reporting_tablets()
             .await?
             .into_iter()
-            .map(|(id, report)| LiveTablet {
-                id,
-                status: status(report, now),
+            .map(|tablet| LiveTablet {
+                id: tablet.id,
+                name: tablet.name,
+                status: status(tablet.last, now),
             })
             .collect();
         let text = serde_json::to_string(&tablets)?;
@@ -100,6 +101,7 @@ mod tests {
                 .unwrap(),
             events: Vec::new(),
             photo: None,
+            contacts: Vec::new(),
             night_calls: NightCalls::Allowed,
             call: None,
         };
