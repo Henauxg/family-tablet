@@ -60,7 +60,7 @@ pub async fn answer(
         .max_message_size(MAX_MESSAGE_BYTES)
         .on_upgrade(async move |mut socket| {
             let result = match app.switchboard.answer(CallId::new(id), member.id) {
-                Some(wire) => talk(socket, wire).await,
+                Some(wire) => talk(&app, socket, wire).await,
                 None => send(&mut socket, &CallUpdate::Unanswered).await.map(drop),
             };
             log_failure(result);
@@ -85,8 +85,11 @@ pub async fn place(
                 };
                 let name = app.store.tablet_name(tablet.id).await?;
                 let ring = app.switchboard.ring(contact.draft.member, tablet.id, name);
-                match wait(&mut socket, ring).await? {
-                    Some(wire) => talk(socket, wire).await,
+                let phones = app.phones.ring(contact.draft.member, tablet.id, ring.id());
+                let answer = wait(&mut socket, ring).await;
+                drop(phones);
+                match answer? {
+                    Some(wire) => talk(&app, socket, wire).await,
                     None => Ok(()),
                 }
             };
@@ -124,8 +127,9 @@ async fn wait(socket: &mut WebSocket, mut ring: Ring) -> anyhow::Result<Option<W
 }
 
 /// Passes each side's signals to the other, until one of them leaves.
-async fn talk(mut socket: WebSocket, mut wire: Wire) -> anyhow::Result<()> {
-    let mut is_there = send(&mut socket, &CallUpdate::Answered).await?;
+async fn talk(app: &App, mut socket: WebSocket, mut wire: Wire) -> anyhow::Result<()> {
+    let answered = CallUpdate::Answered(app.ice_servers().await);
+    let mut is_there = send(&mut socket, &answered).await?;
     let mut heartbeat = time::interval(HEARTBEAT_INTERVAL);
     while is_there {
         is_there = tokio::select! {

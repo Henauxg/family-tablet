@@ -1,8 +1,10 @@
 //! The family's back-end: what the tablet shows, and which tablets may show it.
 
+mod answered_card;
 mod api;
 mod app;
 mod call_desk;
+mod call_page;
 mod contact_form;
 mod contact_tile;
 mod contacts_page;
@@ -17,6 +19,7 @@ mod live_screens;
 mod live_tablets;
 mod page;
 mod paired_tablets;
+mod phone_app;
 mod photo_interval_choice;
 mod photo_picker;
 mod photo_tile;

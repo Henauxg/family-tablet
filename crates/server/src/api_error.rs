@@ -11,6 +11,8 @@ pub enum ApiError {
     Unauthorized,
     #[error("not found")]
     NotFound,
+    #[error("the request makes no sense")]
+    Invalid,
     #[error("too many attempts")]
     TooManyAttempts,
     #[error(transparent)]
@@ -34,7 +36,7 @@ impl IntoResponse for ApiError {
             Self::NotFound => StatusCode::NOT_FOUND,
             Self::TooManyAttempts => StatusCode::TOO_MANY_REQUESTS,
             Self::Full => StatusCode::CONFLICT,
-            Self::Photo(_) => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::Photo(_) | Self::Invalid => StatusCode::UNPROCESSABLE_ENTITY,
             Self::Store(_) | Self::Random(_) | Self::File(_) | Self::Interrupted => {
                 tracing::error!("a request failed: {self}");
                 StatusCode::INTERNAL_SERVER_ERROR

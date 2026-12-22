@@ -6,9 +6,14 @@ mod app;
 mod attempt_limiter;
 mod command;
 mod config;
+#[cfg(test)]
+mod fake_firebase;
+mod firebase;
 mod password;
+mod phones;
 mod photo_conversion;
 mod photo_folder;
+mod relay;
 mod routes;
 mod same_origin;
 mod secret;

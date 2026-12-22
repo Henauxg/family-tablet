@@ -17,6 +17,7 @@ use crate::secret::SecretHash;
 pub struct SignedInMember {
     pub id: MemberId,
     pub name: String,
+    pub token: String,
     pub session: SecretHash,
 }
 
@@ -32,6 +33,8 @@ pub struct Viewer;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CookieKind {
     Member,
+    /// A member's, in the Android app.
+    Phone,
     Tablet,
 }
 
@@ -39,8 +42,8 @@ impl CookieKind {
     /// Browsers accept the `__Host-` prefix only over HTTPS, and only for this exact host.
     fn name(self, transport: Transport) -> &'static str {
         match (self, transport) {
-            (Self::Member, Transport::HttpsOnly) => "__Host-member",
-            (Self::Member, Transport::HttpAllowed) => "member",
+            (Self::Member | Self::Phone, Transport::HttpsOnly) => "__Host-member",
+            (Self::Member | Self::Phone, Transport::HttpAllowed) => "member",
             (Self::Tablet, Transport::HttpsOnly) => "__Host-tablet",
             (Self::Tablet, Transport::HttpAllowed) => "tablet",
         }
@@ -50,7 +53,7 @@ impl CookieKind {
         match self {
             Self::Member => 90,
             // The longest that browsers keep one. Each visit renews it.
-            Self::Tablet => 400,
+            Self::Phone | Self::Tablet => 400,
         }
     }
 
@@ -84,10 +87,16 @@ impl FromRequestParts<App> for SignedInMember {
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, app: &App) -> Result<Self, ApiError> {
-        let session = SecretHash::of(&CookieKind::Member.token(parts, app.transport)?);
+        let token = CookieKind::Member.token(parts, app.transport)?;
+        let session = SecretHash::of(&token);
         let member = app.store.session_member(&session, Utc::now()).await?;
         let Member { id, name } = member.ok_or(ApiError::Unauthorized)?;
-        Ok(Self { id, name, session })
+        Ok(Self {
+            id,
+            name,
+            token,
+            session,
+        })
     }
 }
 

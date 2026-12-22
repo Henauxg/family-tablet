@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM phones WHERE installation_id = $1 OR session_token_hash = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "4028bc2f943ee40b7335fda6efe60051da972c421e31729d6bfab23022f5bee1"
+}

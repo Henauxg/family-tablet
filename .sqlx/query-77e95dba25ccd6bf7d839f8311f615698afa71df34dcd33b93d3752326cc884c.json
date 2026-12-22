@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO phones (session_token_hash, installation_id) VALUES ($1, $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "77e95dba25ccd6bf7d839f8311f615698afa71df34dcd33b93d3752326cc884c"
+}

@@ -26,11 +26,14 @@ futures-channel = "0.3"
 futures-util = "0.3"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 js-sys = "0.3"
+jsonwebtoken = "9"
+reqwest = { version = "0.12", default-features = false, features = ["http2", "json", "rustls-tls"] }
 rpassword = "7"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
 sqlx = { version = "0.8", default-features = false, features = ["chrono", "macros", "migrate", "runtime-tokio", "sqlite"] }
+rsa = "0.9"
 tempfile = "3"
 thiserror = "2"
 time = "0.3"
@@ -43,7 +46,7 @@ tracing-subscriber = "0.3"
 web-time = "1"
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
-web-sys = { version = "0.3", features = ["Document", "Element", "HtmlAudioElement", "HtmlMediaElement", "Location", "MediaDevices", "MediaStream", "MediaStreamConstraints", "MediaStreamTrack", "Navigator", "PermissionState", "PermissionStatus", "Permissions", "RtcIceCandidate", "RtcIceCandidateInit", "RtcPeerConnection", "RtcPeerConnectionIceEvent", "RtcPeerConnectionState", "RtcRtpSender", "RtcRtpTransceiver", "RtcRtpTransceiverDirection", "RtcRtpTransceiverInit", "RtcSdpType", "RtcSessionDescriptionInit", "RtcTrackEvent", "Storage", "UrlSearchParams", "Window", "console"] }
+web-sys = { version = "0.3", features = ["Document", "Element", "HtmlAudioElement", "HtmlMediaElement", "Location", "MediaDevices", "MediaStream", "MediaStreamConstraints", "MediaStreamTrack", "Navigator", "PermissionState", "PermissionStatus", "Permissions", "RtcConfiguration", "RtcIceCandidate", "RtcIceCandidateInit", "RtcIceServer", "RtcPeerConnection", "RtcPeerConnectionIceEvent", "RtcPeerConnectionState", "RtcRtpSender", "RtcRtpTransceiver", "RtcRtpTransceiverDirection", "RtcRtpTransceiverInit", "RtcSdpType", "RtcSessionDescriptionInit", "RtcTrackEvent", "Storage", "UrlSearchParams", "Window", "console"] }
 
 # The standard's panic lints (docs/standards/rust/implementation.md, "Panics").
 [workspace.lints.clippy]
@@ -60,6 +63,8 @@ mod_module_files = "deny"
 [profile.dev.package.argon2]
 opt-level = 3
 [profile.dev.package.blake2]
+opt-level = 3
+[profile.dev.package.num-bigint-dig]
 opt-level = 3
 [profile.dev.package.image]
 opt-level = 3

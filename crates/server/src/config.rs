@@ -1,8 +1,10 @@
-use std::env;
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::{env, fs};
 
-use anyhow::Context;
+use anyhow::{Context, bail};
+
+use crate::relay::RelayKey;
 
 const ADDRESS: &str = "FAMILY_TABLET_ADDRESS";
 const DEFAULT_ADDRESS: &str = "127.0.0.1:3000";
@@ -14,11 +16,24 @@ const DEFAULT_WEB_FOLDER: &str = "target/dx";
 /// Set to `true`, it lets browsers send the cookies without HTTPS, for a test on the local network.
 const ALLOW_HTTP: &str = "FAMILY_TABLET_ALLOW_HTTP";
 
+const RELAY_KEY_ID: &str = "FAMILY_TABLET_RELAY_KEY_ID";
+const RELAY_KEY_SECRET: &str = "FAMILY_TABLET_RELAY_KEY_SECRET";
+const FIREBASE_ACCOUNT_FILE: &str = "FAMILY_TABLET_FIREBASE_ACCOUNT_FILE";
+const FIREBASE_APP_FILE: &str = "FAMILY_TABLET_FIREBASE_APP_FILE";
+
 pub struct Config {
     pub address: SocketAddr,
     pub data_folder: PathBuf,
     pub web_folder: PathBuf,
     pub transport: Transport,
+    pub relay: Option<RelayKey>,
+    pub firebase: Option<FirebaseFiles>,
+}
+
+/// The content of the two files that Firebase gives.
+pub struct FirebaseFiles {
+    pub account: String,
+    pub android_app: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -42,8 +57,32 @@ impl Config {
             data_folder: folder(DATA_FOLDER, DEFAULT_DATA_FOLDER),
             web_folder: folder(WEB_FOLDER, DEFAULT_WEB_FOLDER),
             transport,
+            relay: both(RELAY_KEY_ID, RELAY_KEY_SECRET)?
+                .map(|(id, secret)| RelayKey { id, secret }),
+            firebase: both(FIREBASE_ACCOUNT_FILE, FIREBASE_APP_FILE)?
+                .map(|(account, android_app)| {
+                    anyhow::Ok(FirebaseFiles {
+                        account: read(&account)?,
+                        android_app: read(&android_app)?,
+                    })
+                })
+                .transpose()?,
         })
     }
+}
+
+/// Two variables that go together, or neither of them.
+fn both(first: &str, second: &str) -> anyhow::Result<Option<(String, String)>> {
+    let value = |name| env::var(name).ok().filter(|value| !value.trim().is_empty());
+    match (value(first), value(second)) {
+        (Some(first), Some(second)) => Ok(Some((first, second))),
+        (None, None) => Ok(None),
+        _ => bail!("`{first}` and `{second}` go together: one of them is missing"),
+    }
+}
+
+fn read(file: &str) -> anyhow::Result<String> {
+    fs::read_to_string(file).with_context(|| format!("cannot read `{file}`"))
 }
 
 fn folder(variable: &str, default: &str) -> PathBuf {

@@ -235,6 +235,68 @@ impl Store {
         .transpose()
     }
 
+    /// Rings on the phone of this session from now on, and makes the session last until then.
+    pub async fn add_phone(
+        &self,
+        session: &SecretHash,
+        installation_id: &str,
+        expires_at: DateTime<Utc>,
+    ) -> Result<(), StoreError> {
+        let (session, expires_at) = (session.as_bytes(), expires_at.timestamp());
+        let mut transaction = self.pool.begin().await?;
+        sqlx::query!(
+            "UPDATE sessions SET expires_at_seconds = $1 WHERE token_hash = $2",
+            expires_at,
+            session
+        )
+        .execute(&mut *transaction)
+        .await?;
+        // The same phone may have signed in again.
+        sqlx::query!(
+            "DELETE FROM phones WHERE installation_id = $1 OR session_token_hash = $2",
+            installation_id,
+            session
+        )
+        .execute(&mut *transaction)
+        .await?;
+        sqlx::query!(
+            "INSERT INTO phones (session_token_hash, installation_id) VALUES ($1, $2)",
+            session,
+            installation_id
+        )
+        .execute(&mut *transaction)
+        .await?;
+        transaction.commit().await?;
+        Ok(())
+    }
+
+    /// Where Firebase reaches the phones on which the member is signed in.
+    pub async fn installation_ids(
+        &self,
+        member: MemberId,
+        now: DateTime<Utc>,
+    ) -> Result<Vec<String>, StoreError> {
+        let (member, now) = (member.get(), now.timestamp());
+        let tokens = sqlx::query_scalar!(
+            "SELECT installation_id
+             FROM phones JOIN sessions ON token_hash = session_token_hash
+             WHERE member_id = $1 AND expires_at_seconds > $2",
+            member,
+            now
+        );
+        Ok(tokens.fetch_all(&self.pool).await?)
+    }
+
+    pub async fn remove_phone(&self, installation_id: &str) -> Result<(), StoreError> {
+        sqlx::query!(
+            "DELETE FROM phones WHERE installation_id = $1",
+            installation_id
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
     pub async fn remove_session(&self, token: &SecretHash) -> Result<(), StoreError> {
         let token = token.as_bytes();
         sqlx::query!("DELETE FROM sessions WHERE token_hash = $1", token)

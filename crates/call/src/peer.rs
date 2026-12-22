@@ -1,13 +1,14 @@
-use family_tablet_model::CallCamera;
+use family_tablet_model::{CallCamera, IceServer};
 use futures_channel::mpsc::{self, UnboundedReceiver};
-use js_sys::JSON;
+use js_sys::{Array, JSON};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{
-    HtmlAudioElement, MediaStream, MediaStreamTrack, RtcPeerConnection, RtcPeerConnectionIceEvent,
-    RtcPeerConnectionState, RtcRtpSender, RtcRtpTransceiverDirection, RtcRtpTransceiverInit,
-    RtcSdpType, RtcSessionDescriptionInit, RtcTrackEvent,
+    HtmlAudioElement, MediaStream, MediaStreamTrack, RtcConfiguration, RtcIceServer,
+    RtcPeerConnection, RtcPeerConnectionIceEvent, RtcPeerConnectionState, RtcRtpSender,
+    RtcRtpTransceiverDirection, RtcRtpTransceiverInit, RtcSdpType, RtcSessionDescriptionInit,
+    RtcTrackEvent,
 };
 
 use crate::call_error::CallError;
@@ -36,9 +37,15 @@ pub struct Peer {
 }
 
 impl Peer {
-    /// Sends `microphone` to the other side until the call ends.
-    pub fn open(microphone: LocalMedia) -> Result<(Self, UnboundedReceiver<PeerEvent>), CallError> {
-        let connection = RtcPeerConnection::new()?;
+    /// Sends `microphone` to the other side until the call ends. `servers` help to reach it.
+    pub fn open(
+        microphone: LocalMedia,
+        servers: &[IceServer],
+    ) -> Result<(Self, UnboundedReceiver<PeerEvent>), CallError> {
+        let configuration = RtcConfiguration::new();
+        let servers: Array = servers.iter().map(browser_server).collect();
+        configuration.set_ice_servers(&servers);
+        let connection = RtcPeerConnection::new_with_configuration(&configuration)?;
         for track in microphone.tracks() {
             connection.add_track_0(&track, microphone.stream());
         }
@@ -157,6 +164,21 @@ impl Peer {
         JsFuture::from(self.connection.set_remote_description(&description)).await?;
         Ok(())
     }
+}
+
+fn browser_server(server: &IceServer) -> RtcIceServer {
+    let result = RtcIceServer::new();
+    let urls: Array = server
+        .urls
+        .iter()
+        .map(|url| JsValue::from_str(url))
+        .collect();
+    result.set_urls(&urls);
+    if let (Some(username), Some(credential)) = (&server.username, &server.credential) {
+        result.set_username(username);
+        result.set_credential(credential);
+    }
+    result
 }
 
 impl Drop for Peer {

@@ -66,6 +66,10 @@ pub struct Ring {
 }
 
 impl Ring {
+    pub fn id(&self) -> CallId {
+        self.id
+    }
+
     /// Returns `None` when the member declines.
     pub async fn answer(&mut self) -> Option<Wire> {
         (&mut self.answer).await.ok()

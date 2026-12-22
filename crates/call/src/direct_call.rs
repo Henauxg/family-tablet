@@ -80,16 +80,16 @@ async fn talk(
     mut on_event: impl FnMut(CallEvent),
 ) -> Result<Ending, CallError> {
     let mut link = Link::open(path, MAX_SILENCE)?;
-    loop {
+    let servers = loop {
         match link.receive(CHECK_MILLISECONDS).await? {
-            Some(CallUpdate::Answered) => break,
+            Some(CallUpdate::Answered(servers)) => break servers,
             Some(CallUpdate::Unanswered) => return Ok(Ending::Unanswered),
             Some(CallUpdate::NoContact) => return Ok(Ending::Failed),
             Some(CallUpdate::Heartbeat | CallUpdate::Signal(_)) | None => {}
         }
-    }
+    };
 
-    let (mut peer, events) = Peer::open(microphone)?;
+    let (mut peer, events) = Peer::open(microphone, &servers)?;
     if side == Side::Tablet {
         link.send(&CallSignal::Offer(peer.offer().await?)).await?;
     }

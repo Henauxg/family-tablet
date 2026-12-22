@@ -17,6 +17,8 @@ pub const LIVE_SOCKET: &str = "/api/live";
 pub const CALLS: &str = "/api/calls";
 pub const TABLET_CALLS: &str = "/api/tablet/calls";
 pub const MEMBERS: &str = "/api/members";
+/// The family's Android app.
+pub const PHONES: &str = "/api/phones";
 pub const PAIRING: &str = "/api/tablet/pairing";
 pub const TABLET_STATE: &str = "/api/tablet/state";
 pub const TABLET_SOCKET: &str = "/api/tablet/socket";

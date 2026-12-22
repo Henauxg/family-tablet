@@ -1,0 +1,20 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT installation_id\n             FROM phones JOIN sessions ON token_hash = session_token_hash\n             WHERE member_id = $1 AND expires_at_seconds > $2",
+  "describe": {
+    "columns": [
+      {
+        "name": "installation_id",
+        "ordinal": 0,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d1d512ce7f548c51561903ad3231ce33560745d2b1f29eef6b48be0908409d3c"
+}

@@ -3,14 +3,18 @@ use std::sync::Arc;
 use axum::body::Bytes;
 use axum::http::header;
 use axum::response::IntoResponse;
+use family_tablet_model::IceServer;
 use tokio::sync::{Semaphore, watch};
 use tokio::task;
 
 use crate::api_error::ApiError;
 use crate::attempt_limiter::AttemptLimiter;
 use crate::config::Transport;
+use crate::firebase::Firebase;
+use crate::phones::Phones;
 use crate::photo_conversion::PhotoError;
 use crate::photo_folder::PhotoFolder;
+use crate::relay::Relay;
 use crate::store::Store;
 use crate::switchboard::Switchboard;
 use crate::{password, secret};
@@ -23,6 +27,14 @@ const PHOTO_CONVERSIONS: usize = 1;
 /// The image at an address never changes. Only the browser that asked may keep it.
 const IMAGE_CACHING: &str = "private, max-age=31536000, immutable";
 
+/// The services outside this server. Without them, calls stay within one network, and ring on the
+/// open pages only.
+#[derive(Default)]
+pub struct OutsideServices {
+    pub relay: Option<Relay>,
+    pub firebase: Option<Firebase>,
+}
+
 /// What every request shares.
 #[derive(Clone)]
 pub struct App {
@@ -30,6 +42,8 @@ pub struct App {
     pub photo_folder: PhotoFolder,
     pub transport: Transport,
     pub switchboard: Arc<Switchboard>,
+    pub phones: Phones,
+    pub relay: Option<Arc<Relay>>,
     pub limiter: Arc<AttemptLimiter>,
     pub password_checks: Arc<Semaphore>,
     pub photo_conversions: Arc<Semaphore>,
@@ -46,8 +60,11 @@ impl App {
         store: Store,
         photo_folder: PhotoFolder,
         transport: Transport,
+        services: OutsideServices,
     ) -> anyhow::Result<Self> {
         Ok(Self {
+            phones: Phones::new(store.clone(), services.firebase.map(Arc::new)),
+            relay: services.relay.map(Arc::new),
             store,
             photo_folder,
             transport,
@@ -58,6 +75,18 @@ impl App {
             decoy_password_hash: password::hash(&secret::random_token()?)?.into(),
             changes: watch::Sender::new(()),
             reports: watch::Sender::new(()),
+        })
+    }
+
+    /// What helps one side of a call to reach the other.
+    pub async fn ice_servers(&self) -> Vec<IceServer> {
+        let Some(relay) = &self.relay else {
+            return Vec::new();
+        };
+        relay.servers().await.unwrap_or_else(|error| {
+            // Two sides on the same network still reach each other.
+            tracing::error!("a call has no relay: {error:#}");
+            Vec::new()
         })
     }
 

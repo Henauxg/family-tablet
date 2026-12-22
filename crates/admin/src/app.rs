@@ -3,10 +3,12 @@ use family_tablet_model::{Event, Member};
 
 use crate::api::{self, ApiError};
 use crate::call_desk::CallDesk;
+use crate::call_page::{self, CallPage};
 use crate::contacts_page::ContactsPage;
 use crate::events_page::EventsPage;
 use crate::home_page::HomePage;
 use crate::page::Page;
+use crate::phone_app::{self, AppMessage};
 use crate::photos_page::PhotosPage;
 use crate::settings_page::SettingsPage;
 use crate::sidebar::Sidebar;
@@ -40,12 +42,22 @@ pub fn App() -> Element {
         );
     });
 
+    use_effect(move || {
+        if let Session::SignedIn(_) = *session.read() {
+            phone_app::tell(AppMessage::SignedIn);
+        }
+    });
+    let wanted_call = use_hook(call_page::wanted_call);
+
     rsx! {
         document::Stylesheet { href: STYLE }
         match session() {
             Session::Loading => rsx! { p { class: "loading", "Chargement…" } },
             Session::SignedOut => rsx! { SignInPage {} },
-            Session::SignedIn(member) => rsx! { SignedInApp { member } },
+            Session::SignedIn(member) => match wanted_call {
+                Some(wanted) => rsx! { CallPage { wanted } },
+                None => rsx! { SignedInApp { member } },
+            },
         }
     }
 }

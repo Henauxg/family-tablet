@@ -30,12 +30,20 @@ pub enum CallCamera {
     Off,
 }
 
+/// A server that helps the two sides of a call to reach each other, as WebRTC describes it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IceServer {
+    pub urls: Vec<String>,
+    pub username: Option<String>,
+    pub credential: Option<String>,
+}
+
 /// What the server tells a page during its call. The call ends when either side closes its socket.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CallUpdate {
     Heartbeat,
-    /// Both sides are there, and connect to each other.
-    Answered,
+    /// Both sides are there, and connect to each other: directly, or else through these servers.
+    Answered(Vec<IceServer>),
     /// From the other side.
     Signal(CallSignal),
     Unanswered,

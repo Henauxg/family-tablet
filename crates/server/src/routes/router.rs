@@ -8,7 +8,8 @@ use tower_http::set_header::SetResponseHeaderLayer;
 
 use crate::app::App;
 use crate::routes::{
-    calls, contacts, events, live, members, pages, photos, session, settings, tablet, tablets,
+    calls, contacts, events, live, members, pages, phones, photos, session, settings, tablet,
+    tablets,
 };
 use crate::{same_origin, security_headers};
 
@@ -69,6 +70,10 @@ pub fn router(app: App, web_folder: &Path) -> Router {
         )
         .route(paths::MEMBERS, routing::get(members::list))
         .route(
+            paths::PHONES,
+            routing::get(phones::options).post(phones::register),
+        )
+        .route(
             paths::SETTINGS,
             routing::get(settings::show).put(settings::update),
         )
@@ -100,20 +105,27 @@ mod tests {
     use axum::body::{self, Body};
     use axum::http::{Method, Request, Response, StatusCode};
     use family_tablet_model::{
-        CallSignal, CallUpdate, Contact, ContactId, Event, IncomingCall, LiveTablet, MAX_CONTACTS,
-        Member, NightCalls, PairingCode, Photo, Tablet, TabletReport, TabletState, TabletStatus,
+        CallSignal, CallUpdate, Contact, ContactId, Event, FirebaseOptions, IncomingCall,
+        LiveTablet, MAX_CONTACTS, Member, NightCalls, PairingCode, Photo, Tablet, TabletReport,
+        TabletState, TabletStatus,
     };
     use futures_util::{SinkExt, StreamExt};
     use image::{ImageFormat, RgbImage};
+    use serde_json::Value;
     use std::io::Cursor;
+    use std::time::Duration;
     use tempfile::TempDir;
     use tokio::net::{TcpListener, TcpStream};
+    use tokio::sync::mpsc::UnboundedReceiver;
+    use tokio::time;
     use tokio_tungstenite::tungstenite::Message;
     use tokio_tungstenite::tungstenite::client::IntoClientRequest;
     use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
     use tower::ServiceExt;
 
+    use crate::app::OutsideServices;
     use crate::config::Transport;
+    use crate::fake_firebase::{FakeFirebase, REMOVED_PHONE};
     use crate::password;
     use crate::photo_folder::PhotoFolder;
     use crate::store::Store;
@@ -136,6 +148,10 @@ mod tests {
 
     impl Server {
         async fn start() -> Self {
+            Self::start_with(OutsideServices::default()).await
+        }
+
+        async fn start_with(services: OutsideServices) -> Self {
             let folder = TempDir::new().unwrap();
             let store = Store::open(&folder.path().join("test.db")).await.unwrap();
             store
@@ -145,7 +161,7 @@ mod tests {
             let photo_folder = PhotoFolder::open(&folder.path().join("photos"))
                 .await
                 .unwrap();
-            let app = App::try_new(store, photo_folder, Transport::HttpsOnly).unwrap();
+            let app = App::try_new(store, photo_folder, Transport::HttpsOnly, services).unwrap();
             Self {
                 router: router(app, folder.path()),
                 folder,
@@ -254,6 +270,20 @@ mod tests {
         }
     }
 
+    /// The phone and the kind of the next message that Firebase receives.
+    async fn next_phone_message(messages: &mut UnboundedReceiver<Value>) -> (String, String) {
+        let message = messages.recv().await.unwrap();
+        let text = |pointer| {
+            message
+                .pointer(pointer)
+                .unwrap()
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        (text("/message/fid"), text("/message/data/kind"))
+    }
+
     /// Waits until `count` calls ring, and returns the first.
     async fn wait_for_calls(ringing: &mut Socket, count: usize) -> Option<IncomingCall> {
         loop {
@@ -309,6 +339,12 @@ mod tests {
             (Method::GET, format!("{}/1/face", paths::CONTACTS), ""),
             (Method::PUT, format!("{}/1/face", paths::CONTACTS), "photo"),
             (Method::GET, paths::MEMBERS.to_owned(), ""),
+            (Method::GET, paths::PHONES.to_owned(), ""),
+            (
+                Method::POST,
+                paths::PHONES.to_owned(),
+                r#"{"installation_id":"phone"}"#,
+            ),
             (Method::GET, paths::CALLS.to_owned(), ""),
             (Method::GET, format!("{}/1", paths::CALLS), ""),
             (Method::DELETE, format!("{}/1", paths::CALLS), ""),
@@ -586,7 +622,7 @@ mod tests {
         wait_for_calls(&mut ringing, 0).await;
         for side in [&mut caller, &mut answerer] {
             let update = next_update(side).await;
-            assert_eq!(update, Some(CallUpdate::Answered));
+            assert_eq!(update, Some(CallUpdate::Answered(Vec::new())));
         }
         let offer = CallSignal::Offer("offer".to_owned());
         let text = serde_json::to_string(&offer).unwrap();
@@ -613,6 +649,67 @@ mod tests {
         let to_nobody = paths::tablet_call(ContactId::new(2));
         let mut caller = server.connect(&to_nobody, &tablet).await;
         assert_eq!(next_update(&mut caller).await, Some(CallUpdate::NoContact));
+    }
+
+    #[tokio::test]
+    async fn a_call_rings_on_the_phones_until_it_is_declined() {
+        let mut fake = FakeFirebase::start().await;
+        let server = Server::start_with(OutsideServices {
+            relay: None,
+            firebase: Some(fake.firebase),
+        })
+        .await;
+        let (phone, removed) = (server.sign_in().await, server.sign_in().await);
+        let options: FirebaseOptions = server.json(paths::PHONES, &phone).await;
+        assert_eq!(options.project_id, "family");
+        for (session, installation_id) in [(&phone, "phone"), (&removed, REMOVED_PHONE)] {
+            let body = format!(r#"{{"installation_id":"{installation_id}"}}"#);
+            let answer = server
+                .send(Method::POST, paths::PHONES, session, OWN_ORIGIN, body)
+                .await;
+            assert_eq!(answer.status(), StatusCode::NO_CONTENT);
+            assert_eq!(cookie(&answer), *session, "the session goes on");
+        }
+        let (tablet, _) = server.pair(&phone).await;
+        server
+            .status(Method::POST, paths::CONTACTS, &phone, CONTACT)
+            .await;
+        let to_marie = paths::tablet_call(ContactId::new(1));
+
+        let mut ringing = server.connect(paths::CALLS, &phone).await;
+        let _caller = server.connect(&to_marie, &tablet).await;
+        let call = wait_for_calls(&mut ringing, 1).await.unwrap();
+        let path = paths::call(call.id);
+        let mut told = Vec::new();
+        for _ in 0..2 {
+            told.push(next_phone_message(&mut fake.messages).await);
+        }
+        told.sort();
+        let ring = |installation_id: &str| (installation_id.to_owned(), "ring".to_owned());
+        assert_eq!(told, [ring("phone"), ring(REMOVED_PHONE)]);
+        server.status(Method::DELETE, &path, &phone, "").await;
+        let stop = ("phone".to_owned(), "stop".to_owned());
+        assert_eq!(next_phone_message(&mut fake.messages).await, stop);
+
+        server
+            .status(Method::DELETE, paths::SESSION, &phone, "")
+            .await;
+        let member = server.sign_in().await;
+        let mut ringing = server.connect(paths::CALLS, &member).await;
+        let _caller = server.connect(&to_marie, &tablet).await;
+        wait_for_calls(&mut ringing, 1).await;
+        time::sleep(Duration::from_millis(200)).await;
+        assert!(fake.messages.try_recv().is_err(), "no phone is signed in");
+    }
+
+    #[tokio::test]
+    async fn a_phone_needs_a_firebase_project_and_an_id() {
+        let server = Server::start().await;
+        let member = server.sign_in().await;
+        let status = async |method, body| server.status(method, paths::PHONES, &member, body).await;
+        assert_eq!(status(Method::GET, "").await, StatusCode::NOT_FOUND);
+        let empty = status(Method::POST, r#"{"installation_id":""}"#).await;
+        assert_eq!(empty, StatusCode::UNPROCESSABLE_ENTITY);
     }
 
     #[tokio::test]

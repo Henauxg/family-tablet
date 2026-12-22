@@ -4,9 +4,11 @@ use std::io::{self, IsTerminal};
 use anyhow::{Context, bail, ensure};
 use tokio::net::TcpListener;
 
-use crate::app::App;
+use crate::app::{App, OutsideServices};
 use crate::config::{Config, Transport};
+use crate::firebase::Firebase;
 use crate::photo_folder::PhotoFolder;
+use crate::relay::Relay;
 use crate::store::Store;
 use crate::{password, routes};
 
@@ -90,7 +92,21 @@ impl Command {
     }
 }
 
-async fn serve(config: Config, store: Store) -> anyhow::Result<()> {
+async fn serve(mut config: Config, store: Store) -> anyhow::Result<()> {
+    let services = OutsideServices {
+        relay: config.relay.take().map(Relay::try_new).transpose()?,
+        firebase: config
+            .firebase
+            .take()
+            .map(|files| Firebase::try_new(&files.account, &files.android_app))
+            .transpose()?,
+    };
+    if services.relay.is_none() {
+        tracing::warn!("no relay is set: calls connect within one network only");
+    }
+    if services.firebase.is_none() {
+        tracing::warn!("no Firebase project is set: calls ring on the open pages only");
+    }
     if config.transport == Transport::HttpAllowed {
         tracing::warn!("passwords and photos can be read on the network: use HTTP for tests only");
     }
@@ -103,7 +119,7 @@ async fn serve(config: Config, store: Store) -> anyhow::Result<()> {
         .with_context(|| format!("cannot listen on {address}"))?;
     tracing::info!("listening on http://{address}");
     let photo_folder = open_photo_folder(&config).await?;
-    let app = App::try_new(store, photo_folder, config.transport)?;
+    let app = App::try_new(store, photo_folder, config.transport, services)?;
     axum::serve(listener, routes::router(app, &config.web_folder))
         .await
         .context("the server stopped")
