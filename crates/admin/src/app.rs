@@ -3,6 +3,9 @@ use family_tablet_model::Member;
 
 use crate::api::{self, ApiError};
 use crate::events_page::EventsPage;
+use crate::live_page::LivePage;
+use crate::photos_page::PhotosPage;
+use crate::settings_page::SettingsPage;
 use crate::sign_in_page::SignInPage;
 use crate::tablets_page::TabletsPage;
 
@@ -17,16 +20,28 @@ pub enum Session {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Page {
+    Live,
     Events,
+    Photos,
+    Settings,
     Tablets,
 }
 
 impl Page {
-    const ALL: [Self; 2] = [Self::Events, Self::Tablets];
+    const ALL: [Self; 5] = [
+        Self::Live,
+        Self::Events,
+        Self::Photos,
+        Self::Settings,
+        Self::Tablets,
+    ];
 
     fn title(self) -> &'static str {
         match self {
+            Self::Live => "En direct",
             Self::Events => "Messages et agenda",
+            Self::Photos => "Photos",
+            Self::Settings => "Réglages",
             Self::Tablets => "Tablettes",
         }
     }
@@ -64,7 +79,7 @@ pub fn App() -> Element {
 #[component]
 fn SignedInApp(member: Member) -> Element {
     let mut session: Signal<Session> = use_context();
-    let mut page = use_signal(|| Page::Events);
+    let mut page = use_signal(|| Page::Live);
     let mut problem: Signal<Option<&str>> = use_signal(|| None);
 
     let sign_out = move |_| async move {
@@ -96,6 +111,9 @@ fn SignedInApp(member: Member) -> Element {
             }
             match page() {
                 Page::Events => rsx! { EventsPage { member: member.clone() } },
+                Page::Live => rsx! { LivePage {} },
+                Page::Photos => rsx! { PhotosPage {} },
+                Page::Settings => rsx! { SettingsPage {} },
                 Page::Tablets => rsx! { TabletsPage {} },
             }
         }

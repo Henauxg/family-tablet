@@ -7,13 +7,14 @@ publish.workspace = true
 [dependencies]
 chrono.workspace = true
 dioxus.workspace = true
+family_tablet_link.workspace = true
 family_tablet_model.workspace = true
 family_tablet_screen.workspace = true
-futures-util.workspace = true
 gloo-net.workspace = true
 gloo-timers.workspace = true
 serde_json.workspace = true
 web-sys.workspace = true
+web-time.workspace = true
 
 [lints]
 workspace = true

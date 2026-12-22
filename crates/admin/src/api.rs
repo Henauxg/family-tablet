@@ -1,9 +1,11 @@
 //! The requests to the server.
 
 use family_tablet_model::{
-    Credentials, Event, EventDraft, EventId, Member, PairingCode, Tablet, TabletId, paths,
+    Caption, Credentials, Event, EventDraft, EventId, Member, PairingCode, Photo, PhotoId, Tablet,
+    TabletId, TabletSettings, paths,
 };
 use gloo_net::http::{Request, RequestBuilder, Response};
+use js_sys::Uint8Array;
 use serde::Serialize;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,6 +60,42 @@ pub async fn update_event(id: EventId, draft: &EventDraft) -> Result<(), ApiErro
 
 pub async fn remove_event(id: EventId) -> Result<(), ApiError> {
     send(Request::delete(&format!("{}/{}", paths::EVENTS, id.get())))
+        .await
+        .map(drop)
+}
+
+pub async fn photos() -> Result<Vec<Photo>, ApiError> {
+    read(send(Request::get(paths::PHOTOS)).await?).await
+}
+
+pub async fn add_photo(file: &[u8]) -> Result<(), ApiError> {
+    let request = Request::post(paths::PHOTOS)
+        .body(Uint8Array::from(file))
+        .map_err(|_| ApiError::Refused)?;
+    check(request.send().await).map(drop)
+}
+
+pub async fn set_caption(id: PhotoId, caption: &Caption) -> Result<(), ApiError> {
+    send_json(
+        Request::put(&format!("{}/{}", paths::PHOTOS, id.get())),
+        caption,
+    )
+    .await
+    .map(drop)
+}
+
+pub async fn remove_photo(id: PhotoId) -> Result<(), ApiError> {
+    send(Request::delete(&format!("{}/{}", paths::PHOTOS, id.get())))
+        .await
+        .map(drop)
+}
+
+pub async fn settings() -> Result<TabletSettings, ApiError> {
+    read(send(Request::get(paths::SETTINGS)).await?).await
+}
+
+pub async fn set_settings(settings: TabletSettings) -> Result<(), ApiError> {
+    send_json(Request::put(paths::SETTINGS), &settings)
         .await
         .map(drop)
 }

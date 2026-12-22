@@ -2,8 +2,9 @@ use std::path::Path;
 
 use chrono::{DateTime, NaiveDateTime, Utc};
 use family_tablet_model::{
-    DisplayPeriod, DisplayPeriodError, Event, EventDraft, EventId, EventText, EventTextError,
-    Tablet, TabletId,
+    Caption, CaptionTooLong, DisplayPeriod, DisplayPeriodError, Event, EventDraft, EventId,
+    EventText, EventTextError, NightCalls, Photo, PhotoId, PhotoInterval, PhotoIntervalError,
+    Tablet, TabletId, TabletReport, TabletSettings,
 };
 use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode};
@@ -26,6 +27,12 @@ pub struct StoredMember {
     pub password_hash: String,
 }
 
+/// What a tablet reported last.
+pub struct LastReport {
+    pub report: TabletReport,
+    pub received_at: DateTime<Utc>,
+}
+
 #[derive(Debug, Error)]
 pub enum StoreError {
     #[error("the database failed: {0}")]
@@ -40,6 +47,12 @@ pub enum StoreError {
     Text(#[from] EventTextError),
     #[error("the database holds a bad period: {0}")]
     Period(#[from] DisplayPeriodError),
+    #[error("the database holds a bad caption: {0}")]
+    Caption(#[from] CaptionTooLong),
+    #[error("the database holds a bad setting: {0}")]
+    PhotoInterval(#[from] PhotoIntervalError),
+    #[error("a report cannot be written: {0}")]
+    Report(#[from] serde_json::Error),
 }
 
 struct EventRow {
@@ -327,5 +340,127 @@ impl Store {
             .execute(&self.pool)
             .await?;
         Ok(deletion.rows_affected() > 0)
+    }
+
+    /// Keeps what a tablet reports. It returns `false` when the tablet was removed.
+    pub async fn set_report(
+        &self,
+        id: TabletId,
+        report: &TabletReport,
+        received_at: DateTime<Utc>,
+    ) -> Result<bool, StoreError> {
+        let (id, received_at) = (id.get(), received_at.timestamp());
+        let report = serde_json::to_string(report)?;
+        let update = sqlx::query!(
+            "UPDATE tablets SET report = $1, reported_at_seconds = $2 WHERE id = $3",
+            report,
+            received_at,
+            id
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(update.rows_affected() > 0)
+    }
+
+    /// Every tablet, with its last report.
+    pub async fn last_reports(&self) -> Result<Vec<(TabletId, Option<LastReport>)>, StoreError> {
+        let rows = sqlx::query!("SELECT id, report, reported_at_seconds FROM tablets ORDER BY id")
+            .fetch_all(&self.pool)
+            .await?;
+        rows.into_iter()
+            .map(|row| {
+                let id = TabletId::new(u32::try_from(row.id)?);
+                let (Some(report), Some(seconds)) = (row.report, row.reported_at_seconds) else {
+                    return Ok((id, None));
+                };
+                // An older server may have kept a report of another shape. The next one replaces it.
+                let Ok(report) = serde_json::from_str(&report) else {
+                    return Ok((id, None));
+                };
+                let received_at = DateTime::from_timestamp(seconds, 0).ok_or(StoreError::Time)?;
+                Ok((
+                    id,
+                    Some(LastReport {
+                        report,
+                        received_at,
+                    }),
+                ))
+            })
+            .collect()
+    }
+
+    pub async fn photos(&self) -> Result<Vec<Photo>, StoreError> {
+        let rows = sqlx::query!("SELECT id, caption FROM photos ORDER BY id")
+            .fetch_all(&self.pool)
+            .await?;
+        rows.into_iter()
+            .map(|row| {
+                Ok(Photo {
+                    id: PhotoId::new(u32::try_from(row.id)?),
+                    caption: Caption::try_new(&row.caption)?,
+                })
+            })
+            .collect()
+    }
+
+    pub async fn add_photo(&self, file_name: &str) -> Result<(), StoreError> {
+        sqlx::query!(
+            "INSERT INTO photos (file_name, caption) VALUES ($1, '')",
+            file_name
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn photo_file_name(&self, id: PhotoId) -> Result<Option<String>, StoreError> {
+        let id = id.get();
+        let name = sqlx::query_scalar!("SELECT file_name FROM photos WHERE id = $1", id);
+        Ok(name.fetch_optional(&self.pool).await?)
+    }
+
+    pub async fn set_caption(&self, id: PhotoId, caption: &Caption) -> Result<bool, StoreError> {
+        let (id, caption) = (id.get(), caption.as_str());
+        let update = sqlx::query!("UPDATE photos SET caption = $1 WHERE id = $2", caption, id)
+            .execute(&self.pool)
+            .await?;
+        Ok(update.rows_affected() > 0)
+    }
+
+    /// Removes a photo and returns its file's name, or `None` when there is no such photo.
+    pub async fn remove_photo(&self, id: PhotoId) -> Result<Option<String>, StoreError> {
+        let id = id.get();
+        let name = sqlx::query_scalar!("DELETE FROM photos WHERE id = $1 RETURNING file_name", id);
+        Ok(name.fetch_optional(&self.pool).await?)
+    }
+
+    pub async fn settings(&self) -> Result<TabletSettings, StoreError> {
+        let row = sqlx::query!(
+            r#"SELECT photo_interval_seconds, night_calls AS "night_calls: bool" FROM settings"#
+        )
+        .fetch_one(&self.pool)
+        .await?;
+        let seconds = u32::try_from(row.photo_interval_seconds)?;
+        Ok(TabletSettings {
+            photo_interval: PhotoInterval::try_from_seconds(seconds)?,
+            night_calls: if row.night_calls {
+                NightCalls::Allowed
+            } else {
+                NightCalls::Hidden
+            },
+        })
+    }
+
+    pub async fn set_settings(&self, settings: TabletSettings) -> Result<(), StoreError> {
+        let seconds = settings.photo_interval.seconds();
+        let night_calls = settings.night_calls == NightCalls::Allowed;
+        sqlx::query!(
+            "UPDATE settings SET photo_interval_seconds = $1, night_calls = $2",
+            seconds,
+            night_calls
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
     }
 }

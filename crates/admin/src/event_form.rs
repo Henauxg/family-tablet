@@ -1,7 +1,7 @@
 use chrono::Local;
 use dioxus::prelude::*;
-use family_tablet_model::{Event, EventId, EventText, Member};
-use family_tablet_screen::{Schedule, TabletScreen, sample};
+use family_tablet_model::{Event, EventId, EventText, Member, TabletState};
+use family_tablet_screen::{Schedule, TabletScreen};
 
 use crate::api;
 use crate::app::{Session, note_error};
@@ -59,10 +59,10 @@ pub fn EventForm(edited: Option<Event>, member: Member, on_done: EventHandler<()
         }
         Err(_) => (now, Vec::new()),
     };
-    let schedule = Schedule {
+    let schedule = Schedule::from_state(TabletState {
         events,
-        ..sample::without_events()
-    };
+        ..TabletState::default()
+    });
 
     rsx! {
         div { class: "editor",

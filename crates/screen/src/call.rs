@@ -1,4 +1,5 @@
 use chrono::{NaiveDateTime, TimeDelta};
+use family_tablet_model::{CallPhase, CallReport};
 
 use crate::contact::Contact;
 
@@ -17,13 +18,6 @@ pub struct Call {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
     Answered,
-    Unanswered,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CallPhase {
-    Ringing,
-    Talking,
     Unanswered,
 }
 
@@ -68,6 +62,27 @@ impl Call {
             CallPhase::Ringing | CallPhase::Talking | CallPhase::Unanswered => Some(self),
         }
     }
+
+    pub fn report(&self) -> CallReport {
+        CallReport {
+            contact: self.contact.name.clone(),
+            phase: self.phase,
+            phase_start: self.phase_start,
+        }
+    }
+
+    /// The call that `report` tells of, to show it.
+    pub fn from_report(report: &CallReport, contacts: &[Contact]) -> Option<Self> {
+        let contact = contacts
+            .iter()
+            .find(|contact| contact.name == report.contact)?;
+        Some(Self {
+            contact: contact.clone(),
+            outcome: Outcome::Answered,
+            phase: report.phase,
+            phase_start: report.phase_start,
+        })
+    }
 }
 
 #[cfg(test)]
@@ -84,8 +99,7 @@ mod tests {
     }
 
     fn call(outcome: Outcome) -> Call {
-        let contact = sample::schedule(start().date()).contacts.remove(0);
-        Call::new(contact, outcome, start())
+        Call::new(sample::contacts().remove(0), outcome, start())
     }
 
     #[test]
@@ -111,5 +125,14 @@ mod tests {
         let call = call(Outcome::Unanswered).advance(unanswered).unwrap();
         assert_eq!(call.phase(), CallPhase::Unanswered);
         assert_eq!(call.advance(unanswered + UNANSWERED_DELAY), None);
+    }
+
+    #[test]
+    fn a_report_shows_the_same_call() {
+        let call = call(Outcome::Answered);
+        assert_eq!(
+            Call::from_report(&call.report(), &sample::contacts()),
+            Some(call)
+        );
     }
 }

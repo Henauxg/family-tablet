@@ -7,7 +7,7 @@ Its user never needs a menu, a password or a physical button: the screen shows t
 - **On the tablet:** a large clock, the date and part of the day, photos, messages and the agenda. Touching a contact's face starts an audio call to their real phone number.
 - **In the back-end:** a live view of the tablet's screen, photos and how often they change, and messages with the time they appear and the time they disappear.
 
-Messages, the agenda, accounts and tablets work today. Photos and contacts are still made up, and calls are simulated.
+All of this works today, except that contacts are still made up and calls are simulated.
 [docs/architecture.md](docs/architecture.md) gives the planned stack and why.
 Open [docs/mockups/index.html](docs/mockups/index.html) in a browser to see the mockups.
 
@@ -35,7 +35,7 @@ cargo run -p family_tablet_server
 | variable | default | for |
 | --- | --- | --- |
 | `FAMILY_TABLET_ADDRESS` | `127.0.0.1:3000` | where the server listens |
-| `FAMILY_TABLET_DATA_FOLDER` | `data` | the database: back this folder up |
+| `FAMILY_TABLET_DATA_FOLDER` | `data` | the database and the photos: back this folder up |
 | `FAMILY_TABLET_WEB_FOLDER` | `target/dx` | the built pages |
 | `FAMILY_TABLET_ALLOW_HTTP` | `false` | `true` lets other devices sign in without HTTPS: only for a test at home |
 

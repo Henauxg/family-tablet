@@ -8,6 +8,7 @@ edition = "2024"
 publish = false
 
 [workspace.dependencies]
+family_tablet_link = { path = "crates/link" }
 family_tablet_model = { path = "crates/model" }
 family_tablet_screen = { path = "crates/screen" }
 anyhow = "1"
@@ -20,6 +21,8 @@ getrandom = "0.4"
 gloo-net = "0.7"
 gloo-timers = { version = "0.3", features = ["futures"] }
 futures-util = "0.3"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+js-sys = "0.3"
 rpassword = "7"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -28,11 +31,13 @@ sqlx = { version = "0.8", default-features = false, features = ["chrono", "macro
 tempfile = "3"
 thiserror = "2"
 time = "0.3"
-tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio = { version = "1", features = ["fs", "macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio-tungstenite = "0.29"
 tower = { version = "0.5", features = ["util"] }
 tower-http = { version = "0.6", features = ["fs", "set-header"] }
 tracing = "0.1"
 tracing-subscriber = "0.3"
+web-time = "1"
 web-sys = { version = "0.3", features = ["Location", "Storage", "UrlSearchParams", "Window"] }
 
 # The standard's panic lints (docs/standards/rust/implementation.md, "Panics").
@@ -46,8 +51,14 @@ unreachable = "deny"
 indexing_slicing = "warn"
 mod_module_files = "deny"
 
-# Without optimization, checking a password takes a second, and the tests check many.
+# Without optimization, checking a password takes a second, and reading a photo several.
 [profile.dev.package.argon2]
 opt-level = 3
 [profile.dev.package.blake2]
+opt-level = 3
+[profile.dev.package.image]
+opt-level = 3
+[profile.dev.package.zune-core]
+opt-level = 3
+[profile.dev.package.zune-jpeg]
 opt-level = 3

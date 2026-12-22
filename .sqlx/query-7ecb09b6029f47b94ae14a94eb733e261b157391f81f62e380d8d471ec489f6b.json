@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE tablets SET report = $1, reported_at_seconds = $2 WHERE id = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "7ecb09b6029f47b94ae14a94eb733e261b157391f81f62e380d8d471ec489f6b"
+}

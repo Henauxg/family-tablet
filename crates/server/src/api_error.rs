@@ -2,6 +2,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use thiserror::Error;
 
+use crate::photo_conversion::PhotoError;
 use crate::store::StoreError;
 
 #[derive(Debug, Error)]
@@ -16,8 +17,12 @@ pub enum ApiError {
     Store(#[from] StoreError),
     #[error("no randomness: {0}")]
     Random(#[from] getrandom::Error),
-    #[error("a password check stopped")]
-    PasswordCheck,
+    #[error(transparent)]
+    Photo(#[from] PhotoError),
+    #[error("a file failed: {0}")]
+    File(#[from] std::io::Error),
+    #[error("a task stopped before its end")]
+    Interrupted,
 }
 
 impl IntoResponse for ApiError {
@@ -26,7 +31,8 @@ impl IntoResponse for ApiError {
             Self::Unauthorized => StatusCode::UNAUTHORIZED,
             Self::NotFound => StatusCode::NOT_FOUND,
             Self::TooManyAttempts => StatusCode::TOO_MANY_REQUESTS,
-            Self::Store(_) | Self::Random(_) | Self::PasswordCheck => {
+            Self::Photo(_) => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::Store(_) | Self::Random(_) | Self::File(_) | Self::Interrupted => {
                 tracing::error!("a request failed: {self}");
                 StatusCode::INTERNAL_SERVER_ERROR
             }

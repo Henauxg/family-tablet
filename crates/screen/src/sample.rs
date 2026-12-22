@@ -1,18 +1,42 @@
 //! Made-up data, for the demo and for what the back-end cannot set yet.
 
-use std::time::Duration;
-
 use chrono::{NaiveDate, NaiveTime, TimeDelta};
 use dioxus::prelude::*;
-use family_tablet_model::{DisplayPeriod, Event, EventDraft, EventId, EventText};
+use family_tablet_model::{
+    Caption, DisplayPeriod, Event, EventDraft, EventId, EventText, Photo, PhotoId, TabletState,
+};
 
 use crate::contact::Contact;
-use crate::schedule::{NightCalls, Photo, Schedule};
+use crate::schedule::{Schedule, ScreenPhoto};
 
-const AUTHOR: &str = "Marie";
+const NAME: &str = "Marie";
 
 /// A whole screen of made-up data.
 pub fn schedule(today: NaiveDate) -> Schedule {
+    let photos = [
+        photo(1, asset!("/assets/photo_sea.svg"), "Vacances à la mer"),
+        photo(2, asset!("/assets/photo_chalet.svg"), "Le chalet"),
+        photo(3, asset!("/assets/photo_garden.svg"), "Ton jardin"),
+        photo(4, asset!("/assets/photo_cake.svg"), "Anniversaire de Marie"),
+    ];
+    let state = TabletState {
+        events: events(today),
+        ..TabletState::default()
+    };
+    Schedule {
+        photos: photos.into_iter().flatten().collect(),
+        ..Schedule::from_state(state)
+    }
+}
+
+pub fn contacts() -> Vec<Contact> {
+    vec![Contact {
+        name: NAME.to_owned(),
+        face: asset!("/assets/face_marie.svg"),
+    }]
+}
+
+pub fn events(today: NaiveDate) -> Vec<Event> {
     let events = [
         event(
             today,
@@ -24,29 +48,7 @@ pub fn schedule(today: NaiveDate) -> Schedule {
         event(today, 1, 16, "Marie t’apporte les courses"),
         event(today, 2, 18, "Dîner chez Marie. On vient te chercher."),
     ];
-    Schedule {
-        events: events.into_iter().flatten().collect(),
-        ..without_events()
-    }
-}
-
-/// The contacts and the photos alone.
-pub fn without_events() -> Schedule {
-    Schedule {
-        contacts: vec![Contact {
-            name: AUTHOR.to_owned(),
-            face: asset!("/assets/face_marie.svg"),
-        }],
-        events: Vec::new(),
-        photos: vec![
-            photo(asset!("/assets/photo_sea.svg"), "Vacances à la mer"),
-            photo(asset!("/assets/photo_chalet.svg"), "Le chalet"),
-            photo(asset!("/assets/photo_garden.svg"), "Ton jardin"),
-            photo(asset!("/assets/photo_cake.svg"), "Anniversaire de Marie"),
-        ],
-        photo_interval: Duration::from_secs(20),
-        night_calls: NightCalls::Allowed,
-    }
+    events.into_iter().flatten().collect()
 }
 
 /// An event shown from three hours before it to two hours after.
@@ -57,7 +59,7 @@ fn event(today: NaiveDate, days: i64, hour: i64, text: &str) -> Option<Event> {
     let text = EventText::try_new(text).ok()?;
     Some(Event {
         id: EventId::new(0),
-        author: AUTHOR.to_owned(),
+        author: NAME.to_owned(),
         draft: EventDraft {
             text,
             time,
@@ -66,9 +68,13 @@ fn event(today: NaiveDate, days: i64, hour: i64, text: &str) -> Option<Event> {
     })
 }
 
-fn photo(image: Asset, caption: &str) -> Photo {
-    Photo {
-        image,
-        caption: caption.to_owned(),
-    }
+fn photo(id: u32, image: Asset, caption: &str) -> Option<ScreenPhoto> {
+    let photo = Photo {
+        id: PhotoId::new(id),
+        caption: Caption::try_new(caption).ok()?,
+    };
+    Some(ScreenPhoto {
+        photo,
+        image: image.to_string(),
+    })
 }

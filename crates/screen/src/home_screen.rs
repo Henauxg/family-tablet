@@ -7,7 +7,7 @@ use crate::contact::Contact;
 use crate::contact_bar::ContactBar;
 use crate::day_part::DayPart;
 use crate::french;
-use crate::schedule::{Panel, Photo, Schedule};
+use crate::schedule::{Panel, Schedule, ScreenPhoto};
 
 const SUN: Asset = asset!("/assets/sun.svg");
 const MOON: Asset = asset!("/assets/moon.svg");
@@ -26,21 +26,25 @@ pub fn HomeScreen(
     let weekday = french::weekday(now.date());
     let day = french::day_and_month(now.date());
 
+    let panel = match schedule.panel_at(now) {
+        Panel::Message(message) => Some(message_panel(message, &schedule.contacts, now.date())),
+        Panel::Agenda(events) => Some(agenda_panel(&events, now.date())),
+        Panel::Photo(photo) => Some(photo_panel(photo)),
+        Panel::Empty => None,
+    };
+
     rsx! {
-        main { class: "screen home {part.class()}",
+        main {
+            class: "screen home {part.class()}",
+            class: if panel.is_none() { "clock-only" },
             section { class: "now",
                 img { class: "sky", src: sky, alt: "" }
                 ClockFace { time: now.time() }
                 p { class: "day-part", "{part.sentence()}" }
                 p { class: "date", "{weekday} {day}" }
             }
-            section { class: "panel",
-                match schedule.panel_at(now) {
-                    Panel::Message(message) => message_panel(message, &schedule.contacts, now.date()),
-                    Panel::Agenda(entries) => agenda_panel(&entries, now.date()),
-                    Panel::Photo(photo) => photo_panel(photo),
-                    Panel::Empty => rsx! {},
-                }
+            if let Some(panel) = &panel {
+                section { class: "panel", {panel} }
             }
             ContactBar { contacts: schedule.contacts.clone(), on_call }
         }
@@ -84,11 +88,14 @@ fn agenda_panel(events: &[&Event], today: NaiveDate) -> Element {
     }
 }
 
-fn photo_panel(photo: &Photo) -> Element {
+fn photo_panel(photo: &ScreenPhoto) -> Element {
+    let caption = photo.photo.caption.as_str();
     rsx! {
-        figure { key: "{photo.caption}", class: "photo",
-            img { src: photo.image, alt: "" }
-            figcaption { "{photo.caption}" }
+        figure { key: "{photo.image}", class: "photo",
+            img { src: "{photo.image}", alt: "" }
+            if !caption.is_empty() {
+                figcaption { "{caption}" }
+            }
         }
     }
 }

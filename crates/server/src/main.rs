@@ -7,6 +7,8 @@ mod attempt_limiter;
 mod command;
 mod config;
 mod password;
+mod photo_conversion;
+mod photo_folder;
 mod routes;
 mod same_origin;
 mod secret;

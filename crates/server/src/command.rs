@@ -6,6 +6,7 @@ use tokio::net::TcpListener;
 
 use crate::app::App;
 use crate::config::{Config, Transport};
+use crate::photo_folder::PhotoFolder;
 use crate::store::Store;
 use crate::{password, routes};
 
@@ -13,6 +14,7 @@ const ADD_MEMBER: &str = "add-member";
 const SET_PASSWORD: &str = "set-password";
 const REMOVE_MEMBER: &str = "remove-member";
 const DATABASE_FILE: &str = "family-tablet.db";
+const PHOTO_FOLDER: &str = "photos";
 const MAX_NAME_CHARACTERS: usize = 40;
 
 /// What the program is asked to do, from its arguments.
@@ -95,7 +97,8 @@ async fn serve(config: Config, store: Store) -> anyhow::Result<()> {
         .await
         .with_context(|| format!("cannot listen on {address}"))?;
     tracing::info!("listening on http://{address}");
-    let app = App::try_new(store, config.transport)?;
+    let photo_folder = PhotoFolder::open(&config.data_folder.join(PHOTO_FOLDER)).await?;
+    let app = App::try_new(store, photo_folder, config.transport)?;
     axum::serve(listener, routes::router(app, &config.web_folder))
         .await
         .context("the server stopped")

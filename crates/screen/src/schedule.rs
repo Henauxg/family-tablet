@@ -1,11 +1,14 @@
 use std::time::Duration;
 
 use chrono::{NaiveDate, NaiveDateTime, TimeDelta};
-use dioxus::prelude::Asset;
-use family_tablet_model::Event;
+use family_tablet_model::{
+    Event, NightCalls, Photo, PhotoInterval, TabletReport, TabletState, paths,
+};
 
+use crate::call::Call;
 use crate::contact::Contact;
 use crate::day_part::DayPart;
+use crate::sample;
 
 /// Messages shown at the same time take turns.
 const MESSAGE_INTERVAL: Duration = Duration::from_secs(20);
@@ -19,21 +22,25 @@ pub struct Schedule {
     pub contacts: Vec<Contact>,
     /// By time.
     pub events: Vec<Event>,
-    pub photos: Vec<Photo>,
-    pub photo_interval: Duration,
+    pub photos: Vec<ScreenPhoto>,
+    pub photo_interval: PhotoInterval,
     pub night_calls: NightCalls,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NightCalls {
-    Allowed,
-    Hidden,
+/// A photo and the address of its image.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScreenPhoto {
+    pub photo: Photo,
+    pub image: String,
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct Photo {
-    pub image: Asset,
-    pub caption: String,
+impl From<Photo> for ScreenPhoto {
+    fn from(photo: Photo) -> Self {
+        Self {
+            image: paths::photo_image(photo.id),
+            photo,
+        }
+    }
 }
 
 /// What the panel beside the clock shows.
@@ -41,11 +48,59 @@ pub struct Photo {
 pub enum Panel<'schedule> {
     Message(&'schedule Event),
     Agenda(Vec<&'schedule Event>),
-    Photo(&'schedule Photo),
+    Photo(&'schedule ScreenPhoto),
     Empty,
 }
 
 impl Schedule {
+    /// The family's messages, photos and settings. The contacts are made up for now.
+    pub fn from_state(state: TabletState) -> Self {
+        Self {
+            contacts: sample::contacts(),
+            events: state.events,
+            photos: state.photos.into_iter().map(ScreenPhoto::from).collect(),
+            photo_interval: state.settings.photo_interval,
+            night_calls: state.settings.night_calls,
+        }
+    }
+
+    /// Only what was on the screen that `report` tells of, so at its time it shows the same.
+    pub fn from_report(report: &TabletReport) -> Self {
+        Self {
+            contacts: sample::contacts(),
+            events: report.events.clone(),
+            photos: report
+                .photo
+                .clone()
+                .map(ScreenPhoto::from)
+                .into_iter()
+                .collect(),
+            photo_interval: PhotoInterval::DEFAULT,
+            night_calls: report.night_calls,
+        }
+    }
+
+    /// What is on the screen at `now`.
+    pub fn report(&self, now: NaiveDateTime, call: Option<&Call>) -> TabletReport {
+        let panel = match DayPart::at(now.time()) {
+            DayPart::Morning | DayPart::Afternoon | DayPart::Evening => self.panel_at(now),
+            DayPart::Night => Panel::Empty,
+        };
+        let (events, photo) = match panel {
+            Panel::Message(event) => (vec![event.clone()], None),
+            Panel::Agenda(events) => (events.into_iter().cloned().collect(), None),
+            Panel::Photo(photo) => (Vec::new(), Some(photo.photo.clone())),
+            Panel::Empty => (Vec::new(), None),
+        };
+        TabletReport {
+            time: now,
+            events,
+            photo,
+            night_calls: self.night_calls,
+            call: call.map(Call::report),
+        }
+    }
+
     /// A message comes first, then the next days' agenda in the evening, then the photos.
     pub fn panel_at(&self, now: NaiveDateTime) -> Panel<'_> {
         let messages: Vec<&Event> = self
@@ -60,7 +115,7 @@ impl Schedule {
         if DayPart::at(now.time()) == DayPart::Evening && !agenda.is_empty() {
             return Panel::Agenda(agenda);
         }
-        turn(&self.photos, self.photo_interval, now).map_or(Panel::Empty, Panel::Photo)
+        turn(&self.photos, self.photo_interval.duration(), now).map_or(Panel::Empty, Panel::Photo)
     }
 
     fn agenda_after(&self, today: NaiveDate) -> Vec<&Event> {
@@ -87,7 +142,7 @@ fn turn<T>(items: &[T], interval: Duration, now: NaiveDateTime) -> Option<&T> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sample;
+    use family_tablet_model::{Caption, PhotoId, TabletSettings};
 
     fn today() -> NaiveDate {
         NaiveDate::from_ymd_opt(2026, 12, 22).unwrap()
@@ -97,9 +152,22 @@ mod tests {
         today().and_hms_opt(hour, minute, 0).unwrap()
     }
 
+    /// The sample's messages, with three photos.
+    fn schedule() -> Schedule {
+        let photo = |id| Photo {
+            id: PhotoId::new(id),
+            caption: Caption::default(),
+        };
+        Schedule::from_state(TabletState {
+            events: sample::events(today()),
+            photos: [1, 2, 3].map(photo).to_vec(),
+            settings: TabletSettings::default(),
+        })
+    }
+
     #[test]
     fn a_message_replaces_the_photos_between_its_two_times() {
-        let schedule = sample::schedule(today());
+        let schedule = schedule();
         assert!(matches!(schedule.panel_at(at(11, 59)), Panel::Photo(_)));
         assert!(matches!(schedule.panel_at(at(12, 0)), Panel::Message(_)));
         assert!(matches!(schedule.panel_at(at(16, 59)), Panel::Message(_)));
@@ -108,7 +176,7 @@ mod tests {
 
     #[test]
     fn the_evening_shows_the_next_days_only() {
-        let schedule = sample::schedule(today());
+        let schedule = schedule();
         let Panel::Agenda(agenda) = schedule.panel_at(at(19, 30)) else {
             panic!("the evening shows the agenda");
         };
@@ -118,7 +186,7 @@ mod tests {
 
     #[test]
     fn messages_shown_together_take_turns() {
-        let mut schedule = sample::schedule(today());
+        let mut schedule = schedule();
         let mut second = schedule.events.first().unwrap().clone();
         second.author = "Paul".to_owned();
         schedule.events.insert(1, second);
@@ -130,8 +198,8 @@ mod tests {
 
     #[test]
     fn photos_take_turns() {
-        let schedule = sample::schedule(today());
-        let next = at(10, 0) + schedule.photo_interval;
+        let schedule = schedule();
+        let next = at(10, 0) + schedule.photo_interval.duration();
         assert_ne!(schedule.panel_at(at(10, 0)), schedule.panel_at(next));
     }
 
@@ -139,8 +207,22 @@ mod tests {
     fn no_photo_leaves_the_panel_empty() {
         let schedule = Schedule {
             photos: Vec::new(),
-            ..sample::schedule(today())
+            ..schedule()
         };
         assert_eq!(schedule.panel_at(at(10, 0)), Panel::Empty);
+    }
+
+    #[test]
+    fn a_report_shows_the_same_screen() {
+        let schedule = schedule();
+        for minute in 0..24 * 60 {
+            let now = at(0, 0) + TimeDelta::minutes(minute);
+            let report = schedule.report(now, None);
+            let shown = Schedule::from_report(&report);
+            assert_eq!(shown.report(now, None), report, "at {now}");
+            if DayPart::at(now.time()) != DayPart::Night {
+                assert_eq!(shown.panel_at(now), schedule.panel_at(now), "at {now}");
+            }
+        }
     }
 }

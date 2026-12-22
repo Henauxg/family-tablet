@@ -25,6 +25,9 @@ pub struct PairedTablet {
     pub token: String,
 }
 
+/// A family member or a tablet, who both see the photos.
+pub struct Viewer;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CookieKind {
     Member,
@@ -99,5 +102,19 @@ impl FromRequestParts<App> for PairedTablet {
             id: id.ok_or(ApiError::Unauthorized)?,
             token,
         })
+    }
+}
+
+impl FromRequestParts<App> for Viewer {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, app: &App) -> Result<Self, ApiError> {
+        match SignedInMember::from_request_parts(parts, app).await {
+            Ok(_) => Ok(Self),
+            Err(ApiError::Unauthorized) => PairedTablet::from_request_parts(parts, app)
+                .await
+                .map(|_| Self),
+            Err(error) => Err(error),
+        }
     }
 }

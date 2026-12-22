@@ -15,5 +15,5 @@ mod tablet_screen;
 
 pub use call::{Call, Outcome};
 pub use contact::Contact;
-pub use schedule::{NightCalls, Photo, Schedule};
+pub use schedule::Schedule;
 pub use tablet_screen::TabletScreen;

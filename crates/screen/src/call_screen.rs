@@ -1,7 +1,8 @@
 use chrono::NaiveDateTime;
 use dioxus::prelude::*;
+use family_tablet_model::CallPhase;
 
-use crate::call::{Call, CallPhase};
+use crate::call::Call;
 use crate::contact::Contact;
 
 #[component]

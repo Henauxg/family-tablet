@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT photo_interval_seconds, night_calls AS \"night_calls: bool\" FROM settings",
+  "describe": {
+    "columns": [
+      {
+        "name": "photo_interval_seconds",
+        "ordinal": 0,
+        "type_info": "Integer"
+      },
+      {
+        "name": "night_calls: bool",
+        "ordinal": 1,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "0be88026e5dfb13b60d23e8e3a0afa9c9e282ed0d989e826c668b5e1eebe8a41"
+}

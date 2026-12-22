@@ -1,11 +1,12 @@
 use chrono::NaiveDateTime;
 use dioxus::prelude::*;
+use family_tablet_model::NightCalls;
 
 use crate::clock_face::ClockFace;
 use crate::contact::Contact;
 use crate::contact_bar::ContactBar;
 use crate::day_part::DayPart;
-use crate::schedule::{NightCalls, Schedule};
+use crate::schedule::Schedule;
 
 #[component]
 pub fn NightScreen(

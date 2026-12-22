@@ -2,6 +2,8 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::event::Event;
+use crate::photo::Photo;
+use crate::settings::TabletSettings;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct TabletId(u32);
@@ -28,6 +30,8 @@ pub struct Tablet {
 pub struct TabletState {
     /// By time.
     pub events: Vec<Event>,
+    pub photos: Vec<Photo>,
+    pub settings: TabletSettings,
 }
 
 /// What the server sends over the tablet's socket.

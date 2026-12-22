@@ -1,0 +1,32 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id, report, reported_at_seconds FROM tablets ORDER BY id",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Integer"
+      },
+      {
+        "name": "report",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "reported_at_seconds",
+        "ordinal": 2,
+        "type_info": "Integer"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "c54d3e2a33b2d3f735e460da034d4ab56197cddac65b302bb975cdc3ba05b4d5"
+}

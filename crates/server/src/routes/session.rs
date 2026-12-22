@@ -65,8 +65,8 @@ async fn check_password(app: &App, password: String, hash: String) -> Result<boo
         .password_checks
         .acquire()
         .await
-        .map_err(|_| ApiError::PasswordCheck)?;
+        .map_err(|_| ApiError::Interrupted)?;
     task::spawn_blocking(move || password::verify(&password, &hash))
         .await
-        .map_err(|_| ApiError::PasswordCheck)
+        .map_err(|_| ApiError::Interrupted)
 }

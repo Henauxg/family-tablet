@@ -1,12 +1,13 @@
 use std::path::Path;
 
+use axum::extract::DefaultBodyLimit;
 use axum::http::{HeaderValue, header};
 use axum::{Router, middleware, routing};
 use family_tablet_model::paths;
 use tower_http::set_header::SetResponseHeaderLayer;
 
 use crate::app::App;
-use crate::routes::{events, pages, session, tablet, tablets};
+use crate::routes::{events, live, pages, photos, session, settings, tablet, tablets};
 use crate::{same_origin, security_headers};
 
 const HEALTH: &str = "/health";
@@ -27,6 +28,25 @@ pub fn router(app: App, web_folder: &Path) -> Router {
             &format!("{}/{{id}}", paths::EVENTS),
             routing::put(events::update).delete(events::remove),
         )
+        .route(
+            paths::PHOTOS,
+            routing::get(photos::list)
+                .post(photos::add)
+                .layer(DefaultBodyLimit::max(photos::MAX_UPLOAD_BYTES)),
+        )
+        .route(
+            &format!("{}/{{id}}", paths::PHOTOS),
+            routing::put(photos::set_caption).delete(photos::remove),
+        )
+        .route(
+            &format!("{}/{{id}}/image", paths::PHOTOS),
+            routing::get(photos::image),
+        )
+        .route(
+            paths::SETTINGS,
+            routing::get(settings::show).put(settings::update),
+        )
+        .route(paths::LIVE_SOCKET, routing::get(live::socket))
         .route(paths::TABLETS, routing::get(tablets::list))
         .route(
             &format!("{}/{{id}}", paths::TABLETS),
@@ -36,7 +56,8 @@ pub fn router(app: App, web_folder: &Path) -> Router {
         .route(paths::PAIRING, routing::post(tablet::pair))
         .route(paths::TABLET_STATE, routing::get(tablet::state))
         .route(paths::TABLET_SOCKET, routing::get(tablet::socket))
-        .layer(SetResponseHeaderLayer::overriding(
+        // A photo sets its own.
+        .layer(SetResponseHeaderLayer::if_not_present(
             header::CACHE_CONTROL,
             no_store,
         ))
@@ -52,22 +73,38 @@ mod tests {
     use super::*;
     use axum::body::{self, Body};
     use axum::http::{Method, Request, Response, StatusCode};
-    use family_tablet_model::{Event, PairingCode, Tablet, TabletState};
+    use family_tablet_model::{
+        Event, LiveTablet, NightCalls, PairingCode, Photo, Tablet, TabletReport, TabletState,
+        TabletStatus,
+    };
+    use futures_util::{SinkExt, StreamExt};
+    use image::{ImageFormat, RgbImage};
+    use std::io::Cursor;
     use tempfile::TempDir;
+    use tokio::net::{TcpListener, TcpStream};
+    use tokio_tungstenite::tungstenite::Message;
+    use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+    use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
     use tower::ServiceExt;
 
     use crate::config::Transport;
     use crate::password;
+    use crate::photo_folder::PhotoFolder;
     use crate::store::Store;
 
     const PASSWORD: &str = "four random words here";
     const SIGN_IN: &str = r#"{"name":"marie","password":"four random words here"}"#;
     const EVENT: &str = r#"{"text":"Bonjour","time":"2999-12-22T15:00:00","display":{"appears_at":"2999-12-22T12:00:00","disappears_at":"2999-12-22T17:00:00"}}"#;
+    const SETTINGS: &str = r#"{"photo_interval":60,"night_calls":"Hidden"}"#;
     const OWN_ORIGIN: &str = "https://tablet.example";
+
+    const REPORT: &str = r#"{"time":"2026-12-22T10:24:00","events":[],"photo":null,"night_calls":"Allowed","call":null}"#;
+
+    type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
     struct Server {
         router: Router,
-        _folder: TempDir,
+        folder: TempDir,
     }
 
     impl Server {
@@ -78,10 +115,13 @@ mod tests {
                 .add_member("Marie", &password::hash(PASSWORD).unwrap())
                 .await
                 .unwrap();
-            let app = App::try_new(store, Transport::HttpsOnly).unwrap();
+            let photo_folder = PhotoFolder::open(&folder.path().join("photos"))
+                .await
+                .unwrap();
+            let app = App::try_new(store, photo_folder, Transport::HttpsOnly).unwrap();
             Self {
                 router: router(app, folder.path()),
-                _folder: folder,
+                folder,
             }
         }
 
@@ -91,7 +131,7 @@ mod tests {
             path: &str,
             cookie: &str,
             origin: &str,
-            body: &str,
+            body: impl Into<Body>,
         ) -> Response<Body> {
             let request = Request::builder()
                 .method(method)
@@ -100,19 +140,34 @@ mod tests {
                 .header(header::ORIGIN, origin)
                 .header(header::COOKIE, cookie)
                 .header(header::CONTENT_TYPE, "application/json")
-                .body(Body::from(body.to_owned()))
+                .body(body.into())
                 .unwrap();
             self.router.clone().oneshot(request).await.unwrap()
         }
 
         async fn status(&self, method: Method, path: &str, cookie: &str, body: &str) -> StatusCode {
-            self.send(method, path, cookie, OWN_ORIGIN, body)
+            self.send(method, path, cookie, OWN_ORIGIN, body.to_owned())
                 .await
                 .status()
         }
 
         async fn json<T: serde::de::DeserializeOwned>(&self, path: &str, cookie: &str) -> T {
             read(self.send(Method::GET, path, cookie, OWN_ORIGIN, "").await).await
+        }
+
+        /// Opens a socket over a real connection.
+        async fn connect(&self, path: &str, cookie: &str) -> Socket {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            tokio::spawn(axum::serve(listener, self.router.clone()).into_future());
+            let mut request = format!("ws://{address}{path}")
+                .into_client_request()
+                .unwrap();
+            let headers = request.headers_mut();
+            let origin = HeaderValue::from_str(&format!("http://{address}")).unwrap();
+            headers.insert(header::ORIGIN, origin);
+            headers.insert(header::COOKIE, HeaderValue::from_str(cookie).unwrap());
+            tokio_tungstenite::connect_async(request).await.unwrap().0
         }
 
         async fn sign_in(&self) -> String {
@@ -131,7 +186,7 @@ mod tests {
             let code: PairingCode = read(answer).await;
             let body = serde_json::to_string(&code).unwrap();
             let answer = self
-                .send(Method::POST, paths::PAIRING, "", OWN_ORIGIN, &body)
+                .send(Method::POST, paths::PAIRING, "", OWN_ORIGIN, body.clone())
                 .await;
             assert_eq!(answer.status(), StatusCode::NO_CONTENT);
             (cookie(&answer), body)
@@ -142,6 +197,23 @@ mod tests {
         assert!(answer.status().is_success(), "{}", answer.status());
         let bytes = body::to_bytes(answer.into_body(), 1 << 20).await.unwrap();
         serde_json::from_slice(&bytes).unwrap()
+    }
+
+    /// The only tablet's status in the next message, or `None` once the socket is closed.
+    async fn next_status(live: &mut Socket) -> Option<TabletStatus> {
+        let Some(Ok(Message::Text(text))) = live.next().await else {
+            return None;
+        };
+        let tablets: Vec<LiveTablet> = serde_json::from_str(&text).unwrap();
+        tablets.into_iter().next().map(|tablet| tablet.status)
+    }
+
+    fn photo_file() -> Vec<u8> {
+        let mut file = Cursor::new(Vec::new());
+        RgbImage::new(40, 20)
+            .write_to(&mut file, ImageFormat::Png)
+            .unwrap();
+        file.into_inner()
     }
 
     fn cookie(answer: &Response<Body>) -> String {
@@ -166,6 +238,14 @@ mod tests {
             (Method::POST, paths::EVENTS.to_owned(), EVENT),
             (Method::PUT, format!("{}/1", paths::EVENTS), EVENT),
             (Method::DELETE, format!("{}/1", paths::EVENTS), ""),
+            (Method::GET, paths::PHOTOS.to_owned(), ""),
+            (Method::POST, paths::PHOTOS.to_owned(), "photo"),
+            (Method::PUT, format!("{}/1", paths::PHOTOS), r#""Bonjour""#),
+            (Method::DELETE, format!("{}/1", paths::PHOTOS), ""),
+            (Method::GET, format!("{}/1/image", paths::PHOTOS), ""),
+            (Method::GET, paths::SETTINGS.to_owned(), ""),
+            (Method::PUT, paths::SETTINGS.to_owned(), SETTINGS),
+            (Method::GET, paths::LIVE_SOCKET.to_owned(), ""),
             (Method::GET, paths::TABLETS.to_owned(), ""),
             (Method::DELETE, format!("{}/1", paths::TABLETS), ""),
             (Method::POST, paths::PAIRING_CODE.to_owned(), ""),
@@ -298,6 +378,129 @@ mod tests {
             .status(Method::GET, paths::TABLET_STATE, &tablet, "")
             .await;
         assert_eq!(status, StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn a_photo_is_shown_to_the_family_and_its_tablets_until_it_is_removed() {
+        let server = Server::start().await;
+        let member = server.sign_in().await;
+        let (tablet, _) = server.pair(&member).await;
+        let answer = server
+            .send(
+                Method::POST,
+                paths::PHOTOS,
+                &member,
+                OWN_ORIGIN,
+                photo_file(),
+            )
+            .await;
+        assert_eq!(answer.status(), StatusCode::NO_CONTENT);
+        let photos: Vec<Photo> = server.json(paths::PHOTOS, &member).await;
+        let path = format!("{}/{}", paths::PHOTOS, photos.first().unwrap().id.get());
+        let status = server
+            .status(Method::PUT, &path, &member, r#""La mer""#)
+            .await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+
+        let state: TabletState = server.json(paths::TABLET_STATE, &tablet).await;
+        let photo = state.photos.first().unwrap();
+        assert_eq!(photo.caption.as_str(), "La mer");
+        let image = paths::photo_image(photo.id);
+        for cookie in [&member, &tablet] {
+            let answer = server
+                .send(Method::GET, &image, cookie, OWN_ORIGIN, "")
+                .await;
+            assert_eq!(answer.status(), StatusCode::OK);
+            let caching = answer.headers().get(header::CACHE_CONTROL).unwrap();
+            assert!(caching.to_str().unwrap().starts_with("private"));
+        }
+
+        server.status(Method::DELETE, &path, &member, "").await;
+        let status = server.status(Method::GET, &image, &member, "").await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        let folder = server.folder.path().join("photos");
+        assert_eq!(
+            std::fs::read_dir(folder).unwrap().count(),
+            0,
+            "no file is left"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_file_that_is_no_photo_is_refused() {
+        let server = Server::start().await;
+        let member = server.sign_in().await;
+        let status = server
+            .status(Method::POST, paths::PHOTOS, &member, "<svg/>")
+            .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        let too_large = vec![0_u8; photos::MAX_UPLOAD_BYTES + 1];
+        let answer = server
+            .send(Method::POST, paths::PHOTOS, &member, OWN_ORIGIN, too_large)
+            .await;
+        assert_eq!(answer.status(), StatusCode::PAYLOAD_TOO_LARGE);
+        let photos: Vec<Photo> = server.json(paths::PHOTOS, &member).await;
+        assert!(photos.is_empty());
+    }
+
+    #[tokio::test]
+    async fn the_settings_reach_the_tablet() {
+        let server = Server::start().await;
+        let member = server.sign_in().await;
+        let (tablet, _) = server.pair(&member).await;
+        let state: TabletState = server.json(paths::TABLET_STATE, &tablet).await;
+        assert_eq!(state.settings.night_calls, NightCalls::Allowed);
+
+        let status = server
+            .status(Method::PUT, paths::SETTINGS, &member, SETTINGS)
+            .await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        let state: TabletState = server.json(paths::TABLET_STATE, &tablet).await;
+        assert_eq!(state.settings.night_calls, NightCalls::Hidden);
+        assert_eq!(state.settings.photo_interval.seconds(), 60);
+
+        let invalid = SETTINGS.replace("60", "0");
+        let status = server
+            .status(Method::PUT, paths::SETTINGS, &member, &invalid)
+            .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+
+    #[tokio::test]
+    async fn a_removed_tablet_forgets_its_photos() {
+        let server = Server::start().await;
+        let answer = server
+            .send(Method::GET, paths::TABLET_STATE, "", OWN_ORIGIN, "")
+            .await;
+        assert_eq!(
+            answer.headers().get("clear-site-data").unwrap(),
+            r#""cache""#
+        );
+    }
+
+    #[tokio::test]
+    async fn the_family_sees_what_a_tablet_reports_until_the_session_ends() {
+        let server = Server::start().await;
+        let member = server.sign_in().await;
+        let (tablet, _) = server.pair(&member).await;
+        let mut live = server.connect(paths::LIVE_SOCKET, &member).await;
+        assert_eq!(next_status(&mut live).await, Some(TabletStatus::NeverSeen));
+
+        let mut screen = server.connect(paths::TABLET_SOCKET, &tablet).await;
+        screen.send(Message::text("not a report")).await.unwrap();
+        screen.send(Message::text(REPORT)).await.unwrap();
+        let report: TabletReport = serde_json::from_str(REPORT).unwrap();
+        let mut status = next_status(&mut live).await;
+        while status == Some(TabletStatus::NeverSeen) {
+            status = next_status(&mut live).await;
+        }
+        assert_eq!(status, Some(TabletStatus::Online(report)));
+
+        server
+            .status(Method::DELETE, paths::SESSION, &member, "")
+            .await;
+        screen.send(Message::text(REPORT)).await.unwrap();
+        assert_eq!(next_status(&mut live).await, None, "the live view closes");
     }
 
     #[tokio::test]

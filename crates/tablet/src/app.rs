@@ -1,12 +1,15 @@
+use std::collections::HashSet;
+
 use chrono::{Local, NaiveDateTime, TimeDelta};
 use dioxus::prelude::*;
+use family_tablet_model::TabletReport;
 use family_tablet_screen::{Call, Contact, Schedule, TabletScreen, sample};
 use gloo_timers::future::TimeoutFuture;
 
 use crate::connection::Connection;
 use crate::page_parameters::{self, DataSource};
 use crate::pairing_form::PairingForm;
-use crate::{connection, saved_state};
+use crate::{connection, photo_cache, saved_state};
 
 const STYLE: Asset = asset!("/assets/page.css");
 const TICK_MILLISECONDS: u32 = 1_000;
@@ -26,7 +29,7 @@ pub fn App() -> Element {
 #[component]
 fn Demo() -> Element {
     let schedule = use_hook(|| sample::schedule(Local::now().date_naive()));
-    rsx! { LiveScreen { schedule } }
+    rsx! { LiveScreen { schedule, on_change: |_| {} } }
 }
 
 #[component]
@@ -35,7 +38,16 @@ fn FamilyTablet() -> Element {
         Some(state) => Connection::Paired(state),
         None => Connection::Starting,
     });
-    let mut follow = use_future(move || connection::follow(connection));
+    let mut on_screen: Signal<Option<TabletReport>> = use_signal(|| None);
+    let mut follow = use_future(move || connection::follow(connection, on_screen));
+    let cached = use_signal(HashSet::new);
+    use_resource(move || {
+        let photos = match connection() {
+            Connection::Paired(state) => state.photos,
+            Connection::Starting | Connection::Unpaired => Vec::new(),
+        };
+        photo_cache::fill(photos, cached)
+    });
 
     match connection() {
         Connection::Starting => rsx! { p { class: "notice", "Connexion…" } },
@@ -48,18 +60,17 @@ fn FamilyTablet() -> Element {
             }
         },
         Connection::Paired(state) => {
-            let schedule = Schedule {
-                events: state.events,
-                ..sample::without_events()
-            };
-            rsx! { LiveScreen { schedule } }
+            let schedule = Schedule::from_state(state);
+            rsx! {
+                LiveScreen { schedule, on_change: move |report| on_screen.set(Some(report)) }
+            }
         }
     }
 }
 
-/// The screen with its clock running.
+/// The screen with its clock running. It tells `on_change` what it shows.
 #[component]
-fn LiveScreen(schedule: Schedule) -> Element {
+fn LiveScreen(schedule: Schedule, on_change: EventHandler<TabletReport>) -> Element {
     let offset: TimeDelta = use_hook(|| page_parameters::clock_offset(Local::now().naive_local()));
     let mut now: Signal<NaiveDateTime> = use_signal(|| Local::now().naive_local() + offset);
     let mut call: Signal<Option<Call>> = use_signal(|| None);
@@ -75,6 +86,10 @@ fn LiveScreen(schedule: Schedule) -> Element {
             }
         }
     });
+
+    use_effect(use_reactive((&schedule,), move |(schedule,)| {
+        on_change.call(schedule.report(now(), call().as_ref()));
+    }));
 
     let on_call = move |contact: Contact| {
         call.set(Some(Call::new(

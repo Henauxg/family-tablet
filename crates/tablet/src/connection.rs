@@ -1,17 +1,21 @@
+use std::time::Duration;
+
 use dioxus::prelude::*;
-use family_tablet_model::{TabletState, TabletUpdate, paths};
-use futures_util::StreamExt;
-use futures_util::future::{self, Either};
+use family_tablet_link::{Link, LinkClosed};
+use family_tablet_model::{TabletReport, TabletState, TabletUpdate, paths};
 use gloo_net::http::Request;
-use gloo_net::websocket::Message;
-use gloo_net::websocket::futures::WebSocket;
 use gloo_timers::future::TimeoutFuture;
+use web_time::Instant;
 
 use crate::saved_state;
 
 const RETRY_MILLISECONDS: u32 = 3_000;
 /// The server sends a heartbeat every 10 seconds: after three missed ones, the connection is dead.
-const SILENCE_MILLISECONDS: u32 = 30_000;
+const MAX_SILENCE: Duration = Duration::from_secs(30);
+/// How long a change on screen can wait before the server learns of it.
+const REPORT_MILLISECONDS: u32 = 500;
+/// Without a change, a report still says that the tablet is on.
+const REPORT_INTERVAL: Duration = Duration::from_secs(10);
 const UNAUTHORIZED: u16 = 401;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,13 +32,15 @@ enum FetchError {
     Unreachable,
 }
 
-/// Keeps `connection` up to date, and connects again by itself, until the tablet is unpaired.
-pub async fn follow(mut connection: Signal<Connection>) {
+/// Keeps `connection` up to date and the server informed of what is `on_screen`. It connects again
+/// by itself, until the tablet is unpaired.
+pub async fn follow(mut connection: Signal<Connection>, on_screen: Signal<Option<TabletReport>>) {
     loop {
         match fetch_state().await {
             Ok(state) => {
                 show(connection, state);
-                listen(connection).await;
+                // It ends with the connection, which the next turn opens again.
+                let _ = exchange(connection, on_screen).await;
             }
             Err(FetchError::Unpaired) => {
                 saved_state::clear();
@@ -64,33 +70,30 @@ async fn fetch_state() -> Result<TabletState, FetchError> {
     answer.json().await.map_err(|_| FetchError::Unreachable)
 }
 
-/// Shows each state the server sends, until the connection ends or goes silent.
-async fn listen(connection: Signal<Connection>) {
-    let Some(mut socket) = open_socket() else {
-        return;
-    };
+/// Shows each state the server sends, and reports what is on screen, until the connection ends.
+async fn exchange(
+    connection: Signal<Connection>,
+    on_screen: Signal<Option<TabletReport>>,
+) -> Result<(), LinkClosed> {
+    let mut link = Link::open(paths::TABLET_SOCKET, MAX_SILENCE)?;
+    let mut last: Option<(TabletReport, Instant)> = None;
     loop {
-        let silence = TimeoutFuture::new(SILENCE_MILLISECONDS);
-        let Either::Left((Some(Ok(Message::Text(text))), _)) =
-            future::select(socket.next(), silence).await
-        else {
-            return;
-        };
-        match serde_json::from_str(&text) {
-            Ok(TabletUpdate::State(state)) => show(connection, state),
-            Ok(TabletUpdate::Heartbeat) => {}
-            Err(_) => return,
+        let report = on_screen.peek().clone();
+        if let Some(report) = report
+            && is_due(last.as_ref(), &report)
+        {
+            link.send(&report).await?;
+            last = Some((report, Instant::now()));
+        }
+        match link.receive(REPORT_MILLISECONDS).await? {
+            Some(TabletUpdate::State(state)) => show(connection, state),
+            Some(TabletUpdate::Heartbeat) | None => {}
         }
     }
 }
 
-fn open_socket() -> Option<WebSocket> {
-    let location = web_sys::window()?.location();
-    let scheme = if location.protocol().ok()? == "https:" {
-        "wss"
-    } else {
-        "ws"
-    };
-    let host = location.host().ok()?;
-    WebSocket::open(&format!("{scheme}://{host}{}", paths::TABLET_SOCKET)).ok()
+fn is_due(last: Option<&(TabletReport, Instant)>, report: &TabletReport) -> bool {
+    last.is_none_or(|(sent, sent_at)| {
+        sent_at.elapsed() >= REPORT_INTERVAL || !report.looks_like(sent)
+    })
 }
