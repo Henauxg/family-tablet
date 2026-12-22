@@ -49,3 +49,12 @@ On the internet, the server goes behind a reverse proxy that provides HTTPS. [do
 `just check` runs the checks of a commit: format, lint and tests. `just format` formats the code.
 
 Queries are checked against `.sqlx/` as the code compiles. After a change to one, or to the migrations, run `just prepare-queries`.
+
+## License
+
+The code is under either of these, at your choice:
+
+- [MIT License](LICENSE-MIT)
+- [Apache License, Version 2.0](LICENSE-APACHE)
+
+Two parts by others keep their own: the [Rust standard](docs/standards/rust/LICENSE), and [Twilio's SDK](crates/tablet/assets/twilio/LICENSE.md).
