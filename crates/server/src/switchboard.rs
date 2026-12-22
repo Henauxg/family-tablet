@@ -24,7 +24,8 @@ struct WaitingCalls {
 struct WaitingCall {
     member: MemberId,
     call: IncomingCall,
-    answer: oneshot::Sender<Wire>,
+    /// `None` when the member declines.
+    answer: oneshot::Sender<Option<Wire>>,
 }
 
 /// One side of an answered call. When it goes, the other side's `receive` returns `None`.
@@ -58,10 +59,17 @@ impl Wire {
     }
 }
 
+pub enum Answer {
+    Accepted(Wire),
+    Declined,
+    /// The tablet calls again.
+    Replaced,
+}
+
 /// A call that waits for an answer. It stops ringing when it goes.
 pub struct Ring {
     id: CallId,
-    answer: oneshot::Receiver<Wire>,
+    answer: oneshot::Receiver<Option<Wire>>,
     switchboard: Arc<Switchboard>,
 }
 
@@ -70,9 +78,12 @@ impl Ring {
         self.id
     }
 
-    /// Returns `None` when the member declines.
-    pub async fn answer(&mut self) -> Option<Wire> {
-        (&mut self.answer).await.ok()
+    pub async fn answer(&mut self) -> Answer {
+        match (&mut self.answer).await {
+            Ok(Some(wire)) => Answer::Accepted(wire),
+            Ok(None) => Answer::Declined,
+            Err(_) => Answer::Replaced,
+        }
     }
 }
 
@@ -128,14 +139,14 @@ impl Switchboard {
     pub fn answer(&self, id: CallId, member: MemberId) -> Option<Wire> {
         let waiting = self.take(|waiting| waiting.call.id == id && waiting.member == member)?;
         let (tablet, member) = Wire::pair();
-        waiting.answer.send(tablet).ok()?;
+        waiting.answer.send(Some(tablet)).ok()?;
         Some(member)
     }
 
     /// Returns `false` when the call no longer rings.
     pub fn decline(&self, id: CallId, member: MemberId) -> bool {
         self.take(|waiting| waiting.call.id == id && waiting.member == member)
-            .is_some()
+            .is_some_and(|waiting| waiting.answer.send(None).is_ok())
     }
 
     fn take(&self, is_wanted: impl Fn(&WaitingCall) -> bool) -> Option<WaitingCall> {
@@ -176,7 +187,9 @@ mod tests {
         let mut member = switchboard.answer(id, MARIE).unwrap();
         assert!(switchboard.answer(id, MARIE).is_none(), "it is answered");
         assert!(switchboard.calls_for(MARIE).is_empty());
-        let mut tablet = ring.answer().await.unwrap();
+        let Answer::Accepted(mut tablet) = ring.answer().await else {
+            panic!("nobody answered");
+        };
         let offer = CallSignal::Offer("offer".to_owned());
         assert!(tablet.send(offer.clone()));
         assert_eq!(member.receive().await, Some(offer));
@@ -189,11 +202,11 @@ mod tests {
         let switchboard = Arc::new(Switchboard::default());
         let mut declined = switchboard.ring(MARIE, TABLET, None);
         assert!(switchboard.decline(only_call(&switchboard), MARIE));
-        assert!(declined.answer().await.is_none());
+        assert!(matches!(declined.answer().await, Answer::Declined));
 
         let mut older = switchboard.ring(MARIE, TABLET, None);
         let newer = switchboard.ring(MARIE, TABLET, None);
-        assert!(older.answer().await.is_none());
+        assert!(matches!(older.answer().await, Answer::Replaced));
         drop(older);
         assert_eq!(switchboard.calls_for(MARIE).len(), 1);
         drop(newer);

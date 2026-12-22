@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM past_calls WHERE rang_at_seconds < $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "1bba89437c673db8b60096a82987bdfdec8b381ecbc2a927164933d954b27777"
+}

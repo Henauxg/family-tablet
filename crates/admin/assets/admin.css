@@ -158,6 +158,18 @@ form > .sentence:has(+ .hint) { margin-bottom: .2rem; }
 .sign-in .problem { margin: 0 0 .9rem; }
 .sign-in button { width: 100%; }
 
+/* Home: the last calls. */
+.history { margin-top: 1.75rem; }
+.history ul { margin: 0; padding: .35rem 1.1rem; list-style: none; }
+.history li { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, max-content); align-items: center; gap: 0 .9rem; padding: .7rem 0; border-top: 1px solid var(--line); }
+.history li:first-child { border-top: 0; }
+.history li p { font-weight: 600; }
+.history li .hint { grid-column: 2 / -1; font-weight: 400; }
+.history .icon { color: var(--good); font-size: 1.15rem; }
+.history .missed :is(.icon, .outcome) { color: var(--danger); }
+.history .outcome { font-size: .95rem; text-align: right; }
+.history button { grid-column: 1 / -1; }
+
 /* A call, over any page. */
 .call-card { position: fixed; z-index: 3; top: 1rem; left: 50%; display: grid; justify-items: center; gap: .75rem; width: max-content; min-width: min(20rem, 100vw - 2rem); max-width: calc(100vw - 2rem); max-height: calc(100dvh - 2rem); padding: 1.25rem 1.5rem; border-radius: 1.1rem; background: #0c3b24; color: #fff; box-shadow: 0 .5rem 2.5rem #0008; text-align: center; transform: translateX(-50%); overflow: auto; }
 .call-card h2 { font-size: 1.5rem; }

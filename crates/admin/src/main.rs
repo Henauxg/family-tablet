@@ -4,6 +4,7 @@ mod answered_card;
 mod api;
 mod app;
 mod call_desk;
+mod call_history;
 mod call_page;
 mod contact_form;
 mod contact_tile;

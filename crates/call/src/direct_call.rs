@@ -2,7 +2,9 @@ use std::pin::pin;
 use std::time::Duration;
 
 use family_tablet_link::{Link, LinkClosed};
-use family_tablet_model::{CallCamera, CallId, CallSignal, CallUpdate, ContactId, paths};
+use family_tablet_model::{
+    CallCamera, CallId, CallMessage, CallSignal, CallUpdate, ContactId, RouteReport, paths,
+};
 use futures_util::StreamExt;
 use futures_util::future::{self, Either};
 use futures_util::stream::{self, Stream};
@@ -19,6 +21,8 @@ const MAX_SILENCE: Duration = Duration::from_secs(20);
 const CHECK_MILLISECONDS: u32 = 1_000;
 /// How long the two sides try to reach each other, once the call is answered.
 const MAX_CONNECTION_TIME: Duration = Duration::from_secs(20);
+/// WebRTC may find a better way during the call.
+const ROUTE_CHECK_INTERVAL: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum CallEvent {
@@ -91,7 +95,8 @@ async fn talk(
 
     let (mut peer, events) = Peer::open(microphone, &servers)?;
     if side == Side::Tablet {
-        link.send(&CallSignal::Offer(peer.offer().await?)).await?;
+        let offer = CallSignal::Offer(peer.offer().await?);
+        link.send(&CallMessage::Signal(offer)).await?;
     }
     let mut steps = stream::select(
         events.map(Step::Peer),
@@ -99,6 +104,8 @@ async fn talk(
     );
     let start = Instant::now();
     let mut is_connected = false;
+    let mut last_route = RouteReport::default();
+    let mut next_route_check = start;
     loop {
         let step = {
             let update = pin!(link.receive(CHECK_MILLISECONDS));
@@ -112,7 +119,8 @@ async fn talk(
             Step::Update(Ok(Some(CallUpdate::Signal(signal)))) => match signal {
                 CallSignal::Offer(offer) => {
                     let answer = peer.answer(&offer).await?;
-                    link.send(&CallSignal::Answer(answer)).await?;
+                    let answer = CallSignal::Answer(answer);
+                    link.send(&CallMessage::Signal(answer)).await?;
                 }
                 CallSignal::Answer(answer) => peer.take_answer(&answer).await?,
                 CallSignal::Candidate(candidate) => peer.add_candidate(&candidate).await?,
@@ -121,7 +129,8 @@ async fn talk(
                         Side::Family => camera,
                         Side::Tablet => {
                             let camera = peer.turn_camera(camera).await?;
-                            link.send(&CallSignal::Camera(camera)).await?;
+                            let state = CallSignal::Camera(camera);
+                            link.send(&CallMessage::Signal(state)).await?;
                             camera
                         }
                     };
@@ -129,15 +138,13 @@ async fn talk(
                 }
             },
             Step::Update(Ok(_)) => {}
-            Step::Update(Err(LinkClosed)) | Step::Peer(PeerEvent::Broken) => {
-                return Ok(if is_connected {
-                    Ending::HungUp
-                } else {
-                    Ending::Failed
-                });
-            }
+            Step::Update(Err(LinkClosed)) if is_connected => return Ok(Ending::HungUp),
+            Step::Update(Err(LinkClosed)) => return Ok(Ending::Failed),
+            Step::Peer(PeerEvent::Broken) if is_connected => return Ok(Ending::HungUp),
+            Step::Peer(PeerEvent::Broken) => break,
             Step::Peer(PeerEvent::Candidate(candidate)) => {
-                link.send(&CallSignal::Candidate(candidate)).await?;
+                let candidate = CallSignal::Candidate(candidate);
+                link.send(&CallMessage::Signal(candidate)).await?;
             }
             Step::Peer(PeerEvent::Connected) => {
                 // It comes again after a short cut.
@@ -155,10 +162,25 @@ async fn talk(
                     peer.play(&stream)?;
                 }
             }
-            Step::CameraRequest(camera) => link.send(&CallSignal::Camera(camera)).await?,
+            Step::CameraRequest(camera) => {
+                let request = CallSignal::Camera(camera);
+                link.send(&CallMessage::Signal(request)).await?;
+            }
+        }
+        if is_connected && Instant::now() >= next_route_check {
+            next_route_check = Instant::now() + ROUTE_CHECK_INTERVAL;
+            let route = peer.route().await;
+            if route != last_route {
+                link.send(&CallMessage::Route(route.clone())).await?;
+                last_route = route;
+            }
         }
         if !is_connected && start.elapsed() > MAX_CONNECTION_TIME {
-            return Ok(Ending::Failed);
+            break;
         }
     }
+    // The server's log keeps what this side could offer.
+    let route = peer.route().await;
+    link.send(&CallMessage::Route(route)).await?;
+    Ok(Ending::Failed)
 }

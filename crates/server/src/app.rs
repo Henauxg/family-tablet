@@ -53,6 +53,8 @@ pub struct App {
     pub changes: watch::Sender<()>,
     /// Wakes the live views when a tablet reports.
     pub reports: watch::Sender<()>,
+    /// Wakes the lists of past calls when one ends.
+    pub past_calls: watch::Sender<()>,
 }
 
 impl App {
@@ -75,6 +77,7 @@ impl App {
             decoy_password_hash: password::hash(&secret::random_token()?)?.into(),
             changes: watch::Sender::new(()),
             reports: watch::Sender::new(()),
+            past_calls: watch::Sender::new(()),
         })
     }
 

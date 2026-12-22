@@ -1,6 +1,6 @@
-use family_tablet_model::{CallCamera, IceServer};
+use family_tablet_model::{CallCamera, IceServer, RouteReport};
 use futures_channel::mpsc::{self, UnboundedReceiver};
-use js_sys::{Array, JSON};
+use js_sys::{Array, JSON, Object};
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
@@ -13,6 +13,7 @@ use web_sys::{
 
 use crate::call_error::CallError;
 use crate::local_media::LocalMedia;
+use crate::route;
 
 pub enum PeerEvent {
     /// A way to reach this side.
@@ -142,6 +143,19 @@ impl Peer {
                 Ok(CallCamera::Off)
             }
         }
+    }
+
+    /// Which way the call takes now. The call goes on when the browser does not say it.
+    pub async fn route(&self) -> RouteReport {
+        let is_connected = self.connection.connection_state() == RtcPeerConnectionState::Connected;
+        let statistics = self.statistics().await.unwrap_or_default();
+        route::read(&statistics, is_connected)
+    }
+
+    async fn statistics(&self) -> Result<String, CallError> {
+        let statistics = JsFuture::from(self.connection.get_stats()).await?;
+        let entries = Object::from_entries(&statistics)?;
+        Ok(JSON::stringify(&entries)?.into())
     }
 
     pub fn play(&mut self, sound: &MediaStream) -> Result<(), CallError> {

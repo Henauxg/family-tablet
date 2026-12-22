@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT tablet_id, tablet_name, contact_name, rang_at_seconds, talk_seconds, ending\n             FROM past_calls ORDER BY id DESC LIMIT $1",
+  "describe": {
+    "columns": [
+      {
+        "name": "tablet_id",
+        "ordinal": 0,
+        "type_info": "Integer"
+      },
+      {
+        "name": "tablet_name",
+        "ordinal": 1,
+        "type_info": "Text"
+      },
+      {
+        "name": "contact_name",
+        "ordinal": 2,
+        "type_info": "Text"
+      },
+      {
+        "name": "rang_at_seconds",
+        "ordinal": 3,
+        "type_info": "Integer"
+      },
+      {
+        "name": "talk_seconds",
+        "ordinal": 4,
+        "type_info": "Integer"
+      },
+      {
+        "name": "ending",
+        "ordinal": 5,
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "996382c4e234b1bacefed907e4b89ea33b22ee3ac675850366a1171239b21126"
+}

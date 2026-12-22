@@ -15,6 +15,8 @@ pub const PAIRING_CODE: &str = "/api/tablets/code";
 pub const LIVE_SOCKET: &str = "/api/live";
 /// The calls that ring for the member.
 pub const CALLS: &str = "/api/calls";
+/// The calls that are over.
+pub const PAST_CALLS: &str = "/api/past-calls";
 pub const TABLET_CALLS: &str = "/api/tablet/calls";
 pub const MEMBERS: &str = "/api/members";
 /// The family's Android app.

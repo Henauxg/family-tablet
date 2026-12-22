@@ -64,6 +64,7 @@ pub fn router(app: App, web_folder: &Path) -> Router {
             &format!("{}/{{id}}", paths::CALLS),
             routing::get(calls::answer).delete(calls::decline),
         )
+        .route(paths::PAST_CALLS, routing::get(calls::history))
         .route(
             &format!("{}/{{contact}}", paths::TABLET_CALLS),
             routing::get(calls::place),
@@ -105,9 +106,10 @@ mod tests {
     use axum::body::{self, Body};
     use axum::http::{Method, Request, Response, StatusCode};
     use family_tablet_model::{
-        CallSignal, CallUpdate, Contact, ContactId, Event, FirebaseOptions, IncomingCall,
-        LiveTablet, MAX_CONTACTS, Member, NightCalls, PairingCode, Photo, Tablet, TabletReport,
-        TabletState, TabletStatus,
+        AddressKind, CallEnding, CallMessage, CallRoute, CallSignal, CallUpdate, Contact,
+        ContactId, Event, FirebaseOptions, IncomingCall, LiveTablet, MAX_CONTACTS, Member,
+        NightCalls, PairingCode, PastCall, Photo, RouteReport, RouteTransport, Tablet,
+        TabletReport, TabletState, TabletStatus,
     };
     use futures_util::{SinkExt, StreamExt};
     use image::{ImageFormat, RgbImage};
@@ -297,6 +299,19 @@ mod tests {
         }
     }
 
+    /// Waits until `count` calls are over, and returns them.
+    async fn wait_for_history(history: &mut Socket, count: usize) -> Vec<PastCall> {
+        loop {
+            let Some(Ok(Message::Text(text))) = history.next().await else {
+                panic!("the page no longer shows the past calls");
+            };
+            let calls: Vec<PastCall> = serde_json::from_str(&text).unwrap();
+            if calls.len() == count {
+                return calls;
+            }
+        }
+    }
+
     fn photo_file() -> Vec<u8> {
         let mut file = Cursor::new(Vec::new());
         RgbImage::new(40, 20)
@@ -339,6 +354,7 @@ mod tests {
             (Method::GET, format!("{}/1/face", paths::CONTACTS), ""),
             (Method::PUT, format!("{}/1/face", paths::CONTACTS), "photo"),
             (Method::GET, paths::MEMBERS.to_owned(), ""),
+            (Method::GET, paths::PAST_CALLS.to_owned(), ""),
             (Method::GET, paths::PHONES.to_owned(), ""),
             (
                 Method::POST,
@@ -625,12 +641,33 @@ mod tests {
             assert_eq!(update, Some(CallUpdate::Answered(Vec::new())));
         }
         let offer = CallSignal::Offer("offer".to_owned());
-        let text = serde_json::to_string(&offer).unwrap();
-        caller.send(Message::text(text)).await.unwrap();
+        let route = CallRoute {
+            own: AddressKind::Local,
+            other: AddressKind::Local,
+            transport: RouteTransport::Udp,
+        };
+        let report = RouteReport {
+            is_connected: true,
+            route: Some(route),
+            offered: vec![AddressKind::Local],
+        };
+        for message in [
+            CallMessage::Signal(offer.clone()),
+            CallMessage::Route(report),
+        ] {
+            let text = serde_json::to_string(&message).unwrap();
+            caller.send(Message::text(text)).await.unwrap();
+        }
         let update = next_update(&mut answerer).await;
         assert_eq!(update, Some(CallUpdate::Signal(offer)));
         answerer.close(None).await.unwrap();
         assert_eq!(next_update(&mut caller).await, None, "it is hung up");
+        let mut history = server.connect(paths::PAST_CALLS, &member).await;
+        let calls = wait_for_history(&mut history, 1).await;
+        let call = calls.first().unwrap();
+        assert_eq!(call.contact.as_str(), "Marie");
+        assert_eq!(call.talk_seconds, Some(0));
+        assert_eq!(call.ending, CallEnding::FamilyHungUp);
 
         let mut caller = server.connect(&to_marie, &tablet).await;
         let call = wait_for_calls(&mut ringing, 1).await.unwrap();
@@ -641,10 +678,26 @@ mod tests {
         let mut late = server.connect(&path, &member).await;
         assert_eq!(next_update(&mut late).await, Some(CallUpdate::Unanswered));
 
+        let mut caller = server.connect(&to_marie, &tablet).await;
+        let call = wait_for_calls(&mut ringing, 1).await.unwrap();
+        let mut answerer = server.connect(&paths::call(call.id), &member).await;
+        assert!(next_update(&mut answerer).await.is_some());
+        caller.close(None).await.unwrap();
+        assert_eq!(next_update(&mut answerer).await, None, "it is hung up");
+
         let caller = server.connect(&to_marie, &tablet).await;
         wait_for_calls(&mut ringing, 1).await;
         drop(caller);
         wait_for_calls(&mut ringing, 0).await;
+        let calls = wait_for_history(&mut history, 4).await;
+        let endings: Vec<CallEnding> = calls.iter().map(|call| call.ending).collect();
+        let expected = [
+            CallEnding::Abandoned,
+            CallEnding::Unconnected,
+            CallEnding::Declined,
+            CallEnding::FamilyHungUp,
+        ];
+        assert_eq!(endings, expected, "the last call comes first");
 
         let to_nobody = paths::tablet_call(ContactId::new(2));
         let mut caller = server.connect(&to_nobody, &tablet).await;

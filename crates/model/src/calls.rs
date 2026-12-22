@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 
+use crate::call_route::RouteReport;
 use crate::tablet::{TabletId, TabletName};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -36,6 +37,15 @@ pub struct IceServer {
     pub urls: Vec<String>,
     pub username: Option<String>,
     pub credential: Option<String>,
+}
+
+/// What a page tells the server during its call.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CallMessage {
+    /// For the other side.
+    Signal(CallSignal),
+    /// For the server's log, once connected and at each change.
+    Route(RouteReport),
 }
 
 /// What the server tells a page during its call. The call ends when either side closes its socket.

@@ -1,18 +1,21 @@
 use std::path::Path;
 
-use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
+use chrono::{DateTime, NaiveDate, NaiveDateTime, TimeDelta, Utc};
 use family_tablet_model::{
-    Caption, CaptionTooLong, Contact, ContactDraft, ContactId, ContactName, ContactNameError,
-    DisplayPeriod, DisplayPeriodError, Event, EventDraft, EventId, EventText, EventTextError,
-    FaceVersion, MAX_CONTACTS, Member, MemberId, NightCalls, Photo, PhotoId, PhotoInterval,
-    PhotoIntervalError, Tablet, TabletId, TabletName, TabletNameError, TabletReport,
-    TabletSettings,
+    CallEnding, Caption, CaptionTooLong, Contact, ContactDraft, ContactId, ContactName,
+    ContactNameError, DisplayPeriod, DisplayPeriodError, Event, EventDraft, EventId, EventText,
+    EventTextError, FaceVersion, MAX_CONTACTS, Member, MemberId, NightCalls, PastCall, Photo,
+    PhotoId, PhotoInterval, PhotoIntervalError, Tablet, TabletId, TabletName, TabletNameError,
+    TabletReport, TabletSettings,
 };
 use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode};
 use thiserror::Error;
 
 use crate::secret::SecretHash;
+
+const PAST_CALLS_LIFETIME: TimeDelta = TimeDelta::days(366);
+const SHOWN_PAST_CALLS: u32 = 50;
 
 /// The database.
 #[derive(Debug, Clone)]
@@ -61,6 +64,8 @@ pub enum StoreError {
     ContactName(#[from] ContactNameError),
     #[error("the database holds a bad tablet name: {0}")]
     TabletName(#[from] TabletNameError),
+    #[error("the database holds a bad call: {0}")]
+    CallEnding(String),
     #[error("a report cannot be written: {0}")]
     Report(#[from] serde_json::Error),
 }
@@ -295,6 +300,63 @@ impl Store {
         .execute(&self.pool)
         .await?;
         Ok(())
+    }
+
+    /// Keeps a call that is over, and forgets those of more than a year ago.
+    pub async fn add_past_call(&self, call: &PastCall) -> Result<(), StoreError> {
+        let (tablet, tablet_name) = (
+            call.tablet.get(),
+            call.tablet_name.as_ref().map(TabletName::as_str),
+        );
+        let (contact, rang_at) = (call.contact.as_str(), call.rang_at.timestamp());
+        let ending = ending_text(call.ending);
+        let oldest = (call.rang_at - PAST_CALLS_LIFETIME).timestamp();
+        let mut transaction = self.pool.begin().await?;
+        sqlx::query!("DELETE FROM past_calls WHERE rang_at_seconds < $1", oldest)
+            .execute(&mut *transaction)
+            .await?;
+        sqlx::query!(
+            "INSERT INTO past_calls
+             (tablet_id, tablet_name, contact_name, rang_at_seconds, talk_seconds, ending)
+             VALUES ($1, $2, $3, $4, $5, $6)",
+            tablet,
+            tablet_name,
+            contact,
+            rang_at,
+            call.talk_seconds,
+            ending
+        )
+        .execute(&mut *transaction)
+        .await?;
+        transaction.commit().await?;
+        Ok(())
+    }
+
+    /// The last calls, from the most recent.
+    pub async fn past_calls(&self) -> Result<Vec<PastCall>, StoreError> {
+        let rows = sqlx::query!(
+            "SELECT tablet_id, tablet_name, contact_name, rang_at_seconds, talk_seconds, ending
+             FROM past_calls ORDER BY id DESC LIMIT $1",
+            SHOWN_PAST_CALLS
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        rows.into_iter()
+            .map(|row| {
+                let tablet_name = row.tablet_name.as_deref();
+                let mut endings = CallEnding::ALL.into_iter();
+                let ending = endings.find(|ending| ending_text(*ending) == row.ending);
+                Ok(PastCall {
+                    tablet: TabletId::new(u32::try_from(row.tablet_id)?),
+                    tablet_name: tablet_name.map(TabletName::try_new).transpose()?,
+                    contact: ContactName::try_new(&row.contact_name)?,
+                    rang_at: DateTime::from_timestamp(row.rang_at_seconds, 0)
+                        .ok_or(StoreError::Time)?,
+                    talk_seconds: row.talk_seconds.map(u32::try_from).transpose()?,
+                    ending: ending.ok_or(StoreError::CallEnding(row.ending))?,
+                })
+            })
+            .collect()
     }
 
     pub async fn remove_session(&self, token: &SecretHash) -> Result<(), StoreError> {
@@ -674,5 +736,16 @@ impl Store {
         .execute(&self.pool)
         .await?;
         Ok(())
+    }
+}
+
+fn ending_text(ending: CallEnding) -> &'static str {
+    match ending {
+        CallEnding::Abandoned => "abandoned",
+        CallEnding::Declined => "declined",
+        CallEnding::Unanswered => "unanswered",
+        CallEnding::Unconnected => "unconnected",
+        CallEnding::TabletHungUp => "tablet hung up",
+        CallEnding::FamilyHungUp => "family hung up",
     }
 }

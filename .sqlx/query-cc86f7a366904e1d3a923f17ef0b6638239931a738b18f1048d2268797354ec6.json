@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO past_calls\n             (tablet_id, tablet_name, contact_name, rang_at_seconds, talk_seconds, ending)\n             VALUES ($1, $2, $3, $4, $5, $6)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "cc86f7a366904e1d3a923f17ef0b6638239931a738b18f1048d2268797354ec6"
+}

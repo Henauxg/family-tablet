@@ -5,6 +5,7 @@ mod direct_call;
 mod local_media;
 mod peer;
 mod picture;
+mod route;
 
 pub use call_error::CallError;
 pub use direct_call::{CallEvent, Ending, answer, place};
