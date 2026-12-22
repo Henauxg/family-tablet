@@ -1,9 +1,7 @@
 use family_tablet_call::{CallError, CallEvent, Ending, LocalMedia};
-use family_tablet_model::{CallCamera, ContactId};
+use family_tablet_model::ContactId;
 use gloo_timers::future::TimeoutFuture;
 use wasm_bindgen::JsValue;
-
-use crate::phone;
 
 const SIMULATED_RINGING_MILLISECONDS: u32 = 7_000;
 
@@ -23,9 +21,9 @@ pub enum Answer {
 
 impl Line {
     /// Calls until the other side ends it. Dropping the future hangs up.
-    pub async fn call(self, contact: ContactId, on_answer: impl FnMut(CallCamera)) -> Ending {
+    pub async fn call(self, contact: ContactId, on_event: impl FnMut(CallEvent)) -> Ending {
         match self {
-            Self::Family => call_family(contact, on_answer)
+            Self::Family => call_family(contact, on_event)
                 .await
                 .unwrap_or_else(|error| {
                     web_sys::console::warn_1(&JsValue::from_str(&format!(
@@ -33,33 +31,24 @@ impl Line {
                     )));
                     Ending::Failed
                 }),
-            Self::Simulated(answer) => simulate(answer, on_answer).await,
+            Self::Simulated(answer) => simulate(answer, on_event).await,
         }
     }
 }
 
-/// Calls the contact's pages, or their phone when they have no account.
 async fn call_family(
     contact: ContactId,
-    mut on_answer: impl FnMut(CallCamera),
+    on_event: impl FnMut(CallEvent),
 ) -> Result<Ending, CallError> {
     let microphone = LocalMedia::microphone().await?;
-    let ending = family_tablet_call::place(contact, microphone, |event| match event {
-        CallEvent::Connected(camera) => on_answer(camera),
-        // The family sends none.
-        CallEvent::Picture(_) => {}
-    });
-    match ending.await? {
-        Ending::UsePhone => Ok(phone::call(contact, || on_answer(CallCamera::Off)).await),
-        ending => Ok(ending),
-    }
+    family_tablet_call::place(contact, microphone, on_event).await
 }
 
-async fn simulate(answer: Answer, mut on_answer: impl FnMut(CallCamera)) -> Ending {
+async fn simulate(answer: Answer, mut on_event: impl FnMut(CallEvent)) -> Ending {
     TimeoutFuture::new(SIMULATED_RINGING_MILLISECONDS).await;
     match answer {
         Answer::Yes => {
-            on_answer(CallCamera::Off);
+            on_event(CallEvent::Connected);
             std::future::pending().await
         }
         Answer::No => Ending::Unanswered,

@@ -12,6 +12,7 @@ family_tablet_call.workspace = true
 family_tablet_link.workspace = true
 family_tablet_model.workspace = true
 family_tablet_screen.workspace = true
+futures-channel.workspace = true
 gloo-net.workspace = true
 gloo-timers.workspace = true
 js-sys.workspace = true

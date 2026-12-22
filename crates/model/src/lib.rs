@@ -11,12 +11,10 @@ mod settings;
 mod tablet;
 
 pub use access::{Credentials, Member, MemberId, PairingCode};
-pub use calls::{
-    CallCamera, CallId, CallSignal, CallToken, CallUpdate, IncomingCall, PhoneService,
-};
+pub use calls::{CallCamera, CallId, CallSignal, CallUpdate, IncomingCall};
 pub use contact::{
     Contact, ContactCard, ContactDraft, ContactId, ContactName, ContactNameError, FaceVersion,
-    MAX_CONTACTS, PhoneNumber, PhoneNumberError,
+    MAX_CONTACTS,
 };
 pub use event::{
     DisplayPeriod, DisplayPeriodError, Event, EventDraft, EventId, EventText, EventTextError,

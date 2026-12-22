@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE settings SET photo_interval_seconds = $1, night_calls = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "633f810b0c36506ab74a08ccdd12d598e76bc3f6b45712b9206149e97e405d3b"
+}

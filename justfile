@@ -78,11 +78,3 @@ test:
 prepare-queries:
     cargo sqlx database reset -y --source crates/server/migrations --database-url {{ schema_database }}
     cargo sqlx prepare --workspace --database-url {{ schema_database }} -- --all-targets
-
-# Replace Twilio's SDK with another version.
-[group('develop')]
-twilio-sdk version:
-    npm pack "@twilio/voice-sdk@{{ version }}" --pack-destination target
-    tar -xzf "target/twilio-voice-sdk-{{ version }}.tgz" -C crates/tablet/assets/twilio --strip-components 2 package/dist/twilio.min.js
-    tar -xzf "target/twilio-voice-sdk-{{ version }}.tgz" -C crates/tablet/assets/twilio --strip-components 1 package/LICENSE.md
-    @echo "Now write {{ version }} in crates/tablet/assets/twilio/README.md, and place a test call."

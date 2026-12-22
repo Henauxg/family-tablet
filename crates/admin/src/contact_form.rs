@@ -1,7 +1,5 @@
 use dioxus::prelude::*;
-use family_tablet_model::{
-    ContactDraft, ContactName, Member, PhoneNumber, PhoneNumberError, PhoneService,
-};
+use family_tablet_model::{ContactDraft, ContactName, Member, MemberId};
 
 /// Writes a contact, or changes `edited`.
 #[component]
@@ -10,7 +8,6 @@ pub fn ContactForm(
     id: String,
     edited: Option<ContactDraft>,
     members: Vec<Member>,
-    phone_service: PhoneService,
     on_save: EventHandler<ContactDraft>,
     on_cancel: Option<EventHandler<()>>,
 ) -> Element {
@@ -18,25 +15,15 @@ pub fn ContactForm(
         Some(draft) => draft.name.as_str().to_owned(),
         None => String::new(),
     });
-    let mut member = use_signal(|| edited.as_ref().and_then(|draft| draft.member));
-    // Without the phone service there is no field, and a known number stays.
-    let mut phone = use_signal(|| {
-        let phone = edited.as_ref().and_then(|draft| draft.phone.as_ref());
-        phone.map(PhoneNumber::readable).unwrap_or_default()
-    });
+    let mut member = use_signal(|| edited.as_ref().map(|draft| draft.member));
     let mut problem: Signal<Option<String>> = use_signal(|| None);
 
     let save = move |event: FormEvent| {
         event.prevent_default();
-        let fields = parse(&name.peek(), &phone.peek());
-        match fields {
-            Ok((name, phone)) => {
+        match draft(&name.peek(), *member.peek()) {
+            Ok(draft) => {
                 problem.set(None);
-                on_save.call(ContactDraft {
-                    name,
-                    member: *member.peek(),
-                    phone,
-                });
+                on_save.call(draft);
             }
             Err(text) => problem.set(Some(text)),
         }
@@ -60,7 +47,7 @@ pub fn ContactForm(
                 div {
                     label { r#for: "{id}-member", "Compte à appeler" }
                     select { id: "{id}-member", onchange: choose_account,
-                        option { value: "", selected: member().is_none(), "Aucun" }
+                        option { value: "", disabled: true, selected: member().is_none(), "Choisissez…" }
                         for account in members {
                             option {
                                 key: "{account.id.get()}",
@@ -81,19 +68,6 @@ pub fn ContactForm(
                         oninput: move |event| name.set(event.value()),
                     }
                 }
-                if phone_service == PhoneService::Ready {
-                    div {
-                        label { r#for: "{id}-phone", "Téléphone, si la personne n’a pas de compte" }
-                        input {
-                            id: "{id}-phone",
-                            r#type: "tel",
-                            value: "{phone}",
-                            placeholder: "06 12 34 56 78",
-                            autocomplete: "off",
-                            oninput: move |event| phone.set(event.value()),
-                        }
-                    }
-                }
             }
             if let Some(problem) = problem() {
                 p { class: "problem", role: "alert", "{problem}" }
@@ -108,25 +82,14 @@ pub fn ContactForm(
     }
 }
 
-/// The name and the number, or what is wrong with them, for the user.
-fn parse(name: &str, phone: &str) -> Result<(ContactName, Option<PhoneNumber>), String> {
+/// The contact, or what is wrong with it, for the user.
+fn draft(name: &str, member: Option<MemberId>) -> Result<ContactDraft, String> {
+    let member = member.ok_or("Choisissez le compte à appeler.")?;
     let name = ContactName::try_new(name).map_err(|_| {
         format!(
             "Le nom a de 1 à {} caractères.",
             ContactName::MAX_CHARACTERS
         )
     })?;
-    if phone.trim().is_empty() {
-        return Ok((name, None));
-    }
-    let phone = PhoneNumber::try_new(phone).map_err(|error| match error {
-        PhoneNumberError::Unreadable => {
-            "Ce numéro n’est pas valable. Exemples : 06 12 34 56 78, ou +32 470 12 34 56."
-                .to_owned()
-        }
-        PhoneNumberError::NotFrenchLine => {
-            "Ce numéro français est incomplet, ou c’est un numéro spécial ou surtaxé.".to_owned()
-        }
-    })?;
-    Ok((name, Some(phone)))
+    Ok(ContactDraft { name, member })
 }

@@ -5,6 +5,7 @@ use family_tablet_link::{Link, LinkClosed};
 use family_tablet_model::{CallCamera, CallId, CallSignal, CallUpdate, ContactId, paths};
 use futures_util::StreamExt;
 use futures_util::future::{self, Either};
+use futures_util::stream::{self, Stream};
 use web_sys::MediaStream;
 use web_time::Instant;
 
@@ -21,9 +22,12 @@ const MAX_CONNECTION_TIME: Duration = Duration::from_secs(20);
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum CallEvent {
-    /// The two sides hear each other. The camera is the tablet's, as far as this side knows.
-    Connected(CallCamera),
+    /// The two sides hear each other.
+    Connected,
+    /// Where the tablet's camera shows, once it is on.
     Picture(Picture),
+    /// How the tablet's camera now is. It stays off when the tablet does not allow it.
+    Camera(CallCamera),
 }
 
 /// How a call ended, when this side did not hang up.
@@ -31,8 +35,6 @@ pub enum CallEvent {
 pub enum Ending {
     HungUp,
     Unanswered,
-    /// The contact has only a phone.
-    UsePhone,
     Failed,
 }
 
@@ -42,6 +44,12 @@ enum Side {
     Family,
 }
 
+enum Step {
+    Update(Result<Option<CallUpdate>, LinkClosed>),
+    Peer(PeerEvent),
+    CameraRequest(CallCamera),
+}
+
 /// Calls a contact from the tablet. Dropping the future hangs up.
 pub async fn place(
     contact: ContactId,
@@ -49,82 +57,96 @@ pub async fn place(
     on_event: impl FnMut(CallEvent),
 ) -> Result<Ending, CallError> {
     let path = paths::tablet_call(contact);
-    talk(&path, Side::Tablet, microphone, on_event).await
+    talk(&path, Side::Tablet, microphone, stream::pending(), on_event).await
 }
 
-/// Answers a call from the tablet. Dropping the future hangs up.
+/// Answers a call from the tablet, and passes on what `camera_requests` asks of its camera.
+/// Dropping the future hangs up.
 pub async fn answer(
     call: CallId,
     microphone: LocalMedia,
+    camera_requests: impl Stream<Item = CallCamera> + Unpin,
     on_event: impl FnMut(CallEvent),
 ) -> Result<Ending, CallError> {
-    talk(&paths::call(call), Side::Family, microphone, on_event).await
+    let path = paths::call(call);
+    talk(&path, Side::Family, microphone, camera_requests, on_event).await
 }
 
 async fn talk(
     path: &str,
     side: Side,
     microphone: LocalMedia,
+    camera_requests: impl Stream<Item = CallCamera> + Unpin,
     mut on_event: impl FnMut(CallEvent),
 ) -> Result<Ending, CallError> {
     let mut link = Link::open(path, MAX_SILENCE)?;
-    let mut camera = loop {
+    loop {
         match link.receive(CHECK_MILLISECONDS).await? {
-            Some(CallUpdate::Answered(camera)) => break camera,
+            Some(CallUpdate::Answered) => break,
             Some(CallUpdate::Unanswered) => return Ok(Ending::Unanswered),
-            Some(CallUpdate::UsePhone) => return Ok(Ending::UsePhone),
-            Some(CallUpdate::Unreachable) => return Ok(Ending::Failed),
+            Some(CallUpdate::NoContact) => return Ok(Ending::Failed),
             Some(CallUpdate::Heartbeat | CallUpdate::Signal(_)) | None => {}
         }
-    };
-
-    let (mut peer, mut events) = Peer::open()?;
-    peer.share(microphone);
-    if side == Side::Tablet {
-        if camera == CallCamera::On {
-            match LocalMedia::allowed_camera().await {
-                Some(media) => peer.share(media),
-                None => camera = CallCamera::Off,
-            }
-        }
-        link.send(&peer.offer().await?).await?;
     }
 
+    let (mut peer, events) = Peer::open(microphone)?;
+    if side == Side::Tablet {
+        link.send(&CallSignal::Offer(peer.offer().await?)).await?;
+    }
+    let mut steps = stream::select(
+        events.map(Step::Peer),
+        camera_requests.map(Step::CameraRequest),
+    );
     let start = Instant::now();
     let mut is_connected = false;
     loop {
         let step = {
             let update = pin!(link.receive(CHECK_MILLISECONDS));
-            match future::select(update, events.next()).await {
-                Either::Left((update, _)) => Either::Left(update),
-                Either::Right((event, _)) => Either::Right(event),
+            match future::select(update, steps.next()).await {
+                Either::Left((update, _)) => Step::Update(update),
+                Either::Right((Some(step), _)) => step,
+                Either::Right((None, _)) => Step::Peer(PeerEvent::Broken),
             }
         };
         match step {
-            Either::Left(Ok(Some(CallUpdate::Signal(signal)))) => {
-                if let Some(reply) = peer.hear(signal).await? {
-                    link.send(&reply).await?;
+            Step::Update(Ok(Some(CallUpdate::Signal(signal)))) => match signal {
+                CallSignal::Offer(offer) => {
+                    let answer = peer.answer(&offer).await?;
+                    link.send(&CallSignal::Answer(answer)).await?;
                 }
-            }
-            Either::Left(Ok(_)) => {}
-            Either::Left(Err(LinkClosed)) | Either::Right(Some(PeerEvent::Broken) | None) => {
+                CallSignal::Answer(answer) => peer.take_answer(&answer).await?,
+                CallSignal::Candidate(candidate) => peer.add_candidate(&candidate).await?,
+                CallSignal::Camera(camera) => {
+                    let camera = match side {
+                        Side::Family => camera,
+                        Side::Tablet => {
+                            let camera = peer.turn_camera(camera).await?;
+                            link.send(&CallSignal::Camera(camera)).await?;
+                            camera
+                        }
+                    };
+                    on_event(CallEvent::Camera(camera));
+                }
+            },
+            Step::Update(Ok(_)) => {}
+            Step::Update(Err(LinkClosed)) | Step::Peer(PeerEvent::Broken) => {
                 return Ok(if is_connected {
                     Ending::HungUp
                 } else {
                     Ending::Failed
                 });
             }
-            Either::Right(Some(PeerEvent::Candidate(candidate))) => {
+            Step::Peer(PeerEvent::Candidate(candidate)) => {
                 link.send(&CallSignal::Candidate(candidate)).await?;
             }
-            Either::Right(Some(PeerEvent::Connected)) => {
+            Step::Peer(PeerEvent::Connected) => {
                 // It comes again after a short cut.
                 if !is_connected {
                     is_connected = true;
-                    on_event(CallEvent::Connected(camera));
+                    on_event(CallEvent::Connected);
                 }
             }
-            Either::Right(Some(PeerEvent::Track(track))) => {
+            Step::Peer(PeerEvent::Track(track)) => {
                 let stream = MediaStream::new()?;
                 stream.add_track(&track);
                 if track.kind() == "video" {
@@ -133,6 +155,7 @@ async fn talk(
                     peer.play(&stream)?;
                 }
             }
+            Step::CameraRequest(camera) => link.send(&CallSignal::Camera(camera)).await?,
         }
         if !is_connected && start.elapsed() > MAX_CONNECTION_TIME {
             return Ok(Ending::Failed);

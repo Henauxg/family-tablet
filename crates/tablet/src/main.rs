@@ -5,7 +5,6 @@ mod connection;
 mod line;
 mod page_parameters;
 mod pairing_form;
-mod phone;
 mod photo_cache;
 mod saved_state;
 

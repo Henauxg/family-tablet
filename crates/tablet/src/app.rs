@@ -3,8 +3,8 @@ use std::collections::HashSet;
 use chrono::{Local, NaiveDateTime, TimeDelta};
 use dioxus::core::Task;
 use dioxus::prelude::*;
-use family_tablet_call::Ending;
-use family_tablet_model::{CallCamera, CallPhase, TabletReport};
+use family_tablet_call::{CallEvent, Ending};
+use family_tablet_model::{CallPhase, TabletReport};
 use family_tablet_screen::{Call, Contact, Schedule, TabletScreen, sample};
 use gloo_timers::future::TimeoutFuture;
 
@@ -15,11 +15,6 @@ use crate::pairing_form::PairingForm;
 use crate::{connection, photo_cache, saved_state};
 
 const STYLE: Asset = asset!("/assets/page.css");
-/// Twilio's SDK, which `phone` uses. It is already minified.
-const TWILIO: Asset = asset!(
-    "/assets/twilio/twilio.min.js",
-    AssetOptions::js().with_minify(false)
-);
 const TICK_MILLISECONDS: u32 = 1_000;
 /// How long the screen says why a call ended.
 const ENDING_MILLISECONDS: u32 = 10_000;
@@ -76,7 +71,6 @@ fn FamilyTablet() -> Element {
         Connection::Paired(state) => {
             let schedule = Schedule::from_state(state);
             rsx! {
-                document::Script { src: TWILIO }
                 LiveScreen {
                     schedule,
                     line: Line::Family,
@@ -119,11 +113,16 @@ fn LiveScreen(schedule: Schedule, line: Line, on_change: EventHandler<TabletRepo
         let id = contact.card.id;
         call.set(Some(Call::new(contact, now())));
         let task = spawn(async move {
-            let on_answer = |camera: CallCamera| change(&|call, now| call.answered(camera, now));
-            let explanation = match line.call(id, on_answer).await {
+            let on_event = |event| match event {
+                CallEvent::Connected => change(&|call, now| call.enter(CallPhase::Talking, now)),
+                CallEvent::Camera(camera) => change(&|call, _| call.set_camera(camera)),
+                // The family sends none.
+                CallEvent::Picture(_) => {}
+            };
+            let explanation = match line.call(id, on_event).await {
                 Ending::HungUp => None,
                 Ending::Unanswered => Some(CallPhase::Unanswered),
-                Ending::Failed | Ending::UsePhone => Some(CallPhase::Failed),
+                Ending::Failed => Some(CallPhase::Failed),
             };
             if let Some(phase) = explanation {
                 change(&|call, now| call.enter(phase, now));

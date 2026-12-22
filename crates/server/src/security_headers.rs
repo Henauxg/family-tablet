@@ -9,13 +9,6 @@ use crate::config::Transport;
 const CONTENT_POLICY: &str = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; \
     style-src 'self'; img-src 'self' data:; connect-src 'self'; media-src 'self'; \
     base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-/// The tablet's page also reaches Twilio, for calls.
-const TABLET_CONTENT_POLICY: &str = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; \
-    style-src 'self'; img-src 'self' data:; \
-    connect-src 'self' https://eventgw.twilio.com https://sdk.twilio.com \
-    wss://voice-js.roaming.twilio.com; \
-    media-src 'self' blob: mediastream: https://sdk.twilio.com; base-uri 'none'; \
-    form-action 'none'; frame-ancestors 'none'";
 const PERMISSIONS: &str = "camera=(), geolocation=(), microphone=(self)";
 const TABLET_PERMISSIONS: &str = "camera=(self), geolocation=(), microphone=(self)";
 const PERMISSIONS_POLICY: HeaderName = HeaderName::from_static("permissions-policy");
@@ -42,17 +35,10 @@ pub fn add_to(router: Router, transport: Transport) -> Router {
         })
 }
 
-/// Lets the tablet's page place calls. `add_to` leaves these headers as they are.
+/// Lets the tablet's page use the camera. `add_to` leaves the header as it is.
 pub fn add_to_tablet_page(router: Router) -> Router {
-    [
-        (header::CONTENT_SECURITY_POLICY, TABLET_CONTENT_POLICY),
-        (PERMISSIONS_POLICY, TABLET_PERMISSIONS),
-    ]
-    .into_iter()
-    .fold(router, |router, (name, value)| {
-        router.layer(SetResponseHeaderLayer::overriding(
-            name,
-            HeaderValue::from_static(value),
-        ))
-    })
+    router.layer(SetResponseHeaderLayer::overriding(
+        PERMISSIONS_POLICY,
+        HeaderValue::from_static(TABLET_PERMISSIONS),
+    ))
 }

@@ -13,7 +13,6 @@ use crate::photo_conversion::PhotoError;
 use crate::photo_folder::PhotoFolder;
 use crate::store::Store;
 use crate::switchboard::Switchboard;
-use crate::twilio::Twilio;
 use crate::{password, secret};
 
 /// Each password check takes 19 MB and some time, so only a few run at once.
@@ -30,7 +29,6 @@ pub struct App {
     pub store: Store,
     pub photo_folder: PhotoFolder,
     pub transport: Transport,
-    pub twilio: Option<Arc<Twilio>>,
     pub switchboard: Arc<Switchboard>,
     pub limiter: Arc<AttemptLimiter>,
     pub password_checks: Arc<Semaphore>,
@@ -48,13 +46,11 @@ impl App {
         store: Store,
         photo_folder: PhotoFolder,
         transport: Transport,
-        twilio: Option<Twilio>,
     ) -> anyhow::Result<Self> {
         Ok(Self {
             store,
             photo_folder,
             transport,
-            twilio: twilio.map(Arc::new),
             switchboard: Arc::default(),
             limiter: Arc::default(),
             password_checks: Arc::new(Semaphore::new(PASSWORD_CHECKS)),

@@ -6,7 +6,7 @@ use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::Response;
-use family_tablet_model::{CallId, CallSignal, CallUpdate, Contact, ContactId, MemberId};
+use family_tablet_model::{CallId, CallSignal, CallUpdate};
 use tokio::time;
 
 use crate::access::{PairedTablet, SignedInMember};
@@ -20,13 +20,6 @@ const RINGING_TIME: Duration = Duration::from_secs(45);
 const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(5);
 /// Several times the longest WebRTC description.
 const MAX_MESSAGE_BYTES: usize = 64 << 10;
-
-/// How a contact can be reached.
-enum Route {
-    Account(MemberId),
-    Phone,
-    Nowhere,
-}
 
 /// The calls that ring for the member, as they start and stop.
 pub async fn ringing(
@@ -67,7 +60,7 @@ pub async fn answer(
         .max_message_size(MAX_MESSAGE_BYTES)
         .on_upgrade(async move |mut socket| {
             let result = match app.switchboard.answer(CallId::new(id), member.id) {
-                Some(wire) => talk(&app, socket, wire).await,
+                Some(wire) => talk(socket, wire).await,
                 None => send(&mut socket, &CallUpdate::Unanswered).await.map(drop),
             };
             log_failure(result);
@@ -85,34 +78,20 @@ pub async fn place(
         .max_message_size(MAX_MESSAGE_BYTES)
         .on_upgrade(async move |mut socket| {
             let result = async {
-                let member = match route(&app, ContactId::new(contact)).await? {
-                    Route::Account(member) => member,
-                    Route::Phone => {
-                        return send(&mut socket, &CallUpdate::UsePhone).await.map(drop);
-                    }
-                    Route::Nowhere => {
-                        return send(&mut socket, &CallUpdate::Unreachable).await.map(drop);
-                    }
+                let contacts = app.store.contacts().await?;
+                let contact = contacts.into_iter().find(|known| known.id.get() == contact);
+                let Some(contact) = contact else {
+                    return send(&mut socket, &CallUpdate::NoContact).await.map(drop);
                 };
                 let name = app.store.tablet_name(tablet.id).await?;
-                let ring = app.switchboard.ring(member, tablet.id, name);
+                let ring = app.switchboard.ring(contact.draft.member, tablet.id, name);
                 match wait(&mut socket, ring).await? {
-                    Some(wire) => talk(&app, socket, wire).await,
+                    Some(wire) => talk(socket, wire).await,
                     None => Ok(()),
                 }
             };
             log_failure(result.await);
         })
-}
-
-async fn route(app: &App, id: ContactId) -> anyhow::Result<Route> {
-    let contacts = app.store.contacts().await?;
-    let contact: Option<Contact> = contacts.into_iter().find(|contact| contact.id == id);
-    Ok(match contact.map(|contact| contact.draft) {
-        Some(draft) if let Some(member) = draft.member => Route::Account(member),
-        Some(draft) if draft.phone.is_some() && app.twilio.is_some() => Route::Phone,
-        _ => Route::Nowhere,
-    })
 }
 
 /// Waits for an answer while the tablet does. It returns `None` when the call is over.
@@ -145,9 +124,8 @@ async fn wait(socket: &mut WebSocket, mut ring: Ring) -> anyhow::Result<Option<W
 }
 
 /// Passes each side's signals to the other, until one of them leaves.
-async fn talk(app: &App, mut socket: WebSocket, mut wire: Wire) -> anyhow::Result<()> {
-    let camera = app.store.settings().await?.call_camera;
-    let mut is_there = send(&mut socket, &CallUpdate::Answered(camera)).await?;
+async fn talk(mut socket: WebSocket, mut wire: Wire) -> anyhow::Result<()> {
+    let mut is_there = send(&mut socket, &CallUpdate::Answered).await?;
     let mut heartbeat = time::interval(HEARTBEAT_INTERVAL);
     while is_there {
         is_there = tokio::select! {

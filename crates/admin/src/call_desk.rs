@@ -2,7 +2,8 @@ use dioxus::core::Task;
 use dioxus::prelude::*;
 use dioxus::web::WebEventExt;
 use family_tablet_call::{CallEvent, Ending, LocalMedia, Picture};
-use family_tablet_model::{IncomingCall, paths};
+use family_tablet_model::{CallCamera, IncomingCall, paths};
+use futures_channel::mpsc::{self, UnboundedReceiver, UnboundedSender};
 use gloo_timers::future::TimeoutFuture;
 
 use crate::api;
@@ -16,11 +17,24 @@ const ENDING_MILLISECONDS: u32 = 8_000;
 const PAGE_TITLE: &str = "Tablette de la famille";
 
 /// The call that this page answered.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone)]
 struct AnsweredCall {
     title: String,
     phase: Phase,
     picture: Option<Picture>,
+    camera: CameraState,
+    last_request: CallCamera,
+    camera_requests: UnboundedSender<CallCamera>,
+}
+
+/// The tablet's camera, as the call's button shows it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CameraState {
+    Off,
+    /// The tablet has not answered yet.
+    Asked,
+    On,
+    Refused,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,16 +60,19 @@ pub fn CallDesk() -> Element {
     });
 
     let on_answer = move |call: IncomingCall| {
+        let (camera_requests, requests) = mpsc::unbounded();
         answered.set(Some(AnsweredCall {
             title: tablet_title(call.tablet, call.tablet_name.as_ref()),
             phase: Phase::Connecting,
             picture: None,
+            camera: CameraState::Off,
+            last_request: CallCamera::Off,
+            camera_requests,
         }));
         let talk = spawn(async move {
-            if let Some(explanation) = talk(call, answered).await {
+            if let Some(explanation) = talk(call, requests, answered).await {
                 if let Some(call) = answered.write().as_mut() {
                     call.phase = Phase::Over(explanation);
-                    call.picture = None;
                 }
                 TimeoutFuture::new(ENDING_MILLISECONDS).await;
             }
@@ -67,6 +84,14 @@ pub fn CallDesk() -> Element {
         // When it fails, the call still rings, or has just stopped.
         if let Err(error) = api::decline_call(call.id).await {
             note_error(session, error);
+        }
+    };
+    let mut ask_camera = move |wanted: CallCamera| {
+        if let Some(call) = answered.write().as_mut() {
+            call.camera = CameraState::Asked;
+            call.last_request = wanted;
+            // It fails only once the call is over.
+            let _ = call.camera_requests.unbounded_send(wanted);
         }
     };
     let on_end = move |_| {
@@ -89,9 +114,9 @@ pub fn CallDesk() -> Element {
     });
 
     rsx! {
-        if let Some(AnsweredCall { title, phase, picture }) = answered() {
+        if let Some(AnsweredCall { title, phase, picture, camera, .. }) = answered() {
             section { class: "call-card", "aria-label": "Appel",
-                if let Some(picture) = picture {
+                if let (Some(picture), Phase::Talking, CameraState::On) = (picture, phase, camera) {
                     video {
                         autoplay: true,
                         muted: true,
@@ -108,7 +133,21 @@ pub fn CallDesk() -> Element {
                         Phase::Over(explanation) => explanation,
                     }
                 }
+                if camera == CameraState::Refused && phase == Phase::Talking {
+                    p { role: "status", "Le navigateur de la tablette n’autorise pas sa caméra." }
+                }
                 div { class: "actions",
+                    if phase == Phase::Talking {
+                        if camera == CameraState::On {
+                            button { onclick: move |_| ask_camera(CallCamera::Off), "Couper la caméra" }
+                        } else {
+                            button {
+                                disabled: camera == CameraState::Asked,
+                                onclick: move |_| ask_camera(CallCamera::On),
+                                "Voir la personne"
+                            }
+                        }
+                    }
                     if let Phase::Over(_) = phase {
                         button { onclick: on_end, "Fermer" }
                     } else {
@@ -156,6 +195,7 @@ fn set_page_title(title: &str) {
 /// Holds the call until the tablet ends it. It returns what the member must know, if anything.
 async fn talk(
     call: IncomingCall,
+    camera_requests: UnboundedReceiver<CallCamera>,
     mut answered: Signal<Option<AnsweredCall>>,
 ) -> Option<&'static str> {
     const FAILED: &str = "La connexion avec la tablette n’a pas pu s’établir.";
@@ -163,10 +203,17 @@ async fn talk(
     let Ok(microphone) = LocalMedia::microphone().await else {
         return Some("Le navigateur n’a pas accès au micro. Autorisez-le, puis rappelez.");
     };
-    let ending = family_tablet_call::answer(call.id, microphone, |event| {
+    let ending = family_tablet_call::answer(call.id, microphone, camera_requests, |event| {
         if let Some(call) = answered.write().as_mut() {
             match event {
-                CallEvent::Connected(_) => call.phase = Phase::Talking,
+                CallEvent::Connected => call.phase = Phase::Talking,
+                CallEvent::Camera(camera) => {
+                    call.camera = match (camera, call.last_request) {
+                        (CallCamera::On, _) => CameraState::On,
+                        (CallCamera::Off, CallCamera::On) => CameraState::Refused,
+                        (CallCamera::Off, CallCamera::Off) => CameraState::Off,
+                    }
+                }
                 CallEvent::Picture(picture) => call.picture = Some(picture),
             }
         }
@@ -174,6 +221,6 @@ async fn talk(
     match ending.await {
         Ok(Ending::HungUp) => None,
         Ok(Ending::Unanswered) => Some("L’appel est déjà terminé."),
-        Ok(Ending::Failed | Ending::UsePhone) | Err(_) => Some(FAILED),
+        Ok(Ending::Failed) | Err(_) => Some(FAILED),
     }
 }

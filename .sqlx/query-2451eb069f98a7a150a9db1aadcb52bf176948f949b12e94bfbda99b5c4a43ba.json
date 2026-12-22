@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO contacts (name, member_id)\n             SELECT $1, $2 WHERE (SELECT COUNT(*) FROM contacts) < $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "2451eb069f98a7a150a9db1aadcb52bf176948f949b12e94bfbda99b5c4a43ba"
+}

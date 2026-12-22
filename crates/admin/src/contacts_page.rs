@@ -1,7 +1,5 @@
 use dioxus::prelude::*;
-use family_tablet_model::{
-    Contact, ContactCard, ContactDraft, ContactId, MAX_CONTACTS, Member, PhoneNumber, PhoneService,
-};
+use family_tablet_model::{Contact, ContactCard, ContactDraft, ContactId, MAX_CONTACTS, Member};
 use family_tablet_screen::{Contact as ScreenContact, Face, STYLE as SCREEN_STYLE};
 
 use crate::api::{self, ApiError};
@@ -14,7 +12,6 @@ pub fn ContactsPage() -> Element {
     let session: Signal<Session> = use_context();
     let mut contacts: Signal<Option<Vec<Contact>>> = use_signal(|| None);
     let mut members: Signal<Vec<Member>> = use_signal(Vec::new);
-    let mut phone_service = use_signal(|| PhoneService::NotSetUp);
     let mut problem: Signal<Option<&str>> = use_signal(|| None);
     // A new number gives a new form, with empty fields.
     let mut form_number = use_signal(|| 0_u32);
@@ -29,10 +26,6 @@ pub fn ContactsPage() -> Element {
         match api::members().await {
             Ok(list) => members.set(list),
             Err(error) => return problem.set(Some(note_error(session, error))),
-        }
-        // Without an answer, the page only lacks the numbers.
-        if let Ok(service) = api::phone_service().await {
-            phone_service.set(service);
         }
         load().await;
     });
@@ -64,7 +57,6 @@ pub fn ContactsPage() -> Element {
                         key: "{contact.id.get()}",
                         contact,
                         members: members(),
-                        phone_service: phone_service(),
                         on_change: move |()| load(),
                     }
                 }
@@ -72,13 +64,13 @@ pub fn ContactsPage() -> Element {
             if count < MAX_CONTACTS {
                 section { class: "card",
                     h2 { "Ajouter un contact" }
+                    p { class: "hint", "Chaque personne à appeler a besoin d’un compte, qui se crée sur le serveur." }
                     for number in [form_number()] {
                         ContactForm {
                             key: "{number}",
                             id: "new",
                             edited: None,
                             members: members(),
-                            phone_service: phone_service(),
                             on_save: add,
                         }
                     }
@@ -98,12 +90,7 @@ enum RowMode {
 }
 
 #[component]
-fn ContactRow(
-    contact: Contact,
-    members: Vec<Member>,
-    phone_service: PhoneService,
-    on_change: EventHandler<()>,
-) -> Element {
+fn ContactRow(contact: Contact, members: Vec<Member>, on_change: EventHandler<()>) -> Element {
     let session: Signal<Session> = use_context();
     let mut mode = use_signal(|| RowMode::Shown);
     let mut problem: Signal<Option<&str>> = use_signal(|| None);
@@ -135,8 +122,8 @@ fn ContactRow(
     };
     let account = members
         .iter()
-        .find(|member| contact.draft.member == Some(member.id));
-    let phone = contact.draft.phone.as_ref().map(PhoneNumber::readable);
+        .find(|member| member.id == contact.draft.member)
+        .map(|member| member.name.clone());
     let face = ScreenContact::from(ContactCard::from(contact.clone()));
     rsx! {
         article { class: "card contact-row",
@@ -146,7 +133,6 @@ fn ContactRow(
                     id: "contact-{id.get()}",
                     edited: contact.draft,
                     members,
-                    phone_service,
                     on_save: move |draft: ContactDraft| async move {
                         finish(api::update_contact(id, &draft).await);
                     },
@@ -156,11 +142,7 @@ fn ContactRow(
                 div {
                     h3 { "{contact.draft.name.as_str()}" }
                     if let Some(account) = account {
-                        p { "Sonne sur les pages ouvertes par le compte « {account.name} »." }
-                    } else if let (Some(phone), PhoneService::Ready) = (phone, phone_service) {
-                        p { "Sonne au {phone}." }
-                    } else {
-                        p { class: "problem", "La tablette ne peut pas l’appeler : choisissez un compte." }
+                        p { "Sonne sur les pages ouvertes par le compte « {account} »." }
                     }
                 }
                 div { class: "actions",

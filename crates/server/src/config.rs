@@ -4,8 +4,6 @@ use std::path::PathBuf;
 
 use anyhow::Context;
 
-use crate::twilio::Twilio;
-
 const ADDRESS: &str = "FAMILY_TABLET_ADDRESS";
 const DEFAULT_ADDRESS: &str = "127.0.0.1:3000";
 const DATA_FOLDER: &str = "FAMILY_TABLET_DATA_FOLDER";
@@ -21,8 +19,6 @@ pub struct Config {
     pub data_folder: PathBuf,
     pub web_folder: PathBuf,
     pub transport: Transport,
-    /// Without it, the tablets cannot call.
-    pub twilio: Option<Twilio>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -46,7 +42,6 @@ impl Config {
             data_folder: folder(DATA_FOLDER, DEFAULT_DATA_FOLDER),
             web_folder: folder(WEB_FOLDER, DEFAULT_WEB_FOLDER),
             transport,
-            twilio: Twilio::from_variables(|name| env::var(name).ok())?,
         })
     }
 }

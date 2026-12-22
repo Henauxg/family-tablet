@@ -2,11 +2,11 @@ use std::path::Path;
 
 use chrono::{DateTime, NaiveDateTime, Utc};
 use family_tablet_model::{
-    CallCamera, Caption, CaptionTooLong, Contact, ContactDraft, ContactId, ContactName,
-    ContactNameError, DisplayPeriod, DisplayPeriodError, Event, EventDraft, EventId, EventText,
-    EventTextError, FaceVersion, MAX_CONTACTS, Member, MemberId, NightCalls, PhoneNumber,
-    PhoneNumberError, Photo, PhotoId, PhotoInterval, PhotoIntervalError, Tablet, TabletId,
-    TabletName, TabletNameError, TabletReport, TabletSettings,
+    Caption, CaptionTooLong, Contact, ContactDraft, ContactId, ContactName, ContactNameError,
+    DisplayPeriod, DisplayPeriodError, Event, EventDraft, EventId, EventText, EventTextError,
+    FaceVersion, MAX_CONTACTS, Member, MemberId, NightCalls, Photo, PhotoId, PhotoInterval,
+    PhotoIntervalError, Tablet, TabletId, TabletName, TabletNameError, TabletReport,
+    TabletSettings,
 };
 use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode};
@@ -59,8 +59,6 @@ pub enum StoreError {
     PhotoInterval(#[from] PhotoIntervalError),
     #[error("the database holds a bad contact: {0}")]
     ContactName(#[from] ContactNameError),
-    #[error("the database holds a bad number: {0}")]
-    PhoneNumber(#[from] PhoneNumberError),
     #[error("the database holds a bad tablet name: {0}")]
     TabletName(#[from] TabletNameError),
     #[error("a report cannot be written: {0}")]
@@ -170,11 +168,22 @@ impl Store {
         Ok(())
     }
 
-    pub async fn remove_member(&self, name: &str) -> Result<bool, StoreError> {
+    /// Removes the member and the contacts that call them. It returns the files of these contacts'
+    /// faces, or `None` when there is no such member.
+    pub async fn remove_member(&self, name: &str) -> Result<Option<Vec<String>>, StoreError> {
+        let mut transaction = self.pool.begin().await?;
+        let faces = sqlx::query_scalar!(
+            "SELECT face_file_name FROM contacts
+             WHERE member_id IN (SELECT id FROM members WHERE name = $1)",
+            name
+        )
+        .fetch_all(&mut *transaction)
+        .await?;
         let deletion = sqlx::query!("DELETE FROM members WHERE name = $1", name)
-            .execute(&self.pool)
+            .execute(&mut *transaction)
             .await?;
-        Ok(deletion.rows_affected() > 0)
+        transaction.commit().await?;
+        Ok((deletion.rows_affected() > 0).then(|| faces.into_iter().flatten().collect()))
     }
 
     pub async fn add_session(
@@ -452,21 +461,18 @@ impl Store {
     }
 
     pub async fn contacts(&self) -> Result<Vec<Contact>, StoreError> {
-        let rows = sqlx::query!(
-            "SELECT id, name, member_id, phone, face_version FROM contacts ORDER BY id"
-        )
-        .fetch_all(&self.pool)
-        .await?;
+        let rows =
+            sqlx::query!("SELECT id, name, member_id, face_version FROM contacts ORDER BY id")
+                .fetch_all(&self.pool)
+                .await?;
         rows.into_iter()
             .map(|row| {
                 let face_version = u32::try_from(row.face_version)?;
-                let member = row.member_id.map(u32::try_from).transpose()?;
                 Ok(Contact {
                     id: ContactId::new(u32::try_from(row.id)?),
                     draft: ContactDraft {
                         name: ContactName::try_new(&row.name)?,
-                        member: member.map(MemberId::new),
-                        phone: row.phone.as_deref().map(PhoneNumber::try_new).transpose()?,
+                        member: MemberId::new(u32::try_from(row.member_id)?),
                     },
                     face: (face_version > 0).then(|| FaceVersion::new(face_version)),
                 })
@@ -476,14 +482,13 @@ impl Store {
 
     /// Returns `false` when there are already as many contacts as the screen can show.
     pub async fn add_contact(&self, draft: &ContactDraft) -> Result<bool, StoreError> {
-        let (name, member, phone) = contact_columns(draft);
+        let (name, member) = (draft.name.as_str(), draft.member.get());
         let max = i64::try_from(MAX_CONTACTS)?;
         let insertion = sqlx::query!(
-            "INSERT INTO contacts (name, member_id, phone)
-             SELECT $1, $2, $3 WHERE (SELECT COUNT(*) FROM contacts) < $4",
+            "INSERT INTO contacts (name, member_id)
+             SELECT $1, $2 WHERE (SELECT COUNT(*) FROM contacts) < $3",
             name,
             member,
-            phone,
             max
         )
         .execute(&self.pool)
@@ -496,13 +501,11 @@ impl Store {
         id: ContactId,
         draft: &ContactDraft,
     ) -> Result<bool, StoreError> {
-        let id = id.get();
-        let (name, member, phone) = contact_columns(draft);
+        let (id, name, member) = (id.get(), draft.name.as_str(), draft.member.get());
         let update = sqlx::query!(
-            "UPDATE contacts SET name = $1, member_id = $2, phone = $3 WHERE id = $4",
+            "UPDATE contacts SET name = $1, member_id = $2 WHERE id = $3",
             name,
             member,
-            phone,
             id
         )
         .execute(&self.pool)
@@ -583,8 +586,7 @@ impl Store {
 
     pub async fn settings(&self) -> Result<TabletSettings, StoreError> {
         let row = sqlx::query!(
-            r#"SELECT photo_interval_seconds, night_calls AS "night_calls: bool",
-                 call_camera AS "call_camera: bool" FROM settings"#
+            r#"SELECT photo_interval_seconds, night_calls AS "night_calls: bool" FROM settings"#
         )
         .fetch_one(&self.pool)
         .await?;
@@ -596,31 +598,19 @@ impl Store {
             } else {
                 NightCalls::Hidden
             },
-            call_camera: if row.call_camera {
-                CallCamera::On
-            } else {
-                CallCamera::Off
-            },
         })
     }
 
     pub async fn set_settings(&self, settings: TabletSettings) -> Result<(), StoreError> {
         let seconds = settings.photo_interval.seconds();
         let night_calls = settings.night_calls == NightCalls::Allowed;
-        let call_camera = settings.call_camera == CallCamera::On;
         sqlx::query!(
-            "UPDATE settings SET photo_interval_seconds = $1, night_calls = $2, call_camera = $3",
+            "UPDATE settings SET photo_interval_seconds = $1, night_calls = $2",
             seconds,
-            night_calls,
-            call_camera
+            night_calls
         )
         .execute(&self.pool)
         .await?;
         Ok(())
     }
-}
-
-fn contact_columns(draft: &ContactDraft) -> (&str, Option<u32>, Option<&str>) {
-    let phone = draft.phone.as_ref().map(PhoneNumber::as_str);
-    (draft.name.as_str(), draft.member.map(MemberId::get), phone)
 }

@@ -5,7 +5,6 @@ mod feed;
 mod live;
 mod members;
 mod pages;
-mod phone_calls;
 mod photos;
 mod router;
 mod session;

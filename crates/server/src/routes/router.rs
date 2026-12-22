@@ -8,8 +8,7 @@ use tower_http::set_header::SetResponseHeaderLayer;
 
 use crate::app::App;
 use crate::routes::{
-    calls, contacts, events, live, members, pages, phone_calls, photos, session, settings, tablet,
-    tablets,
+    calls, contacts, events, live, members, pages, photos, session, settings, tablet, tablets,
 };
 use crate::{same_origin, security_headers};
 
@@ -18,10 +17,6 @@ const HEALTH: &str = "/health";
 pub fn router(app: App, web_folder: &Path) -> Router {
     let transport = app.transport;
     let no_store = HeaderValue::from_static("no-store");
-    // Twilio is another site: its signature replaces the check of the origin.
-    let webhook = Router::new()
-        .route(paths::CALL_WEBHOOK, routing::post(phone_calls::webhook))
-        .with_state(app.clone());
     let api = Router::new()
         .route(HEALTH, routing::get(async || "ok"))
         .route(
@@ -73,8 +68,6 @@ pub fn router(app: App, web_folder: &Path) -> Router {
             routing::get(calls::place),
         )
         .route(paths::MEMBERS, routing::get(members::list))
-        .route(paths::PHONE_SERVICE, routing::get(phone_calls::service))
-        .route(paths::CALL_TOKEN, routing::post(phone_calls::token))
         .route(
             paths::SETTINGS,
             routing::get(settings::show).put(settings::update),
@@ -97,8 +90,7 @@ pub fn router(app: App, web_folder: &Path) -> Router {
         .with_state(app);
     let router = api
         .merge(pages::router(web_folder))
-        .layer(middleware::from_fn(same_origin::check))
-        .merge(webhook);
+        .layer(middleware::from_fn(same_origin::check));
     security_headers::add_to(router, transport)
 }
 
@@ -108,9 +100,8 @@ mod tests {
     use axum::body::{self, Body};
     use axum::http::{Method, Request, Response, StatusCode};
     use family_tablet_model::{
-        CallCamera, CallSignal, CallToken, CallUpdate, Contact, ContactId, Event, IncomingCall,
-        LiveTablet, MAX_CONTACTS, Member, NightCalls, PairingCode, PhoneService, Photo, Tablet,
-        TabletReport, TabletState, TabletStatus,
+        CallSignal, CallUpdate, Contact, ContactId, Event, IncomingCall, LiveTablet, MAX_CONTACTS,
+        Member, NightCalls, PairingCode, Photo, Tablet, TabletReport, TabletState, TabletStatus,
     };
     use futures_util::{SinkExt, StreamExt};
     use image::{ImageFormat, RgbImage};
@@ -126,13 +117,12 @@ mod tests {
     use crate::password;
     use crate::photo_folder::PhotoFolder;
     use crate::store::Store;
-    use crate::twilio::{self, Twilio};
 
     const PASSWORD: &str = "four random words here";
     const SIGN_IN: &str = r#"{"name":"marie","password":"four random words here"}"#;
     const EVENT: &str = r#"{"text":"Bonjour","time":"2999-12-22T15:00:00","display":{"appears_at":"2999-12-22T12:00:00","disappears_at":"2999-12-22T17:00:00"}}"#;
-    const CONTACT: &str = r#"{"name":"Marie","phone":"06 12 34 56 78"}"#;
-    const SETTINGS: &str = r#"{"photo_interval":60,"night_calls":"Hidden","call_camera":"On"}"#;
+    const CONTACT: &str = r#"{"name":"Marie","member":1}"#;
+    const SETTINGS: &str = r#"{"photo_interval":60,"night_calls":"Hidden"}"#;
     const OWN_ORIGIN: &str = "https://tablet.example";
 
     const REPORT: &str = r#"{"time":"2026-12-22T10:24:00","events":[],"photo":null,"contacts":[],"night_calls":"Allowed","call":null}"#;
@@ -146,10 +136,6 @@ mod tests {
 
     impl Server {
         async fn start() -> Self {
-            Self::start_with(None).await
-        }
-
-        async fn start_with(twilio: Option<Twilio>) -> Self {
             let folder = TempDir::new().unwrap();
             let store = Store::open(&folder.path().join("test.db")).await.unwrap();
             store
@@ -159,7 +145,7 @@ mod tests {
             let photo_folder = PhotoFolder::open(&folder.path().join("photos"))
                 .await
                 .unwrap();
-            let app = App::try_new(store, photo_folder, Transport::HttpsOnly, twilio).unwrap();
+            let app = App::try_new(store, photo_folder, Transport::HttpsOnly).unwrap();
             Self {
                 router: router(app, folder.path()),
                 folder,
@@ -200,39 +186,6 @@ mod tests {
             std::fs::read_dir(self.folder.path().join("photos"))
                 .unwrap()
                 .count()
-        }
-
-        async fn call_webhook_or_token(&self, path: &str, cookie: &str) -> StatusCode {
-            let request = Request::post(path)
-                .header(header::HOST, "tablet.example")
-                .header(header::ORIGIN, OWN_ORIGIN)
-                .header(header::COOKIE, cookie)
-                .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
-                .body(Body::empty())
-                .unwrap();
-            self.router.clone().oneshot(request).await.unwrap().status()
-        }
-
-        /// Asks what to dial as Twilio does, with the right signature unless another is given.
-        async fn twilio_asks(
-            &self,
-            parameters: &[(&str, &str)],
-            signature: Option<&str>,
-        ) -> (StatusCode, String) {
-            let right = twilio::tests::signature(parameters);
-            let form: Vec<String> = parameters
-                .iter()
-                .map(|(name, value)| format!("{name}={}", value.replace('+', "%2B")))
-                .collect();
-            let request = Request::post(paths::CALL_WEBHOOK)
-                .header("x-twilio-signature", signature.unwrap_or(&right))
-                .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
-                .body(Body::from(form.join("&")))
-                .unwrap();
-            let answer = self.router.clone().oneshot(request).await.unwrap();
-            let status = answer.status();
-            let bytes = body::to_bytes(answer.into_body(), 1 << 20).await.unwrap();
-            (status, String::from_utf8(bytes.to_vec()).unwrap())
         }
 
         /// Opens a socket over a real connection.
@@ -355,13 +308,11 @@ mod tests {
             (Method::DELETE, format!("{}/1", paths::CONTACTS), ""),
             (Method::GET, format!("{}/1/face", paths::CONTACTS), ""),
             (Method::PUT, format!("{}/1/face", paths::CONTACTS), "photo"),
-            (Method::GET, paths::PHONE_SERVICE.to_owned(), ""),
             (Method::GET, paths::MEMBERS.to_owned(), ""),
             (Method::GET, paths::CALLS.to_owned(), ""),
             (Method::GET, format!("{}/1", paths::CALLS), ""),
             (Method::DELETE, format!("{}/1", paths::CALLS), ""),
             (Method::GET, format!("{}/1", paths::TABLET_CALLS), ""),
-            (Method::POST, paths::CALL_TOKEN.to_owned(), ""),
             (Method::PUT, format!("{}/1", paths::TABLETS), r#""Salon""#),
             (Method::GET, paths::SETTINGS.to_owned(), ""),
             (Method::PUT, paths::SETTINGS.to_owned(), SETTINGS),
@@ -559,7 +510,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_contact_reaches_the_tablet_without_the_number() {
+    async fn a_contact_reaches_the_tablet_with_their_face() {
         let server = Server::start().await;
         let member = server.sign_in().await;
         let (tablet, _) = server.pair(&member).await;
@@ -569,10 +520,6 @@ mod tests {
         assert_eq!(status, StatusCode::NO_CONTENT);
         let contacts: Vec<Contact> = server.json(paths::CONTACTS, &member).await;
         let contact = contacts.first().unwrap();
-        assert_eq!(
-            contact.draft.phone.as_ref().unwrap().as_str(),
-            "+33612345678"
-        );
 
         let path = format!("{}/{}", paths::CONTACTS, contact.id.get());
         let face = format!("{path}/face");
@@ -583,16 +530,7 @@ mod tests {
                 .send(Method::PUT, &face, &member, OWN_ORIGIN, photo_file())
                 .await;
             assert_eq!(answer.status(), StatusCode::NO_CONTENT);
-            let answer = server
-                .send(Method::GET, paths::TABLET_STATE, &tablet, OWN_ORIGIN, "")
-                .await;
-            let bytes = body::to_bytes(answer.into_body(), 1 << 20).await.unwrap();
-            let text = str::from_utf8(&bytes).unwrap();
-            assert!(
-                !text.contains("612345678"),
-                "the tablet never knows the number"
-            );
-            let state: TabletState = serde_json::from_str(text).unwrap();
+            let state: TabletState = server.json(paths::TABLET_STATE, &tablet).await;
             let card = state.contacts.first().unwrap();
             assert_eq!(card.face.unwrap().get(), version);
             let address = paths::contact_face(card.id, card.face.unwrap());
@@ -614,14 +552,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn contacts_the_screen_cannot_show_or_call_are_refused() {
+    async fn more_contacts_than_the_screen_shows_are_refused() {
         let server = Server::start().await;
         let member = server.sign_in().await;
-        let special = CONTACT.replace("06 12 34 56 78", "08 99 12 34 56");
-        let status = server
-            .status(Method::POST, paths::CONTACTS, &member, &special)
-            .await;
-        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
         for _ in 0..MAX_CONTACTS {
             let status = server
                 .status(Method::POST, paths::CONTACTS, &member, CONTACT)
@@ -640,17 +573,9 @@ mod tests {
         let member = server.sign_in().await;
         let (tablet, _) = server.pair(&member).await;
         let members: Vec<Member> = server.json(paths::MEMBERS, &member).await;
-        let id = members.first().unwrap().id.get();
-        let contact = format!(r#"{{"name":"Marie","member":{id},"phone":null}}"#);
-        for (path, body) in [
-            (paths::CONTACTS, &contact),
-            (paths::CONTACTS, &CONTACT.to_owned()),
-        ] {
-            let status = server.status(Method::POST, path, &member, body).await;
-            assert_eq!(status, StatusCode::NO_CONTENT);
-        }
+        assert_eq!(members.first().unwrap().name, "Marie");
         server
-            .status(Method::PUT, paths::SETTINGS, &member, SETTINGS)
+            .status(Method::POST, paths::CONTACTS, &member, CONTACT)
             .await;
         let to_marie = paths::tablet_call(ContactId::new(1));
 
@@ -661,7 +586,7 @@ mod tests {
         wait_for_calls(&mut ringing, 0).await;
         for side in [&mut caller, &mut answerer] {
             let update = next_update(side).await;
-            assert_eq!(update, Some(CallUpdate::Answered(CallCamera::On)));
+            assert_eq!(update, Some(CallUpdate::Answered));
         }
         let offer = CallSignal::Offer("offer".to_owned());
         let text = serde_json::to_string(&offer).unwrap();
@@ -685,104 +610,21 @@ mod tests {
         drop(caller);
         wait_for_calls(&mut ringing, 0).await;
 
-        let to_phone = paths::tablet_call(ContactId::new(2));
-        let mut caller = server.connect(&to_phone, &tablet).await;
-        assert_eq!(
-            next_update(&mut caller).await,
-            Some(CallUpdate::Unreachable)
-        );
-    }
-
-    #[tokio::test]
-    async fn a_contact_without_an_account_is_called_on_their_phone() {
-        let server = Server::start_with(Some(twilio::tests::account())).await;
-        let member = server.sign_in().await;
-        let (tablet, _) = server.pair(&member).await;
-        server
-            .status(Method::POST, paths::CONTACTS, &member, CONTACT)
-            .await;
-        let path = paths::tablet_call(ContactId::new(1));
-        let mut caller = server.connect(&path, &tablet).await;
-        assert_eq!(next_update(&mut caller).await, Some(CallUpdate::UsePhone));
-    }
-
-    #[tokio::test]
-    async fn without_twilio_no_phone_is_called() {
-        let server = Server::start().await;
-        let member = server.sign_in().await;
-        let (tablet, _) = server.pair(&member).await;
-        let service: PhoneService = server.json(paths::PHONE_SERVICE, &member).await;
-        assert_eq!(service, PhoneService::NotSetUp);
-        for (path, cookie) in [
-            (paths::CALL_TOKEN, tablet.as_str()),
-            (paths::CALL_WEBHOOK, ""),
-        ] {
-            let status = server.call_webhook_or_token(path, cookie).await;
-            assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{path}");
-        }
-    }
-
-    #[tokio::test]
-    async fn twilio_dials_only_a_contact_for_a_connected_tablet() {
-        let server = Server::start_with(Some(twilio::tests::account())).await;
-        let member = server.sign_in().await;
-        let (tablet, _) = server.pair(&member).await;
-        server
-            .status(Method::POST, paths::CONTACTS, &member, CONTACT)
-            .await;
-        let answer = server
-            .send(Method::POST, paths::CALL_TOKEN, &tablet, OWN_ORIGIN, "")
-            .await;
-        let CallToken { token } = read(answer).await;
-        assert_eq!(token.split('.').count(), 3);
-
-        let dialled = [
-            ("From", "client:tablet_1"),
-            ("contact", "1"),
-            ("CallSid", "CA1"),
-        ];
-        let (status, text) = server.twilio_asks(&dialled, None).await;
-        assert_eq!(status, StatusCode::OK);
-        assert!(text.contains(r#"callerId="+33123456789""#), "{text}");
-        assert!(text.contains("<Number>+33612345678</Number>"), "{text}");
-
-        for refused in [
-            [("From", "client:tablet_1"), ("contact", "2")],
-            [("From", "client:tablet_9"), ("contact", "1")],
-            [("From", "+33612345678"), ("contact", "1")],
-            [("From", "client:tablet_1"), ("contact", "+33899123456")],
-        ] {
-            let (_, text) = server.twilio_asks(&refused, None).await;
-            assert_eq!(text, twilio::REFUSAL);
-        }
-        let forged = twilio::tests::signature(&dialled[..2]);
-        for signature in [forged.as_str(), ""] {
-            let (status, text) = server.twilio_asks(&dialled, Some(signature)).await;
-            assert_eq!((status, text.as_str()), (StatusCode::FORBIDDEN, ""));
-        }
+        let to_nobody = paths::tablet_call(ContactId::new(2));
+        let mut caller = server.connect(&to_nobody, &tablet).await;
+        assert_eq!(next_update(&mut caller).await, Some(CallUpdate::NoContact));
     }
 
     #[tokio::test]
     async fn each_page_may_use_only_what_its_calls_need() {
         let server = Server::start().await;
-        let policy = async |path| {
+        for (path, camera) in [(paths::TABLET_PAGE, "camera=(self)"), ("/", "camera=()")] {
             let answer = server.send(Method::GET, path, "", OWN_ORIGIN, "").await;
-            let headers = ["permissions-policy", "content-security-policy"];
-            headers.map(|name| {
-                answer
-                    .headers()
-                    .get(name)
-                    .unwrap()
-                    .to_str()
-                    .unwrap()
-                    .to_owned()
-            })
-        };
-        let [permissions, content] = policy(paths::TABLET_PAGE).await;
-        assert!(permissions.contains("camera=(self)") && content.contains("twilio.com"));
-        let [permissions, content] = policy("/").await;
-        assert!(permissions.contains("camera=()") && !content.contains("twilio.com"));
-        assert!(permissions.contains("microphone=(self)"));
+            let policy = answer.headers().get("permissions-policy").unwrap();
+            let policy = policy.to_str().unwrap();
+            assert!(policy.contains(camera), "{path}: {policy}");
+            assert!(policy.contains("microphone=(self)"), "{path}: {policy}");
+        }
     }
 
     #[tokio::test]

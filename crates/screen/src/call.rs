@@ -35,8 +35,7 @@ impl Call {
         self.camera
     }
 
-    pub fn answered(&mut self, camera: CallCamera, now: NaiveDateTime) {
-        self.enter(CallPhase::Talking, now);
+    pub fn set_camera(&mut self, camera: CallCamera) {
         self.camera = camera;
     }
 
@@ -89,7 +88,8 @@ mod tests {
         };
         let mut call = Call::new(card.into(), start);
         let answered = start + TimeDelta::seconds(30);
-        call.answered(CallCamera::On, answered);
+        call.enter(CallPhase::Talking, answered);
+        call.set_camera(CallCamera::On);
         assert_eq!(call.whole_minutes(answered + TimeDelta::seconds(59)), 0);
         assert_eq!(call.whole_minutes(answered + TimeDelta::minutes(95)), 95);
         assert_eq!(Call::from(call.report()), call);

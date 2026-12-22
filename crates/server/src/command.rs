@@ -77,7 +77,12 @@ impl Command {
                 Ok(())
             }
             Self::RemoveMember { name } => {
-                ensure!(store.remove_member(&name).await?, "{name} has no account");
+                let faces = store.remove_member(&name).await?;
+                let faces = faces.with_context(|| format!("{name} has no account"))?;
+                let photo_folder = open_photo_folder(&config).await?;
+                for face in faces {
+                    photo_folder.remove_or_log(&face).await;
+                }
                 println!("{name} can no longer sign in.");
                 Ok(())
             }
@@ -92,19 +97,20 @@ async fn serve(config: Config, store: Store) -> anyhow::Result<()> {
     if store.has_no_member().await? {
         tracing::warn!("nobody can sign in yet: add someone with `{ADD_MEMBER} <name>`");
     }
-    if config.twilio.is_none() {
-        tracing::warn!("the tablets cannot call yet: docs/calls.md says how to set calls up");
-    }
     let address = config.address;
     let listener = TcpListener::bind(address)
         .await
         .with_context(|| format!("cannot listen on {address}"))?;
     tracing::info!("listening on http://{address}");
-    let photo_folder = PhotoFolder::open(&config.data_folder.join(PHOTO_FOLDER)).await?;
-    let app = App::try_new(store, photo_folder, config.transport, config.twilio)?;
+    let photo_folder = open_photo_folder(&config).await?;
+    let app = App::try_new(store, photo_folder, config.transport)?;
     axum::serve(listener, routes::router(app, &config.web_folder))
         .await
         .context("the server stopped")
+}
+
+async fn open_photo_folder(config: &Config) -> anyhow::Result<PhotoFolder> {
+    Ok(PhotoFolder::open(&config.data_folder.join(PHOTO_FOLDER)).await?)
 }
 
 fn member_name(text: &str) -> anyhow::Result<String> {

@@ -2,19 +2,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::tablet::{TabletId, TabletName};
 
-/// What the tablet's page opens one phone call with. It has no `Debug`, so that no log shows it.
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CallToken {
-    pub token: String,
-}
-
-/// Whether the server can call phones.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum PhoneService {
-    Ready,
-    NotSetUp,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct CallId(u32);
 
@@ -48,20 +35,22 @@ pub enum CallCamera {
 pub enum CallUpdate {
     Heartbeat,
     /// Both sides are there, and connect to each other.
-    Answered(CallCamera),
+    Answered,
     /// From the other side.
     Signal(CallSignal),
     Unanswered,
-    /// The contact has no account, but has a phone.
-    UsePhone,
-    /// The contact has neither.
-    Unreachable,
+    /// The family removed the contact.
+    NoContact,
 }
 
-/// What the two sides of a call say to connect directly, as WebRTC writes it. The tablet offers.
+/// What the two sides of a call say to each other through the server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CallSignal {
+    /// How the tablet can connect directly, as WebRTC writes it. The family answers it.
     Offer(String),
     Answer(String),
     Candidate(String),
+    /// From the family, it asks to turn the tablet's camera on or off. From the tablet, it says
+    /// how the camera now is.
+    Camera(CallCamera),
 }

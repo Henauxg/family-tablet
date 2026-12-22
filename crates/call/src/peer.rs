@@ -1,4 +1,4 @@
-use family_tablet_model::CallSignal;
+use family_tablet_model::CallCamera;
 use futures_channel::mpsc::{self, UnboundedReceiver};
 use js_sys::JSON;
 use wasm_bindgen::JsCast;
@@ -6,7 +6,8 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{
     HtmlAudioElement, MediaStream, MediaStreamTrack, RtcPeerConnection, RtcPeerConnectionIceEvent,
-    RtcPeerConnectionState, RtcSdpType, RtcSessionDescriptionInit, RtcTrackEvent,
+    RtcPeerConnectionState, RtcRtpSender, RtcRtpTransceiverDirection, RtcRtpTransceiverInit,
+    RtcSdpType, RtcSessionDescriptionInit, RtcTrackEvent,
 };
 
 use crate::call_error::CallError;
@@ -25,15 +26,22 @@ pub enum PeerEvent {
 pub struct Peer {
     connection: RtcPeerConnection,
     sound: Option<HtmlAudioElement>,
-    media: Vec<LocalMedia>,
+    _microphone: LocalMedia,
+    /// Where the tablet sends its picture. The camera can then turn on and off during the call.
+    picture_sender: Option<RtcRtpSender>,
+    camera: Option<LocalMedia>,
     _on_candidate: Closure<dyn FnMut(RtcPeerConnectionIceEvent)>,
     _on_state: Closure<dyn FnMut()>,
     _on_track: Closure<dyn FnMut(RtcTrackEvent)>,
 }
 
 impl Peer {
-    pub fn open() -> Result<(Self, UnboundedReceiver<PeerEvent>), CallError> {
+    /// Sends `microphone` to the other side until the call ends.
+    pub fn open(microphone: LocalMedia) -> Result<(Self, UnboundedReceiver<PeerEvent>), CallError> {
         let connection = RtcPeerConnection::new()?;
+        for track in microphone.tracks() {
+            connection.add_track_0(&track, microphone.stream());
+        }
         let (sender, events) = mpsc::unbounded();
 
         // Sending fails only once the call is over.
@@ -64,7 +72,9 @@ impl Peer {
         let peer = Self {
             connection,
             sound: None,
-            media: Vec::new(),
+            _microphone: microphone,
+            picture_sender: None,
+            camera: None,
             _on_candidate: on_candidate,
             _on_state: on_state,
             _on_track: on_track,
@@ -72,40 +82,57 @@ impl Peer {
         Ok((peer, events))
     }
 
-    /// Sends a microphone or a camera to the other side, until the call ends.
-    pub fn share(&mut self, media: LocalMedia) {
-        for track in media.tracks() {
-            self.connection.add_track_0(&track, media.stream());
-        }
-        self.media.push(media);
-    }
-
-    pub async fn offer(&self) -> Result<CallSignal, CallError> {
+    /// How the other side can connect to this one, which may later send a picture.
+    pub async fn offer(&mut self) -> Result<String, CallError> {
+        let sends = RtcRtpTransceiverInit::new();
+        sends.set_direction(RtcRtpTransceiverDirection::Sendonly);
+        let picture = self
+            .connection
+            .add_transceiver_with_str_and_init("video", &sends);
+        self.picture_sender = Some(picture.sender());
         let offer = JsFuture::from(self.connection.create_offer()).await?;
-        self.describe_this_side(offer).await.map(CallSignal::Offer)
+        self.describe_this_side(offer).await
     }
 
-    /// Takes in what the other side says, and returns the reply if there is one.
-    pub async fn hear(&self, signal: CallSignal) -> Result<Option<CallSignal>, CallError> {
-        match signal {
-            CallSignal::Offer(text) => {
-                self.describe_other_side(RtcSdpType::Offer, &text).await?;
-                let answer = JsFuture::from(self.connection.create_answer()).await?;
-                let answer = self.describe_this_side(answer).await?;
-                Ok(Some(CallSignal::Answer(answer)))
+    pub async fn answer(&self, offer: &str) -> Result<String, CallError> {
+        self.describe_other_side(RtcSdpType::Offer, offer).await?;
+        let answer = JsFuture::from(self.connection.create_answer()).await?;
+        self.describe_this_side(answer).await
+    }
+
+    pub async fn take_answer(&self, answer: &str) -> Result<(), CallError> {
+        self.describe_other_side(RtcSdpType::Answer, answer).await
+    }
+
+    pub async fn add_candidate(&self, text: &str) -> Result<(), CallError> {
+        let candidate = JSON::parse(text)?;
+        let candidate = Some(candidate.unchecked_ref());
+        let addition = self
+            .connection
+            .add_ice_candidate_with_opt_rtc_ice_candidate_init(candidate);
+        JsFuture::from(addition).await?;
+        Ok(())
+    }
+
+    /// Turns this side's camera on or off, and returns how it now is.
+    pub async fn turn_camera(&mut self, wanted: CallCamera) -> Result<CallCamera, CallError> {
+        let Some(sender) = &self.picture_sender else {
+            return Ok(CallCamera::Off);
+        };
+        match (wanted, &self.camera) {
+            (CallCamera::On, Some(_)) => Ok(CallCamera::On),
+            (CallCamera::On, None) => {
+                let Some(camera) = LocalMedia::allowed_camera().await else {
+                    return Ok(CallCamera::Off);
+                };
+                JsFuture::from(sender.replace_track(camera.tracks().next().as_ref())).await?;
+                self.camera = Some(camera);
+                Ok(CallCamera::On)
             }
-            CallSignal::Answer(text) => {
-                self.describe_other_side(RtcSdpType::Answer, &text).await?;
-                Ok(None)
-            }
-            CallSignal::Candidate(text) => {
-                let candidate = JSON::parse(&text)?;
-                let candidate = Some(candidate.unchecked_ref());
-                let addition = self
-                    .connection
-                    .add_ice_candidate_with_opt_rtc_ice_candidate_init(candidate);
-                JsFuture::from(addition).await?;
-                Ok(None)
+            (CallCamera::Off, _) => {
+                JsFuture::from(sender.replace_track(None)).await?;
+                self.camera = None;
+                Ok(CallCamera::Off)
             }
         }
     }
