@@ -162,13 +162,16 @@ form > .sentence:has(+ .hint) { margin-bottom: .2rem; }
 /* Home: the last calls. */
 .history { margin-top: 1.75rem; }
 .history ul { margin: 0; padding: .35rem 1.1rem; list-style: none; }
-.history li { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, max-content); align-items: center; gap: 0 .9rem; padding: .7rem 0; border-top: 1px solid var(--line); }
+.history li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 .9rem; padding: .7rem 0; border-top: 1px solid var(--line); }
 .history li:first-child { border-top: 0; }
-.history li p { font-weight: 600; }
-.history li .hint { grid-column: 2 / -1; font-weight: 400; }
+.history li p { overflow-wrap: anywhere; }
+.history b { font-weight: 600; }
+/* A dot comes before each part. The clip hides the dot that starts a line. */
+.history li .hint { grid-column: 2; display: flex; flex-wrap: wrap; margin-left: -1rem; clip-path: inset(0 0 0 1rem); }
+.history .hint span { min-width: 0; padding-left: 1rem; }
+.history .hint span::before { content: "·"; display: inline-block; width: 1rem; margin-left: -1rem; text-align: center; }
 .history .icon { color: var(--good); font-size: 1.15rem; }
 .history .missed :is(.icon, .outcome) { color: var(--danger); }
-.history .outcome { font-size: .95rem; text-align: right; }
 .history button { grid-column: 1 / -1; }
 
 /* A call, over any page. */

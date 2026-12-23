@@ -11,7 +11,7 @@ use crate::tablet_title::tablet_title;
 /// How many calls show before a click on the button.
 const RECENT: usize = 4;
 
-/// The tablets' last calls, and how each ended.
+/// The tablets' last calls: who called whom, and how each ended.
 #[component]
 pub fn CallHistory() -> Element {
     let mut calls: Signal<Vec<PastCall>> = use_signal(Vec::new);
@@ -23,10 +23,9 @@ pub fn CallHistory() -> Element {
         }
     });
     let calls = calls.read();
-    let Some(first) = calls.first() else {
+    if calls.is_empty() {
         return rsx! {};
-    };
-    let has_several_tablets = calls.iter().any(|call| call.tablet != first.tablet);
+    }
     let shown = if shows_all() { calls.len() } else { RECENT };
     let today = local_time::now().date();
     rsx! {
@@ -37,16 +36,20 @@ pub fn CallHistory() -> Element {
                     li { key: "{call.tablet.get()}-{call.rang_at.as_second()}",
                         class: if call.talk_seconds.is_none() { "missed" },
                         Icon { shape: Shape::Phone }
-                        p { "{call.contact.as_str()}" }
-                        p { class: "outcome", "{outcome(call)}" }
+                        p {
+                            b { "{tablet_title(call.tablet, call.tablet_name.as_ref())}" }
+                            " a appelé "
+                            b { "{call.contact.as_str()}" }
+                        }
                         p { class: "hint",
-                            if has_several_tablets {
-                                "{tablet_title(call.tablet, call.tablet_name.as_ref())}. "
+                            span {
+                                b { class: "outcome", "{outcome(call)}" }
+                                if let Some(end) = end(call) {
+                                    ", {end}"
+                                }
                             }
-                            "{day_and_time(call.rang_at, today)}"
-                            if let Some(end) = end(call) {
-                                ", {end}"
-                            }
+                            " "
+                            span { "{day_and_time(call.rang_at, today)}" }
                         }
                     }
                 }
@@ -67,13 +70,13 @@ fn outcome(call: &PastCall) -> String {
     if let Some(seconds) = call.talk_seconds {
         return duration(seconds);
     }
-    let reason = match call.ending {
-        CallEnding::Abandoned | CallEnding::TabletHungUp => "Annulé sur la tablette",
-        CallEnding::Declined => "Refusé",
-        CallEnding::Unanswered => "Sans réponse",
-        CallEnding::Unconnected | CallEnding::FamilyHungUp => "La connexion a échoué",
-    };
-    reason.to_owned()
+    let contact = call.contact.as_str();
+    match call.ending {
+        CallEnding::Abandoned | CallEnding::TabletHungUp => "Annulé sur la tablette".to_owned(),
+        CallEnding::Declined => format!("Refusé par {contact}"),
+        CallEnding::Unanswered => format!("{contact} n’a pas répondu"),
+        CallEnding::Unconnected | CallEnding::FamilyHungUp => "La connexion a échoué".to_owned(),
+    }
 }
 
 /// Who ended a call that was answered.
@@ -126,8 +129,10 @@ mod tests {
         assert_eq!(outcome(&talked), "12\u{a0}min");
         assert_eq!(end(&talked).unwrap(), "raccroché par Marie");
         let missed = call(None, CallEnding::Unanswered);
-        assert_eq!(outcome(&missed), "Sans réponse");
+        assert_eq!(outcome(&missed), "Marie n’a pas répondu");
         assert_eq!(end(&missed), None);
+        let declined = call(None, CallEnding::Declined);
+        assert_eq!(outcome(&declined), "Refusé par Marie");
 
         assert_eq!(duration(59), "Moins d’une minute");
         assert_eq!(duration(3900), "1\u{a0}h\u{a0}05");

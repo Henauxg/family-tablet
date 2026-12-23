@@ -80,7 +80,7 @@ An iPhone cannot have this app. It answers calls in the back-end, while its page
 
 ## When something is wrong
 
-The back-end's home page lists the last calls: when each one rang, whether someone answered, how long it lasted and who ended it.
+The back-end's home page lists the last calls: which tablet called whom, when each one rang, whether someone answered, how long it lasted and who ended it.
 
 The server's log says more. For each side of a call, it gives the way the sound goes (`direct` or `relay`), over UDP or TCP, and the kinds of address that the side could offer. With the service of [hosting.md](hosting.md):
 
