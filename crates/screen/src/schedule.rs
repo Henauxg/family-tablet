@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use chrono::{NaiveDate, NaiveDateTime, TimeDelta};
+use chrono::NaiveDateTime;
 use family_tablet_model::{
     Event, NightCalls, Photo, PhotoInterval, TabletReport, TabletState, paths,
 };
@@ -11,9 +11,6 @@ use crate::day_part::DayPart;
 
 /// Messages shown at the same time take turns.
 const MESSAGE_INTERVAL: Duration = Duration::from_secs(20);
-/// What fits beside the clock, even with long texts.
-const AGENDA_LENGTH: usize = 3;
-const AGENDA_DAYS: TimeDelta = TimeDelta::days(7);
 
 /// Everything the screen shows.
 #[derive(Debug, Clone, PartialEq)]
@@ -46,7 +43,6 @@ impl From<Photo> for ScreenPhoto {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Panel<'schedule> {
     Message(&'schedule Event),
-    Agenda(Vec<&'schedule Event>),
     Photo(&'schedule ScreenPhoto),
     Empty,
 }
@@ -66,7 +62,7 @@ impl Schedule {
     pub fn from_report(report: &TabletReport) -> Self {
         Self {
             contacts: report.contacts.iter().cloned().map(Contact::from).collect(),
-            events: report.events.clone(),
+            events: report.message.clone().into_iter().collect(),
             photos: report
                 .photo
                 .clone()
@@ -84,15 +80,14 @@ impl Schedule {
             DayPart::Morning | DayPart::Afternoon | DayPart::Evening => self.panel_at(now),
             DayPart::Night => Panel::Empty,
         };
-        let (events, photo) = match panel {
-            Panel::Message(event) => (vec![event.clone()], None),
-            Panel::Agenda(events) => (events.into_iter().cloned().collect(), None),
-            Panel::Photo(photo) => (Vec::new(), Some(photo.photo.clone())),
-            Panel::Empty => (Vec::new(), None),
+        let (message, photo) = match panel {
+            Panel::Message(event) => (Some(event.clone()), None),
+            Panel::Photo(photo) => (None, Some(photo.photo.clone())),
+            Panel::Empty => (None, None),
         };
         TabletReport {
             time: now,
-            events,
+            message,
             photo,
             contacts: self
                 .contacts
@@ -104,7 +99,7 @@ impl Schedule {
         }
     }
 
-    /// A message comes first, then the next days' agenda in the evening, then the photos.
+    /// A message comes before the photos, and only between its two times.
     pub fn panel_at(&self, now: NaiveDateTime) -> Panel<'_> {
         let messages: Vec<&Event> = self
             .events
@@ -114,22 +109,7 @@ impl Schedule {
         if let Some(message) = turn(&messages, MESSAGE_INTERVAL, now) {
             return Panel::Message(message);
         }
-        let agenda = self.agenda_after(now.date());
-        if DayPart::at(now.time()) == DayPart::Evening && !agenda.is_empty() {
-            return Panel::Agenda(agenda);
-        }
         turn(&self.photos, self.photo_interval.duration(), now).map_or(Panel::Empty, Panel::Photo)
-    }
-
-    fn agenda_after(&self, today: NaiveDate) -> Vec<&Event> {
-        self.events
-            .iter()
-            .filter(|event| {
-                let date = event.draft.day;
-                date > today && date - today < AGENDA_DAYS
-            })
-            .take(AGENDA_LENGTH)
-            .collect()
     }
 }
 
@@ -146,6 +126,7 @@ fn turn<T>(items: &[T], interval: Duration, now: NaiveDateTime) -> Option<&T> {
 mod tests {
     use super::*;
     use crate::sample;
+    use chrono::{NaiveDate, TimeDelta};
     use family_tablet_model::{Caption, PhotoId, TabletSettings};
 
     fn today() -> NaiveDate {
@@ -183,13 +164,18 @@ mod tests {
     }
 
     #[test]
-    fn the_evening_shows_the_next_days_only() {
+    fn the_next_days_messages_wait_for_their_time() {
         let schedule = schedule();
-        let Panel::Agenda(agenda) = schedule.panel_at(at(19, 30)) else {
-            panic!("the evening shows the agenda");
-        };
-        assert_eq!(agenda.len(), 3);
-        assert!(agenda.iter().all(|event| event.draft.day > today()));
+        let tomorrow = today().succ_opt().unwrap();
+        assert!(
+            schedule
+                .events
+                .iter()
+                .any(|event| event.draft.day == tomorrow)
+        );
+        assert!(matches!(schedule.panel_at(at(19, 30)), Panel::Photo(_)));
+        let morning = tomorrow.and_hms_opt(7, 0, 0).unwrap();
+        assert!(matches!(schedule.panel_at(morning), Panel::Message(_)));
     }
 
     #[test]

@@ -29,7 +29,6 @@ pub fn HomeScreen(
 
     let panel = match schedule.panel_at(now) {
         Panel::Message(message) => Some(message_panel(message, &schedule.contacts, now.date())),
-        Panel::Agenda(events) => Some(agenda_panel(&events, now.date())),
         Panel::Photo(photo) => Some(photo_panel(photo)),
         Panel::Empty => None,
     };
@@ -58,24 +57,6 @@ fn message_panel(event: &Event, contacts: &[Contact], today: NaiveDate) -> Eleme
     rsx! {
         MessagePanel { heading: day, author, contacts: contacts.to_vec(),
             p { "{french::unbroken(event.draft.text.as_str())}" }
-        }
-    }
-}
-
-fn agenda_panel(events: &[&Event], today: NaiveDate) -> Element {
-    let days = events.chunk_by(|a, b| a.draft.day == b.draft.day);
-    rsx! {
-        div { class: "agenda",
-            for day in days {
-                if let Some(first) = day.first() {
-                    h1 { "{french::relative_day(first.draft.day, today)}" }
-                }
-                for event in day {
-                    div { class: "entry",
-                        span { "{french::unbroken(event.draft.text.as_str())}" }
-                    }
-                }
-            }
         }
     }
 }

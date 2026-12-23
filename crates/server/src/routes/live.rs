@@ -69,7 +69,7 @@ mod tests {
                 .unwrap()
                 .and_hms_opt(10, 24, 0)
                 .unwrap(),
-            events: Vec::new(),
+            message: None,
             photo: None,
             contacts: Vec::new(),
             night_calls: NightCalls::Allowed,

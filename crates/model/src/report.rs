@@ -13,8 +13,7 @@ use crate::tablet::{TabletId, TabletName};
 pub struct TabletReport {
     /// The tablet's local time.
     pub time: NaiveDateTime,
-    /// The message on screen, or the agenda's events.
-    pub events: Vec<Event>,
+    pub message: Option<Event>,
     pub photo: Option<Photo>,
     pub contacts: Vec<ContactCard>,
     pub night_calls: NightCalls,

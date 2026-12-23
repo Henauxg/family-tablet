@@ -4,7 +4,7 @@ An always-on tablet that helps a grandparent keep track of the day and stay in t
 
 Its user never needs a menu, a password or a physical button: the screen shows the time, the day and what is coming, and one touch on a face calls that person. The interface is in French.
 
-- **On the tablet:** a large clock, the date and part of the day, photos, messages and the agenda. Touching a contact's face calls them.
+- **On the tablet:** a large clock, the date and part of the day, photos and messages. Touching a contact's face calls them.
 - **In the back-end:** the calls from the tablet, a live view of the tablet's screen, photos and how often they change, the contacts, and messages with the time they appear and the time they disappear.
 - **On the family's phones:** an Android app, which is the back-end and rings when the tablet calls.
 

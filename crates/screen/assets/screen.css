@@ -74,12 +74,6 @@ svg.face text { fill: #fff; font: 700 58px "Atkinson Hyperlegible", "Segoe UI", 
 .message footer { margin-top: auto; display: flex; align-items: center; gap: calc(1.8 * var(--unit)); font-size: calc(3.6 * var(--unit)); font-weight: 600; }
 .message .face { width: calc(7.2 * var(--unit)); }
 
-.agenda { padding: calc(2.2 * var(--unit)) calc(3.8 * var(--unit)); }
-.agenda h1 { font-size: calc(4 * var(--unit)); margin-bottom: calc(.6 * var(--unit)); }
-.entry + h1 { margin-top: calc(1.4 * var(--unit)); }
-.entry { padding: calc(.9 * var(--unit)) 0; border-top: calc(.3 * var(--unit)) solid #dbe1e7; font-size: calc(3.8 * var(--unit)); font-weight: 600; }
-.entry span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-
 .contacts { grid-column: 1 / -1; display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: calc(2.2 * var(--unit)); padding: calc(2.6 * var(--unit)) calc(2.8 * var(--unit)) calc(2.8 * var(--unit)); }
 .contact {
   position: relative;

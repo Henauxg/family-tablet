@@ -141,7 +141,7 @@ mod tests {
     const SETTINGS: &str = r#"{"photo_interval":60,"night_calls":"Hidden"}"#;
     const OWN_ORIGIN: &str = "https://tablet.example";
 
-    const REPORT: &str = r#"{"time":"2026-12-22T10:24:00","events":[],"photo":null,"contacts":[],"night_calls":"Allowed","call":null}"#;
+    const REPORT: &str = r#"{"time":"2026-12-22T10:24:00","message":null,"photo":null,"contacts":[],"night_calls":"Allowed","call":null}"#;
 
     type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 

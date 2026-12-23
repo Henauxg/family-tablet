@@ -25,7 +25,7 @@ The server, the back-end, the tablet's page, calls and the app for the family's 
 | `admin` | the family's back-end, whose previews are the `screen` crate |
 | `server` | the API, the database, accounts and access |
 
-A message is about a day, and an hour that matters is in its text. The agenda is not entered apart: in the evening, the tablet lists the next days' messages.
+A message is about a day, and an hour that matters is in its text. The tablet shows it only between the two times that the family chooses.
 
 ## Security
 
@@ -46,7 +46,7 @@ The server speaks plain HTTP: a reverse proxy in front of it must provide HTTPS 
 ## The tablet's screen is a web page
 
 The server can change it without anyone touching the tablet.
-The page must survive a Wi-Fi outage, so it keeps the clock, the photos and the agenda locally. It loads each photo before its turn.
+The page must survive a Wi-Fi outage, so it keeps the clock, the photos and the messages locally. It loads each photo before its turn.
 Without photos, the clock takes the whole width.
 
 ## The back-end's live view updates by itself
