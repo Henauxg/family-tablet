@@ -1,8 +1,7 @@
 use dioxus::prelude::*;
 use family_tablet_model::{LiveTablet, TabletReport, TabletStatus};
-use family_tablet_screen::{Call, Schedule, TabletScreen, french};
-use jiff::tz::TimeZone;
-use jiff::{Timestamp, ZonedDateTime};
+use family_tablet_screen::{Call, Schedule, TabletScreen, french, local_time};
+use jiff::Timestamp;
 
 use crate::icon::{Icon, Shape};
 use crate::live_tablets::{LinkState, use_live_tablets};
@@ -86,6 +85,6 @@ fn ReportedScreen(report: TabletReport) -> Element {
 }
 
 fn local_moment(time: Timestamp) -> String {
-    let time = TimeZone::system().to_datetime(time);
-    french::moment(time, ZonedDateTime::now().date())
+    let time = local_time::at(time);
+    french::moment(time, local_time::now().date())
 }

@@ -1,9 +1,7 @@
 use dioxus::prelude::*;
 use family_tablet_model::{PairingCode, Tablet, TabletId, TabletName, paths};
-use family_tablet_screen::french;
+use family_tablet_screen::{french, local_time};
 use gloo_timers::future::TimeoutFuture;
-use jiff::ZonedDateTime;
-use jiff::tz::TimeZone;
 
 use crate::api;
 use crate::app::{Session, note_error};
@@ -93,8 +91,8 @@ fn TabletRow(
     let id = tablet.id;
     let title = tablet_title(id, tablet.name.as_ref());
     let current_name = tablet.name.map_or(String::new(), String::from);
-    let paired_at = TimeZone::system().to_datetime(tablet.paired_at);
-    let since = french::moment(paired_at, ZonedDateTime::now().date());
+    let paired_at = local_time::at(tablet.paired_at);
+    let since = french::moment(paired_at, local_time::now().date());
 
     let rename = move |event: FormEvent| async move {
         event.prevent_default();

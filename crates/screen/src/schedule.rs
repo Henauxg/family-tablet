@@ -129,7 +129,6 @@ mod tests {
     use super::*;
     use crate::sample;
     use family_tablet_model::{Caption, PhotoId, TabletSettings};
-    use jiff::ToSpan;
     use jiff::civil::{self, Date};
 
     fn today() -> Date {
@@ -211,6 +210,8 @@ mod tests {
 
     #[test]
     fn a_report_shows_the_same_screen() {
+        use jiff::ToSpan;
+
         let schedule = schedule();
         for minute in 0..24 * 60 {
             let now = at(0, 0) + minute.minutes();

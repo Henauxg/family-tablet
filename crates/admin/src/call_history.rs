@@ -1,9 +1,8 @@
 use dioxus::prelude::*;
 use family_tablet_model::{CallEnding, PastCall, paths};
-use family_tablet_screen::french;
+use family_tablet_screen::{french, local_time};
+use jiff::Timestamp;
 use jiff::civil::Date;
-use jiff::tz::TimeZone;
-use jiff::{Timestamp, ZonedDateTime};
 
 use crate::feed::use_feed;
 use crate::icon::{Icon, Shape};
@@ -29,7 +28,7 @@ pub fn CallHistory() -> Element {
     };
     let has_several_tablets = calls.iter().any(|call| call.tablet != first.tablet);
     let shown = if shows_all() { calls.len() } else { RECENT };
-    let today = ZonedDateTime::now().date();
+    let today = local_time::now().date();
     rsx! {
         section { class: "history",
             h2 { class: "group", "Appels" }
@@ -98,7 +97,7 @@ fn duration(seconds: u32) -> String {
 }
 
 fn day_and_time(moment: Timestamp, today: Date) -> String {
-    let moment = TimeZone::system().to_datetime(moment);
+    let moment = local_time::at(moment);
     let time = french::time(moment.time());
     let day = if moment.date().tomorrow().ok() == Some(today) {
         "Hier".to_owned()

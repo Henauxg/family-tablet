@@ -8,6 +8,7 @@ mod contact_bar;
 mod day_part;
 pub mod french;
 mod home_screen;
+pub mod local_time;
 mod message_panel;
 mod night_screen;
 pub mod sample;

@@ -1,4 +1,3 @@
-use jiff::ToSpan;
 use jiff::civil::{DateTime, Time};
 
 const MORNING_START: i8 = 7;
@@ -58,6 +57,8 @@ impl DayPart {
 
 /// The first time after `moment` that it is `hour` o'clock.
 fn next(hour: i8, moment: DateTime) -> DateTime {
+    use jiff::ToSpan;
+
     let same_day = moment.date().at(hour, 0, 0, 0);
     if moment < same_day {
         same_day

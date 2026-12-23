@@ -2,7 +2,6 @@ use std::iter;
 
 use family_tablet_model::{DisplayPeriod, EventDraft, EventText, EventTextError};
 use family_tablet_screen::{DayPart, french};
-use jiff::ToSpan;
 use jiff::civil::{Date, DateTime, Time};
 
 use crate::stay::Stay;
@@ -80,6 +79,8 @@ impl EventFields {
 
     /// Says which titles the message has while it is on screen: they follow the date.
     pub fn headings_sentence(&self, now: DateTime) -> Option<String> {
+        use jiff::ToSpan;
+
         let (day, display) = (parse_day(&self.day)?, self.period(now).ok()?);
         let first = first_shown(now, display).date();
         let is_shown = |date: &Date| {

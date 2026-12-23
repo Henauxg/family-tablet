@@ -99,13 +99,21 @@ impl TryFrom<EventRow> for Event {
     }
 }
 
-/// The day, then when the message appears and disappears.
-fn stored_times(draft: &EventDraft) -> (Date, DateTime, DateTime) {
-    (
-        draft.day.to_sqlx(),
-        draft.display.appears_at().to_sqlx(),
-        draft.display.disappears_at().to_sqlx(),
-    )
+/// A message's times, as the database keeps them.
+struct StoredTimes {
+    day: Date,
+    appears_at: DateTime,
+    disappears_at: DateTime,
+}
+
+impl StoredTimes {
+    fn of(draft: &EventDraft) -> Self {
+        Self {
+            day: draft.day.to_sqlx(),
+            appears_at: draft.display.appears_at().to_sqlx(),
+            disappears_at: draft.display.disappears_at().to_sqlx(),
+        }
+    }
 }
 
 impl Store {
@@ -390,15 +398,15 @@ impl Store {
 
     pub async fn add_event(&self, author: &str, draft: &EventDraft) -> Result<(), StoreError> {
         let text = draft.text.as_str();
-        let (day, appears_at, disappears_at) = stored_times(draft);
+        let times = StoredTimes::of(draft);
         sqlx::query!(
             "INSERT INTO events (author, text, day, appears_at, disappears_at)
              VALUES ($1, $2, $3, $4, $5)",
             author,
             text,
-            day,
-            appears_at,
-            disappears_at
+            times.day,
+            times.appears_at,
+            times.disappears_at
         )
         .execute(&self.pool)
         .await?;
@@ -407,14 +415,14 @@ impl Store {
 
     pub async fn update_event(&self, id: EventId, draft: &EventDraft) -> Result<bool, StoreError> {
         let (id, text) = (id.get(), draft.text.as_str());
-        let (day, appears_at, disappears_at) = stored_times(draft);
+        let times = StoredTimes::of(draft);
         let update = sqlx::query!(
             "UPDATE events SET text = $1, day = $2, appears_at = $3, disappears_at = $4
              WHERE id = $5",
             text,
-            day,
-            appears_at,
-            disappears_at,
+            times.day,
+            times.appears_at,
+            times.disappears_at,
             id
         )
         .execute(&self.pool)

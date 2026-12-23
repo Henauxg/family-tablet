@@ -4,10 +4,10 @@ use dioxus::core::Task;
 use dioxus::prelude::*;
 use family_tablet_call::{CallEvent, Ending};
 use family_tablet_model::{CallPhase, TabletReport};
-use family_tablet_screen::{Call, Contact, Schedule, TabletScreen, sample};
+use family_tablet_screen::{Call, Contact, Schedule, TabletScreen, local_time, sample};
 use gloo_timers::future::TimeoutFuture;
+use jiff::SignedDuration;
 use jiff::civil::DateTime;
-use jiff::{SignedDuration, ZonedDateTime};
 
 use crate::connection::Connection;
 use crate::line::Line;
@@ -34,7 +34,7 @@ pub fn App() -> Element {
 
 #[component]
 fn Demo() -> Element {
-    let schedule = use_hook(|| sample::schedule(ZonedDateTime::now().date()));
+    let schedule = use_hook(|| sample::schedule(local_time::now().date()));
     rsx! { LiveScreen {
         schedule,
         line: Line::Simulated(page_parameters::answer()),
@@ -85,16 +85,15 @@ fn FamilyTablet() -> Element {
 /// The screen with its clock running. It tells `on_change` what it shows.
 #[component]
 fn LiveScreen(schedule: Schedule, line: Line, on_change: EventHandler<TabletReport>) -> Element {
-    let offset: SignedDuration =
-        use_hook(|| page_parameters::clock_offset(ZonedDateTime::now().datetime()));
-    let mut now: Signal<DateTime> = use_signal(|| ZonedDateTime::now().datetime() + offset);
+    let offset: SignedDuration = use_hook(|| page_parameters::clock_offset(local_time::now()));
+    let mut now: Signal<DateTime> = use_signal(|| local_time::now() + offset);
     let mut call: Signal<Option<Call>> = use_signal(|| None);
     let mut call_task: Signal<Option<Task>> = use_signal(|| None);
 
     use_future(move || async move {
         loop {
             TimeoutFuture::new(TICK_MILLISECONDS).await;
-            now.set(ZonedDateTime::now().datetime() + offset);
+            now.set(local_time::now() + offset);
         }
     });
 
@@ -104,7 +103,7 @@ fn LiveScreen(schedule: Schedule, line: Line, on_change: EventHandler<TabletRepo
 
     let mut change = move |change: &dyn Fn(&mut Call, DateTime)| {
         if let Some(call) = call.write().as_mut() {
-            change(call, ZonedDateTime::now().datetime() + offset);
+            change(call, local_time::now() + offset);
         }
     };
     let on_call = move |contact: Contact| {

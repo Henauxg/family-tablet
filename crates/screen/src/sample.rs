@@ -5,7 +5,6 @@ use family_tablet_model::{
     Caption, ContactCard, ContactId, ContactName, DisplayPeriod, Event, EventDraft, EventId,
     EventText, Photo, PhotoId, TabletState,
 };
-use jiff::ToSpan;
 use jiff::civil::{Date, Time};
 
 use crate::contact::Contact;
@@ -63,6 +62,8 @@ pub fn events(today: Date) -> Vec<Event> {
 
 /// An event shown from three hours before it to two hours after.
 fn event(today: Date, days: i64, hour: i64, text: &str) -> Option<Event> {
+    use jiff::ToSpan;
+
     let time = today.to_datetime(Time::midnight()) + days.days() + hour.hours();
     let display = DisplayPeriod::try_new(time - 3.hours(), time + 2.hours()).ok()?;
     let text = EventText::try_new(text).ok()?;

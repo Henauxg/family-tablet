@@ -6,9 +6,11 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-jiff.workspace = true
 dioxus.workspace = true
 family_tablet_model.workspace = true
+jiff.workspace = true
+js-sys.workspace = true
+wasm-bindgen.workspace = true
 
 [lints]
 workspace = true

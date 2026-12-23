@@ -1,7 +1,6 @@
 use dioxus::prelude::*;
 use family_tablet_model::{ContactCard, Event, EventText, Member};
-use family_tablet_screen::{Contact, MessagePanel, STYLE as SCREEN_STYLE};
-use jiff::ZonedDateTime;
+use family_tablet_screen::{Contact, MessagePanel, STYLE as SCREEN_STYLE, local_time};
 
 use crate::api;
 use crate::app::{Session, note_error};
@@ -23,14 +22,14 @@ pub fn EventForm(
         .map_or(member.name, |event| event.author.clone());
     let mut fields = use_signal(|| match &edited {
         Some(event) => EventFields::from_draft(&event.draft),
-        None => EventFields::new(ZonedDateTime::now().datetime()),
+        None => EventFields::new(local_time::now()),
     });
     let mut problem: Signal<Option<String>> = use_signal(|| None);
     let mut is_busy = use_signal(|| false);
 
     let save = move |event: FormEvent| async move {
         event.prevent_default();
-        let draft = match fields.peek().draft(ZonedDateTime::now().datetime()) {
+        let draft = match fields.peek().draft(local_time::now()) {
             Ok(draft) => draft,
             Err(text) => return problem.set(Some(text)),
         };
@@ -46,7 +45,7 @@ pub fn EventForm(
         }
     };
 
-    let now = ZonedDateTime::now().datetime();
+    let now = local_time::now();
     let characters = fields.read().text.trim().chars().count();
     let period = fields.read().period(now);
     let is_never_shown = period.is_err();
@@ -96,7 +95,7 @@ pub fn EventForm(
                     r#type: "date",
                     value: "{fields.read().day()}",
                     oninput: move |event| {
-                        fields.write().set_day(event.value(), ZonedDateTime::now().datetime());
+                        fields.write().set_day(event.value(), local_time::now());
                     },
                 }
                 label { r#for: "appears", "Apparaît" }

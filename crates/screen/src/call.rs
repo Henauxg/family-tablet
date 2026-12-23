@@ -73,10 +73,12 @@ impl From<CallReport> for Call {
 mod tests {
     use super::*;
     use family_tablet_model::{ContactCard, ContactId, ContactName};
-    use jiff::{ToSpan, civil};
+    use jiff::civil;
 
     #[test]
     fn the_minutes_count_from_the_answer() {
+        use jiff::ToSpan;
+
         let start = civil::date(2026, 12, 22).at(10, 24, 0, 0);
         let card = ContactCard {
             id: ContactId::new(1),

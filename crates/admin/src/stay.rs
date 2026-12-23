@@ -1,5 +1,4 @@
 use family_tablet_screen::DayPart;
-use jiff::ToSpan;
 use jiff::civil::DateTime;
 
 /// How long a message stays on screen once it appears.
@@ -24,6 +23,8 @@ impl Stay {
     ];
 
     pub fn end(self, appears_at: DateTime) -> DateTime {
+        use jiff::ToSpan;
+
         match self {
             Self::EndOfDay => DayPart::next_night(appears_at),
             Self::OneHour => appears_at.saturating_add(1.hour()),
