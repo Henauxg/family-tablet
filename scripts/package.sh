@@ -1,0 +1,62 @@
+#!/bin/bash
+# Builds the package that a server installs, in target/package: `just package`.
+# It holds the server for Linux on ARM and both pages.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+server_target=aarch64-unknown-linux-musl
+package_folder=target/package
+
+stop() { echo "$*" >&2; exit 1; }
+step() { echo; echo "== $*"; }
+native_path() { if command -v cygpath > /dev/null; then cygpath -m "$1"; else echo "$1"; fi; }
+sha256() { if command -v sha256sum > /dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
+
+for tool in dx zig cargo-zigbuild; do
+    command -v "$tool" > /dev/null || stop "$tool is missing: see \"Release\" in README.md"
+done
+package_id=$(cargo pkgid -p family_tablet_server)
+version=${package_id##*[#@]}
+name=family-tablet-$version-linux-arm64
+
+# Apart from the usual builds, whose files these flags would replace.
+CARGO_TARGET_DIR=$(native_path "$PWD")/target/release-build
+export CARGO_TARGET_DIR SQLX_OFFLINE=true
+# More jobs at once can fill the memory of a laptop.
+export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-2}
+# Without these, the programs contain paths of the home folder, so the name of its user.
+cargo_home=$(native_path "${CARGO_HOME:-$HOME/.cargo}")
+toolchain=$(native_path "$(rustc --print sysroot)")
+export RUSTFLAGS="--remap-path-prefix=$cargo_home=cargo --remap-path-prefix=$toolchain=rust"
+
+rm -rf "$package_folder" "$CARGO_TARGET_DIR/dx"
+mkdir -p "$package_folder/$name"
+for page in family_tablet_admin family_tablet_page; do
+    step "building $page"
+    dx build --release --platform web -p "$page"
+    mkdir -p "$package_folder/$name/web/$page/release/web"
+    cp -r "$CARGO_TARGET_DIR/dx/$page/release/web/public" "$package_folder/$name/web/$page/release/web/"
+done
+
+step "building the server"
+cargo zigbuild --release --locked --target "$server_target" -p family_tablet_server
+cp "$CARGO_TARGET_DIR/$server_target/release/family_tablet_server" "$package_folder/$name/"
+cp LICENSE-MIT LICENSE-APACHE "$package_folder/$name/"
+
+# The pages keep the full path of their images. That of a GitHub machine names nobody.
+if [ -z "${CI:-}" ]; then
+    home=$(native_path "$HOME")
+    if grep -rqaiF -e "$home/" -e "${home//\//\\}\\" "$package_folder/$name"; then
+        stop "the package contains the path of your home folder: build from a clone outside it"
+    fi
+fi
+
+step "packing $name"
+cd "$package_folder"
+# The archive names root as the owner of its files, not the user of this computer.
+if tar --version | grep -q GNU; then owner=(--owner=root:0 --group=root:0)
+else owner=(--uid 0 --gid 0 --uname root --gname root); fi
+# Without the variable, macOS adds files of its own to the archive.
+COPYFILE_DISABLE=1 tar -c -z "${owner[@]}" -f "$name.tar.gz" "$name"
+rm -rf "$name"
+sha256 "$name.tar.gz" > "$name.tar.gz.sha256"
+ls -l

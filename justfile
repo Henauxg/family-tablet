@@ -5,6 +5,8 @@ set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 
 schema_database := "sqlite:target/schema.db"
 gradle := if os_family() == "windows" { ".\\gradlew.bat" } else { "./gradlew" }
+# On Windows, plain `bash` can be the one of WSL.
+bash := if os_family() == "windows" { "& 'C:\\Program Files\\Git\\bin\\bash.exe'" } else { "bash" }
 
 [private]
 default:
@@ -97,3 +99,19 @@ check-phone-app:
 prepare-queries:
     cargo sqlx database reset -y --source crates/server/migrations --database-url {{ schema_database }}
     cargo sqlx prepare --workspace --database-url {{ schema_database }} -- --all-targets
+
+# Install what a release needs besides `just setup` and Zig.
+[group('release')]
+setup-release:
+    rustup target add aarch64-unknown-linux-musl
+    cargo install cargo-zigbuild --version 0.25.1 --locked
+
+# Build the package that a server installs, in target/package.
+[group('release')]
+package:
+    {{ bash }} scripts/package.sh
+
+# Check, build and publish the version of Cargo.toml as a GitHub release.
+[group('release')]
+release:
+    {{ bash }} scripts/release.sh

@@ -56,6 +56,14 @@ Queries are checked against `.sqlx/` as the code compiles. After a change to one
 
 The Android app is in `android/`: `just check-phone-app` runs its checks.
 
+## Release
+
+`just release` publishes the version of `Cargo.toml` as a GitHub release, from any computer. To make the next one, change `version` there, commit, push to `main`, and run it.
+
+It runs `just check`, then builds one archive, `family-tablet-<version>-linux-arm64.tar.gz`, and its checksum. [docs/hosting.md](docs/hosting.md#install-a-release) says what is inside. `just package` only builds the archive, in `target/package`.
+
+Once per computer, install [Zig](https://ziglang.org/download), which builds the C code for Linux, and the [GitHub CLI](https://cli.github.com). Then run `just setup-release` and `gh auth login`.
+
 ## License
 
 The code is under either of these, at your choice:

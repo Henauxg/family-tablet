@@ -2,9 +2,18 @@
 
 The server is one program with a folder of data. It needs a machine that runs programs all the time, such as a virtual server, and an address of its own, such as `famille.example`. Hosting that only takes files or PHP is not enough.
 
+## Install a release
+
+Each [release](https://github.com/Henauxg/family-tablet/releases) has an archive for Linux on ARM, and its checksum. The archive has one folder:
+
+- `family_tablet_server`: the server. It needs nothing else from the system. Make it executable with `chmod +x`: an archive made on Windows does not say that it is.
+- `web`: the pages. `FAMILY_TABLET_WEB_FOLDER` gives their place.
+
+The database updates itself when the new version starts: copy it first, to be able to go back.
+
 ## Build
 
-On the machine, or on one with the same system:
+For another system, on the machine itself or on one like it:
 
 ```sh
 just setup
