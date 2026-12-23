@@ -8,7 +8,7 @@ Its user never needs a menu, a password or a physical button: the screen shows t
 - **In the back-end:** the calls from the tablet, a live view of the tablet's screen, photos and how often they change, the contacts, and messages with the time they appear and the time they disappear.
 - **On the family's phones:** an Android app, which is the back-end and rings when the tablet calls.
 
-[docs/architecture.md](docs/architecture.md) gives the stack and why, and [docs/ideas.md](docs/ideas.md) what may come one day.
+[docs/architecture.md](docs/architecture.md) gives the stack and why, [docs/todos.md](docs/todos.md) what comes next, and [docs/ideas.md](docs/ideas.md) what may come one day.
 Open [docs/mockups/index.html](docs/mockups/index.html) in a browser to see the mockups.
 
 ## Calls
