@@ -1,26 +1,49 @@
 # Family tablet
 
-An always-on tablet that helps a grandparent keep track of the day and stay in touch, managed remotely by the family.
+Family tablet turns a tablet into an always-on screen for a grandparent. It shows a large clock, the date, the part of the day, family photos and messages. Touching a contact's face calls them. There are no menus or passwords to deal with, and the interface is in French.
 
-Its user never needs a menu, a password or a physical button: the screen shows the time, the day and what is coming, and one touch on a face calls that person. The interface is in French.
+The family manages the tablet from a website, the **back-end**, where they can:
 
-- **On the tablet:** a large clock, the date and part of the day, photos and messages. Touching a contact's face calls them.
-- **In the back-end:** the calls from the tablet, a live view of the tablet's screen, photos and how often they change, the contacts, and messages with the time they appear and the time they disappear.
-- **On the family's phones:** an Android app, which is the back-end and rings when the tablet calls.
+- write messages and choose when they appear and disappear
+- add photos and set how often they change
+- manage the contacts
+- see the tablet's screen live, and the calls it made
 
-[docs/architecture.md](docs/architecture.md) gives the stack and why, [docs/todos.md](docs/todos.md) what comes next, and [docs/ideas.md](docs/ideas.md) what may come one day.
-Open [docs/mockups/index.html](docs/mockups/index.html) in a browser to see the mockups.
+There is also an **Android app** for the family's phones. It opens the back-end and rings when the tablet calls.
+
+More documentation:
+
+- [Architecture](docs/architecture.md)
+- [Hosting](docs/hosting.md)
+- [Call setup](docs/calls.md)
+- [To-dos](docs/todos.md) and [ideas](docs/ideas.md)
+
+## Quick look
+
+**The tablet**
+
+| ![A message next to the clock, and a button to call Marie](docs/screenshots/message.png) | ![A photo next to the clock, and a button to call Marie](docs/screenshots/photos.png) |
+| --- | --- |
+| Message | Photos |
+| ![A green screen that says who is being called](docs/screenshots/call.png) | ![An amber clock on a black screen](docs/screenshots/night.png) |
+| Call | Night |
+
+**The back-end**
+
+![The home page, with the live view of the tablet and the message it shows](docs/screenshots/back-end.png)
 
 ## Calls
 
-The tablet calls out, and the family does not call it. Each contact has a family member's account, and the call rings on that member's phones and open back-end pages. It is free. During the call, the family can turn the tablet's camera on and off.
-Without further setup, calls stay within one network and ring in open pages only. [docs/calls.md](docs/calls.md) adds the internet and the phones.
-Browsers give the microphone only to a page on HTTPS, or on the server's own computer.
-The tablet does not replace a phone for emergency calls: it stops working without power or Wi-Fi.
+Calls only go from the tablet to the family. They are free.
+
+- Each contact is linked to a family member's account. A call rings on that person's phones and in any back-end page they have open.
+- The family can turn the tablet's camera on and off during a call.
+- By default, calls **only work within one network** and only ring in open pages. To call over the internet and ring phones, follow [docs/calls.md](docs/calls.md).
+- Browsers only allow the microphone on **HTTPS** pages, or on the computer that runs the server.
 
 ## Run
 
-Building needs [just](https://just.systems) and Rust. `just` alone lists every command.
+You need Rust and [just](https://just.systems). Run `just` to list the commands.
 
 ```sh
 just setup
@@ -28,47 +51,47 @@ just add-member <name>
 just run
 ```
 
-- The back-end is at http://localhost:3000, and the tablet's page at http://localhost:3000/tablette.
-- To connect a tablet, open its page on it, and type the code that the back-end gives under "Réglages".
-- `just set-password <name>` and `just remove-member <name>` manage the accounts too.
-- http://localhost:3000/tablette?demo shows made-up data without a connection. Add `&heure=14:05` for another time of day, and `&reponse=non` for calls that nobody answers.
+- The back-end is at http://localhost:3000, and the tablet page is at http://localhost:3000/tablette.
+- To connect a tablet, open the tablet page on it and type the code shown in the back-end under "Réglages".
+- `just set-password <name>` and `just remove-member <name>` also manage accounts.
+- http://localhost:3000/tablette?demo shows made-up data and needs no connected tablet. Add `&heure=14:05` to change the time of day, or `&reponse=non` to simulate unanswered calls.
 
-`just` reads these variables from `.env`, which starts as a copy of `.env.example`:
+To change a setting, copy `.env.example` to `.env` and edit it. `just` reads these variables from it:
 
 | variable | default | for |
 | --- | --- | --- |
 | `FAMILY_TABLET_ADDRESS` | `127.0.0.1:3000` | where the server listens |
-| `FAMILY_TABLET_DATA_FOLDER` | `data` | the database and the photos: back this folder up |
+| `FAMILY_TABLET_DATA_FOLDER` | `data` | the database and the photos (back up this folder) |
 | `FAMILY_TABLET_WEB_FOLDER` | `target/dx` | the built pages |
-| `FAMILY_TABLET_ALLOW_HTTP` | `false` | `true` lets other devices sign in without HTTPS: only for a test at home |
+| `FAMILY_TABLET_ALLOW_HTTP` | `false` | `true` lets other devices sign in without HTTPS (only for tests at home) |
 | `FAMILY_TABLET_RELAY_KEY_ID`, `FAMILY_TABLET_RELAY_KEY_SECRET` | none | calls over the internet, through Cloudflare's relay |
-| `FAMILY_TABLET_FIREBASE_ACCOUNT_FILE`, `FAMILY_TABLET_FIREBASE_APP_FILE` | none | the two files with which the family's phones ring |
-| `FAMILY_TABLET_PHONE_APP_FILE` | where `just phone-app` makes it | the Android app that the server gives to the family |
+| `FAMILY_TABLET_FIREBASE_ACCOUNT_FILE`, `FAMILY_TABLET_FIREBASE_APP_FILE` | none | the two files needed to ring the family's phones |
+| `FAMILY_TABLET_PHONE_APP_FILE` | where `just phone-app` makes it | the Android app that the family downloads from the server |
 | `FAMILY_TABLET_PHONE_APP_SERVER` | none | the server's address, built into the Android app |
 
-On the internet, the server goes behind a reverse proxy that provides HTTPS: see [docs/hosting.md](docs/hosting.md). [docs/architecture.md](docs/architecture.md) says how access is protected.
+To put the server on the internet, run it behind a reverse proxy that provides HTTPS, as described in [docs/hosting.md](docs/hosting.md). Access protection is described in [docs/architecture.md](docs/architecture.md).
 
 ## Develop
 
-`just check` runs the checks of a commit: format, lint and tests. `just format` formats the code.
+Run `just format` and `just check` before committing. `just check` verifies the formatting and runs the lints and tests.
 
-Queries are checked against `.sqlx/` as the code compiles. After a change to one, or to the migrations, run `just prepare-queries`.
+SQL queries are checked against `.sqlx/` at compile time. After changing a query or a migration, run `just prepare-queries` and commit `.sqlx/`.
 
-The Android app is in `android/`: `just check-phone-app` runs its checks.
+The Android app is in `android/`. Run `just check-phone-app` to check it.
 
 ## Release
 
-`just release` publishes the version of `Cargo.toml` as a GitHub release, from any computer. To make the next one, change `version` there, commit, push to `main`, and run it.
+To publish a GitHub release, change `version` in `Cargo.toml`, commit, push to `main`, and run `just release`.
 
-It runs `just check`, then builds one archive, `family-tablet-<version>-linux-arm64.tar.gz`, and its checksum. [docs/hosting.md](docs/hosting.md#install-a-release) says what is inside. `just package` only builds the archive, in `target/package`.
+This runs `just check`, then builds and uploads `family-tablet-<version>-linux-arm64.tar.gz` and its checksum. The contents are listed in [docs/hosting.md](docs/hosting.md#install-a-release). To build the archive without publishing it, run `just package`. It goes in `target/package`.
 
-Once per computer, install [Zig](https://ziglang.org/download), which builds the C code for Linux, and the [GitHub CLI](https://cli.github.com). Then run `just setup-release` and `gh auth login`.
+Before the first release on a computer, install [Zig](https://ziglang.org/download) (used to compile the C code for Linux) and the [GitHub CLI](https://cli.github.com), then run `just setup-release` and `gh auth login`.
 
 ## License
 
-The code is under either of these, at your choice:
+Licensed under either of these, at your option:
 
 - [MIT License](LICENSE-MIT)
 - [Apache License, Version 2.0](LICENSE-APACHE)
 
-The [Rust standard](docs/standards/rust/LICENSE) keeps its own.
+The Rust standard in `docs/standards/rust` has [its own license](docs/standards/rust/LICENSE).
