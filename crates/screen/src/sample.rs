@@ -1,11 +1,12 @@
 //! Made-up data, for the demo and the tests.
 
-use chrono::{NaiveDate, NaiveTime, TimeDelta};
 use dioxus::prelude::*;
 use family_tablet_model::{
     Caption, ContactCard, ContactId, ContactName, DisplayPeriod, Event, EventDraft, EventId,
     EventText, Photo, PhotoId, TabletState,
 };
+use jiff::ToSpan;
+use jiff::civil::{Date, Time};
 
 use crate::contact::Contact;
 use crate::schedule::{Schedule, ScreenPhoto};
@@ -13,7 +14,7 @@ use crate::schedule::{Schedule, ScreenPhoto};
 const NAME: &str = "Marie";
 
 /// A whole screen of made-up data.
-pub fn schedule(today: NaiveDate) -> Schedule {
+pub fn schedule(today: Date) -> Schedule {
     let photos = [
         photo(1, asset!("/assets/photo_sea.svg"), "Vacances à la mer"),
         photo(2, asset!("/assets/photo_chalet.svg"), "Le chalet"),
@@ -45,7 +46,7 @@ pub fn contacts() -> Vec<Contact> {
     contact.into_iter().collect()
 }
 
-pub fn events(today: NaiveDate) -> Vec<Event> {
+pub fn events(today: Date) -> Vec<Event> {
     let events = [
         event(
             today,
@@ -61,10 +62,9 @@ pub fn events(today: NaiveDate) -> Vec<Event> {
 }
 
 /// An event shown from three hours before it to two hours after.
-fn event(today: NaiveDate, days: i64, hour: i64, text: &str) -> Option<Event> {
-    let time = today.and_time(NaiveTime::MIN) + TimeDelta::days(days) + TimeDelta::hours(hour);
-    let display =
-        DisplayPeriod::try_new(time - TimeDelta::hours(3), time + TimeDelta::hours(2)).ok()?;
+fn event(today: Date, days: i64, hour: i64, text: &str) -> Option<Event> {
+    let time = today.to_datetime(Time::midnight()) + days.days() + hour.hours();
+    let display = DisplayPeriod::try_new(time - 3.hours(), time + 2.hours()).ok()?;
     let text = EventText::try_new(text).ok()?;
     Some(Event {
         id: EventId::new(0),

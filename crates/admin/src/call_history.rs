@@ -1,7 +1,9 @@
-use chrono::{DateTime, Local, NaiveDate, TimeDelta, Utc};
 use dioxus::prelude::*;
 use family_tablet_model::{CallEnding, PastCall, paths};
 use family_tablet_screen::french;
+use jiff::civil::Date;
+use jiff::tz::TimeZone;
+use jiff::{Timestamp, ZonedDateTime};
 
 use crate::feed::use_feed;
 use crate::icon::{Icon, Shape};
@@ -27,13 +29,13 @@ pub fn CallHistory() -> Element {
     };
     let has_several_tablets = calls.iter().any(|call| call.tablet != first.tablet);
     let shown = if shows_all() { calls.len() } else { RECENT };
-    let today = Local::now().date_naive();
+    let today = ZonedDateTime::now().date();
     rsx! {
         section { class: "history",
             h2 { class: "group", "Appels" }
             ul { class: "card",
                 for call in calls.iter().take(shown) {
-                    li { key: "{call.tablet.get()}-{call.rang_at.timestamp()}",
+                    li { key: "{call.tablet.get()}-{call.rang_at.as_second()}",
                         class: if call.talk_seconds.is_none() { "missed" },
                         Icon { shape: Shape::Phone }
                         p { "{call.contact.as_str()}" }
@@ -95,10 +97,10 @@ fn duration(seconds: u32) -> String {
     }
 }
 
-fn day_and_time(moment: DateTime<Utc>, today: NaiveDate) -> String {
-    let moment = moment.with_timezone(&Local).naive_local();
+fn day_and_time(moment: Timestamp, today: Date) -> String {
+    let moment = TimeZone::system().to_datetime(moment);
     let time = french::time(moment.time());
-    let day = if today - moment.date() == TimeDelta::days(1) {
+    let day = if moment.date().tomorrow().ok() == Some(today) {
         "Hier".to_owned()
     } else {
         french::relative_day(moment.date(), today)
@@ -117,7 +119,7 @@ mod tests {
             tablet: TabletId::new(1),
             tablet_name: None,
             contact: ContactName::try_new("Marie").unwrap(),
-            rang_at: DateTime::from_timestamp(1_800_000_000, 0).unwrap(),
+            rang_at: Timestamp::from_second(1_800_000_000).unwrap(),
             talk_seconds,
             ending,
         };

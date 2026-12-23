@@ -3,8 +3,8 @@
 use axum::extract::State;
 use axum::extract::ws::WebSocketUpgrade;
 use axum::response::Response;
-use chrono::{DateTime, TimeDelta, Utc};
 use family_tablet_model::{LiveTablet, TabletStatus};
+use jiff::{SignedDuration, Timestamp};
 
 use crate::access::SignedInMember;
 use crate::app::App;
@@ -12,7 +12,7 @@ use crate::routes::feed;
 use crate::store::LastReport;
 
 /// A tablet reports every 10 seconds: after three missed reports, it is offline.
-const MAX_REPORT_AGE: TimeDelta = TimeDelta::seconds(30);
+const MAX_REPORT_AGE: SignedDuration = SignedDuration::from_secs(30);
 /// The back-end sends nothing.
 const MAX_MESSAGE_BYTES: usize = 1024;
 
@@ -33,7 +33,7 @@ pub async fn socket(
 }
 
 async fn live_tablets(app: &App) -> anyhow::Result<Vec<LiveTablet>> {
-    let now = Utc::now();
+    let now = Timestamp::now();
     let tablets = app.store.reporting_tablets().await?.into_iter();
     Ok(tablets
         .map(|tablet| LiveTablet {
@@ -44,13 +44,15 @@ async fn live_tablets(app: &App) -> anyhow::Result<Vec<LiveTablet>> {
         .collect())
 }
 
-fn status(last: Option<LastReport>, now: DateTime<Utc>) -> TabletStatus {
+fn status(last: Option<LastReport>, now: Timestamp) -> TabletStatus {
     match last {
         None => TabletStatus::NeverSeen,
-        Some(last) if now - last.received_at > MAX_REPORT_AGE => TabletStatus::Offline {
-            since: last.received_at,
-            last: last.report,
-        },
+        Some(last) if now.duration_since(last.received_at) > MAX_REPORT_AGE => {
+            TabletStatus::Offline {
+                since: last.received_at,
+                last: last.report,
+            }
+        }
         Some(last) => TabletStatus::Online(last.report),
     }
 }
@@ -58,17 +60,14 @@ fn status(last: Option<LastReport>, now: DateTime<Utc>) -> TabletStatus {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::NaiveDate;
     use family_tablet_model::{NightCalls, TabletReport};
+    use jiff::civil;
 
     #[test]
     fn a_tablet_is_offline_after_three_missed_reports() {
-        let now = DateTime::from_timestamp(1_800_000_000, 0).unwrap();
+        let now = Timestamp::from_second(1_800_000_000).unwrap();
         let report = TabletReport {
-            time: NaiveDate::from_ymd_opt(2026, 12, 22)
-                .unwrap()
-                .and_hms_opt(10, 24, 0)
-                .unwrap(),
+            time: civil::date(2026, 12, 22).at(10, 24, 0, 0),
             message: None,
             photo: None,
             contacts: Vec::new(),
@@ -78,14 +77,14 @@ mod tests {
         let status_after = |seconds| {
             let last = LastReport {
                 report: report.clone(),
-                received_at: now - TimeDelta::seconds(seconds),
+                received_at: now - SignedDuration::from_secs(seconds),
             };
             status(Some(last), now)
         };
         assert_eq!(status(None, now), TabletStatus::NeverSeen);
         assert_eq!(status_after(30), TabletStatus::Online(report.clone()));
         let offline = TabletStatus::Offline {
-            since: now - TimeDelta::seconds(31),
+            since: now - SignedDuration::from_secs(31),
             last: report.clone(),
         };
         assert_eq!(status_after(31), offline);

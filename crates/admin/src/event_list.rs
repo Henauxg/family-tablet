@@ -1,7 +1,7 @@
-use chrono::{Datelike, Local};
 use dioxus::prelude::*;
 use family_tablet_model::{Event, EventId};
 use family_tablet_screen::french;
+use jiff::ZonedDateTime;
 
 use crate::event_fields::Phase;
 use crate::icon::{Icon, Shape};
@@ -16,7 +16,7 @@ pub fn EventList(
     /// Told once the server removed it.
     on_remove: Option<EventHandler<EventId>>,
 ) -> Element {
-    let now = Local::now().naive_local();
+    let now = ZonedDateTime::now().datetime();
     let events = (saved.events)();
     let sections: Vec<(Phase, Vec<Event>)> = phases
         .into_iter()
@@ -62,7 +62,7 @@ fn EventRow(
     on_remove: EventHandler<EventId>,
 ) -> Element {
     let mut is_confirming = use_signal(|| false);
-    let today = Local::now().date_naive();
+    let today = ZonedDateTime::now().date();
     let draft = &event.draft;
     let (appears_at, disappears_at) = (draft.display.appears_at(), draft.display.disappears_at());
     let period = if phase == Phase::Now {

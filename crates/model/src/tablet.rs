@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -65,7 +65,7 @@ impl From<TabletName> for String {
 pub struct Tablet {
     pub id: TabletId,
     pub name: Option<TabletName>,
-    pub paired_at: DateTime<Utc>,
+    pub paired_at: Timestamp,
 }
 
 /// What the family set up for the tablet.

@@ -1,6 +1,6 @@
-use chrono::NaiveDateTime;
 use dioxus::prelude::*;
 use family_tablet_model::NightCalls;
+use jiff::civil::DateTime;
 
 use crate::clock_face::ClockFace;
 use crate::contact::Contact;
@@ -9,11 +9,7 @@ use crate::day_part::DayPart;
 use crate::schedule::Schedule;
 
 #[component]
-pub fn NightScreen(
-    now: NaiveDateTime,
-    schedule: Schedule,
-    on_call: EventHandler<Contact>,
-) -> Element {
+pub fn NightScreen(now: DateTime, schedule: Schedule, on_call: EventHandler<Contact>) -> Element {
     rsx! {
         main { class: "screen night",
             section {

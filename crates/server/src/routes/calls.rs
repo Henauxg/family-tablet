@@ -6,10 +6,10 @@ use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::Response;
-use chrono::{DateTime, TimeDelta, Utc};
 use family_tablet_model::{
     CallEnding, CallId, CallMessage, CallUpdate, PastCall, RouteReport, TabletId,
 };
+use jiff::{SignedDuration, Timestamp};
 use tokio::time;
 
 use crate::access::{PairedTablet, SignedInMember};
@@ -127,7 +127,7 @@ async fn call(
     };
     let tablet_name = app.store.tablet_name(tablet).await?;
     let member = contact.draft.member;
-    let rang_at = Utc::now();
+    let rang_at = Timestamp::now();
     let ring = app.switchboard.ring(member, tablet, tablet_name.clone());
     let id = ring.id();
     tracing::info!(call = id.get(), tablet = tablet.get(), "a call rings");
@@ -138,7 +138,7 @@ async fn call(
     let (ending, talk_seconds) = match answer? {
         Err(ending) => (ending, None),
         Ok(wire) => {
-            let answered_at = Utc::now();
+            let answered_at = Timestamp::now();
             match talk(app, id, Side::Tablet, socket, wire).await? {
                 Talk {
                     is_connected: false,
@@ -283,7 +283,9 @@ fn log_failure(result: anyhow::Result<()>) {
     }
 }
 
-fn seconds_since(start: DateTime<Utc>) -> u32 {
-    let length = (Utc::now() - start).max(TimeDelta::zero());
-    u32::try_from(length.num_seconds()).unwrap_or(u32::MAX)
+fn seconds_since(start: Timestamp) -> u32 {
+    let length = Timestamp::now()
+        .duration_since(start)
+        .max(SignedDuration::ZERO);
+    u32::try_from(length.as_secs()).unwrap_or(u32::MAX)
 }

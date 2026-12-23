@@ -2,8 +2,8 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum_extra::extract::CookieJar;
-use chrono::{TimeDelta, Utc};
 use family_tablet_model::{Credentials, Member};
+use jiff::{SignedDuration, Timestamp};
 use tokio::task;
 
 use crate::access::{CookieKind, SignedInMember};
@@ -41,8 +41,8 @@ pub async fn sign_in(
     app.limiter.clear(target).await;
 
     let token = secret::random_token()?;
-    let now = Utc::now();
-    let expires_at = now + TimeDelta::days(CookieKind::Member.lifetime_days());
+    let now = Timestamp::now();
+    let expires_at = now + SignedDuration::from_hours(24 * CookieKind::Member.lifetime_days());
     app.store
         .add_session(member.id, &SecretHash::of(&token), now, expires_at)
         .await?;

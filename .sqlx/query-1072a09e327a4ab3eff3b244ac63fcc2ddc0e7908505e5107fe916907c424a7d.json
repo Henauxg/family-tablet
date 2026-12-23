@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT\n    id,\n    author,\n    text,\n    day AS \"day: Date\",\n    appears_at AS \"appears_at: DateTime\",\n    disappears_at AS \"disappears_at: DateTime\"\nFROM events\nWHERE MAX(day, disappears_at) >= $1\nORDER BY day, appears_at, id\n",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "author",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "author"
+          }
+        }
+      },
+      {
+        "name": "text",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "text"
+          }
+        }
+      },
+      {
+        "name": "day: Date",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "day"
+          }
+        }
+      },
+      {
+        "name": "appears_at: DateTime",
+        "ordinal": 4,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "appears_at"
+          }
+        }
+      },
+      {
+        "name": "disappears_at: DateTime",
+        "ordinal": 5,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "events",
+            "name": "disappears_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "1072a09e327a4ab3eff3b244ac63fcc2ddc0e7908505e5107fe916907c424a7d"
+}

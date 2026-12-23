@@ -1,9 +1,10 @@
-use chrono::{NaiveDateTime, NaiveTime, TimeDelta, Timelike};
+use jiff::ToSpan;
+use jiff::civil::{DateTime, Time};
 
-const MORNING_START: u32 = 7;
-const AFTERNOON_START: u32 = 12;
-const EVENING_START: u32 = 18;
-const NIGHT_START: u32 = 22;
+const MORNING_START: i8 = 7;
+const AFTERNOON_START: i8 = 12;
+const EVENING_START: i8 = 18;
+const NIGHT_START: i8 = 22;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DayPart {
@@ -14,7 +15,7 @@ pub enum DayPart {
 }
 
 impl DayPart {
-    pub fn at(time: NaiveTime) -> Self {
+    pub fn at(time: Time) -> Self {
         match time.hour() {
             MORNING_START..AFTERNOON_START => Self::Morning,
             AFTERNOON_START..EVENING_START => Self::Afternoon,
@@ -24,7 +25,7 @@ impl DayPart {
     }
 
     /// `moment`, or the end of the night it falls in. The night screen shows no message.
-    pub fn after_night(moment: NaiveDateTime) -> NaiveDateTime {
+    pub fn after_night(moment: DateTime) -> DateTime {
         match Self::at(moment.time()) {
             Self::Morning | Self::Afternoon | Self::Evening => moment,
             Self::Night => next(MORNING_START, moment),
@@ -32,7 +33,7 @@ impl DayPart {
     }
 
     /// The start of the first night after `moment`.
-    pub fn next_night(moment: NaiveDateTime) -> NaiveDateTime {
+    pub fn next_night(moment: DateTime) -> DateTime {
         next(NIGHT_START, moment)
     }
 
@@ -56,29 +57,26 @@ impl DayPart {
 }
 
 /// The first time after `moment` that it is `hour` o'clock.
-fn next(hour: u32, moment: NaiveDateTime) -> NaiveDateTime {
-    let same_day = moment.date().and_time(NaiveTime::MIN) + TimeDelta::hours(i64::from(hour));
+fn next(hour: i8, moment: DateTime) -> DateTime {
+    let same_day = moment.date().at(hour, 0, 0, 0);
     if moment < same_day {
         same_day
     } else {
-        same_day + TimeDelta::days(1)
+        same_day.saturating_add(1.day())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::NaiveDate;
+    use jiff::civil;
 
-    fn moment(day: u32, hour: u32, minute: u32) -> NaiveDateTime {
-        NaiveDate::from_ymd_opt(2026, 12, day)
-            .unwrap()
-            .and_hms_opt(hour, minute, 0)
-            .unwrap()
+    fn moment(day: i8, hour: i8, minute: i8) -> DateTime {
+        civil::date(2026, 12, day).at(hour, minute, 0, 0)
     }
 
-    fn at(hour: u32, minute: u32) -> DayPart {
-        DayPart::at(NaiveTime::from_hms_opt(hour, minute, 0).unwrap())
+    fn at(hour: i8, minute: i8) -> DayPart {
+        DayPart::at(civil::time(hour, minute, 0, 0))
     }
 
     #[test]

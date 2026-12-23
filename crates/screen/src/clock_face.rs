@@ -1,14 +1,14 @@
 use std::f64::consts::PI;
 
-use chrono::{NaiveTime, Timelike};
 use dioxus::prelude::*;
+use jiff::civil::Time;
 
 const CENTER: f64 = 100.0;
 const NUMBER_RADIUS: f64 = 71.0;
 
 /// An analog clock. It has no second hand, which would only distract.
 #[component]
-pub fn ClockFace(time: NaiveTime) -> Element {
+pub fn ClockFace(time: Time) -> Element {
     let hands = HandAngles::at(time);
     rsx! {
         svg { class: "clock-face", view_box: "0 0 200 200",
@@ -74,7 +74,7 @@ struct HandAngles {
 }
 
 impl HandAngles {
-    fn at(time: NaiveTime) -> Self {
+    fn at(time: Time) -> Self {
         let minute = f64::from(time.minute());
         Self {
             hour: f64::from(time.hour() % 12) * 30.0 + minute / 2.0,
@@ -86,9 +86,10 @@ impl HandAngles {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use jiff::civil;
 
-    fn at(hour: u32, minute: u32) -> HandAngles {
-        HandAngles::at(NaiveTime::from_hms_opt(hour, minute, 0).unwrap())
+    fn at(hour: i8, minute: i8) -> HandAngles {
+        HandAngles::at(civil::time(hour, minute, 0, 0))
     }
 
     #[test]

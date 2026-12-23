@@ -1,12 +1,13 @@
 use std::collections::HashSet;
 
-use chrono::{Local, NaiveDateTime, TimeDelta};
 use dioxus::core::Task;
 use dioxus::prelude::*;
 use family_tablet_call::{CallEvent, Ending};
 use family_tablet_model::{CallPhase, TabletReport};
 use family_tablet_screen::{Call, Contact, Schedule, TabletScreen, sample};
 use gloo_timers::future::TimeoutFuture;
+use jiff::civil::DateTime;
+use jiff::{SignedDuration, ZonedDateTime};
 
 use crate::connection::Connection;
 use crate::line::Line;
@@ -33,7 +34,7 @@ pub fn App() -> Element {
 
 #[component]
 fn Demo() -> Element {
-    let schedule = use_hook(|| sample::schedule(Local::now().date_naive()));
+    let schedule = use_hook(|| sample::schedule(ZonedDateTime::now().date()));
     rsx! { LiveScreen {
         schedule,
         line: Line::Simulated(page_parameters::answer()),
@@ -84,15 +85,16 @@ fn FamilyTablet() -> Element {
 /// The screen with its clock running. It tells `on_change` what it shows.
 #[component]
 fn LiveScreen(schedule: Schedule, line: Line, on_change: EventHandler<TabletReport>) -> Element {
-    let offset: TimeDelta = use_hook(|| page_parameters::clock_offset(Local::now().naive_local()));
-    let mut now: Signal<NaiveDateTime> = use_signal(|| Local::now().naive_local() + offset);
+    let offset: SignedDuration =
+        use_hook(|| page_parameters::clock_offset(ZonedDateTime::now().datetime()));
+    let mut now: Signal<DateTime> = use_signal(|| ZonedDateTime::now().datetime() + offset);
     let mut call: Signal<Option<Call>> = use_signal(|| None);
     let mut call_task: Signal<Option<Task>> = use_signal(|| None);
 
     use_future(move || async move {
         loop {
             TimeoutFuture::new(TICK_MILLISECONDS).await;
-            now.set(Local::now().naive_local() + offset);
+            now.set(ZonedDateTime::now().datetime() + offset);
         }
     });
 
@@ -100,9 +102,9 @@ fn LiveScreen(schedule: Schedule, line: Line, on_change: EventHandler<TabletRepo
         on_change.call(schedule.report(now(), call().as_ref()));
     }));
 
-    let mut change = move |change: &dyn Fn(&mut Call, NaiveDateTime)| {
+    let mut change = move |change: &dyn Fn(&mut Call, DateTime)| {
         if let Some(call) = call.write().as_mut() {
-            change(call, Local::now().naive_local() + offset);
+            change(call, ZonedDateTime::now().datetime() + offset);
         }
     };
     let on_call = move |contact: Contact| {

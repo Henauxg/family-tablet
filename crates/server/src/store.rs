@@ -1,6 +1,5 @@
 use std::path::Path;
 
-use chrono::{DateTime, NaiveDate, NaiveDateTime, TimeDelta, Utc};
 use family_tablet_model::{
     CallEnding, Caption, CaptionTooLong, Contact, ContactDraft, ContactId, ContactName,
     ContactNameError, DisplayPeriod, DisplayPeriodError, Event, EventDraft, EventId, EventText,
@@ -8,13 +7,15 @@ use family_tablet_model::{
     PhotoId, PhotoInterval, PhotoIntervalError, Tablet, TabletId, TabletName, TabletNameError,
     TabletReport, TabletSettings,
 };
+use jiff::{SignedDuration, Timestamp, civil};
+use jiff_sqlx::{Date, DateTime, ToSqlx};
 use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode};
 use thiserror::Error;
 
 use crate::secret::SecretHash;
 
-const PAST_CALLS_LIFETIME: TimeDelta = TimeDelta::days(366);
+const PAST_CALLS_LIFETIME: SignedDuration = SignedDuration::from_hours(24 * 366);
 const SHOWN_PAST_CALLS: u32 = 50;
 
 /// The database.
@@ -39,7 +40,7 @@ pub struct ReportingTablet {
 /// What a tablet reported last.
 pub struct LastReport {
     pub report: TabletReport,
-    pub received_at: DateTime<Utc>,
+    pub received_at: Timestamp,
 }
 
 #[derive(Debug, Error)]
@@ -50,8 +51,8 @@ pub enum StoreError {
     Migration(#[from] sqlx::migrate::MigrateError),
     #[error("the database holds an ID out of range: {0}")]
     Id(#[from] std::num::TryFromIntError),
-    #[error("the database holds a time out of range")]
-    Time,
+    #[error("the database holds a time out of range: {0}")]
+    Time(#[from] jiff::Error),
     #[error("the database holds a bad text: {0}")]
     Text(#[from] EventTextError),
     #[error("the database holds a bad period: {0}")]
@@ -74,9 +75,9 @@ struct EventRow {
     id: i64,
     author: String,
     text: String,
-    day: NaiveDate,
-    appears_at: NaiveDateTime,
-    disappears_at: NaiveDateTime,
+    day: Date,
+    appears_at: DateTime,
+    disappears_at: DateTime,
 }
 
 impl TryFrom<EventRow> for Event {
@@ -88,11 +89,23 @@ impl TryFrom<EventRow> for Event {
             author: row.author,
             draft: EventDraft {
                 text: EventText::try_new(&row.text)?,
-                day: row.day,
-                display: DisplayPeriod::try_new(row.appears_at, row.disappears_at)?,
+                day: row.day.to_jiff(),
+                display: DisplayPeriod::try_new(
+                    row.appears_at.to_jiff(),
+                    row.disappears_at.to_jiff(),
+                )?,
             },
         })
     }
+}
+
+/// The day, then when the message appears and disappears.
+fn stored_times(draft: &EventDraft) -> (Date, DateTime, DateTime) {
+    (
+        draft.day.to_sqlx(),
+        draft.display.appears_at().to_sqlx(),
+        draft.display.disappears_at().to_sqlx(),
+    )
 }
 
 impl Store {
@@ -195,15 +208,15 @@ impl Store {
         &self,
         member: MemberId,
         token: &SecretHash,
-        now: DateTime<Utc>,
-        expires_at: DateTime<Utc>,
+        now: Timestamp,
+        expires_at: Timestamp,
     ) -> Result<(), StoreError> {
-        let now = now.timestamp();
+        let now = now.as_second();
         sqlx::query!("DELETE FROM sessions WHERE expires_at_seconds <= $1", now)
             .execute(&self.pool)
             .await?;
         let (token, member) = (token.as_bytes(), member.get());
-        let expires_at = expires_at.timestamp();
+        let expires_at = expires_at.as_second();
         sqlx::query!(
             "INSERT INTO sessions (token_hash, member_id, expires_at_seconds) VALUES ($1, $2, $3)",
             token,
@@ -219,9 +232,9 @@ impl Store {
     pub async fn session_member(
         &self,
         token: &SecretHash,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> Result<Option<Member>, StoreError> {
-        let (token, now) = (token.as_bytes(), now.timestamp());
+        let (token, now) = (token.as_bytes(), now.as_second());
         let row = sqlx::query!(
             "SELECT members.id, members.name
              FROM sessions JOIN members ON members.id = sessions.member_id
@@ -245,9 +258,9 @@ impl Store {
         &self,
         session: &SecretHash,
         installation_id: &str,
-        expires_at: DateTime<Utc>,
+        expires_at: Timestamp,
     ) -> Result<(), StoreError> {
-        let (session, expires_at) = (session.as_bytes(), expires_at.timestamp());
+        let (session, expires_at) = (session.as_bytes(), expires_at.as_second());
         let mut transaction = self.pool.begin().await?;
         sqlx::query!(
             "UPDATE sessions SET expires_at_seconds = $1 WHERE token_hash = $2",
@@ -279,9 +292,9 @@ impl Store {
     pub async fn installation_ids(
         &self,
         member: MemberId,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> Result<Vec<String>, StoreError> {
-        let (member, now) = (member.get(), now.timestamp());
+        let (member, now) = (member.get(), now.as_second());
         let tokens = sqlx::query_scalar!(
             "SELECT installation_id
              FROM phones JOIN sessions ON token_hash = session_token_hash
@@ -308,9 +321,9 @@ impl Store {
             call.tablet.get(),
             call.tablet_name.as_ref().map(TabletName::as_str),
         );
-        let (contact, rang_at) = (call.contact.as_str(), call.rang_at.timestamp());
+        let (contact, rang_at) = (call.contact.as_str(), call.rang_at.as_second());
         let ending = ending_text(call.ending);
-        let oldest = (call.rang_at - PAST_CALLS_LIFETIME).timestamp();
+        let oldest = (call.rang_at - PAST_CALLS_LIFETIME).as_second();
         let mut transaction = self.pool.begin().await?;
         sqlx::query!("DELETE FROM past_calls WHERE rang_at_seconds < $1", oldest)
             .execute(&mut *transaction)
@@ -350,8 +363,7 @@ impl Store {
                     tablet: TabletId::new(u32::try_from(row.tablet_id)?),
                     tablet_name: tablet_name.map(TabletName::try_new).transpose()?,
                     contact: ContactName::try_new(&row.contact_name)?,
-                    rang_at: DateTime::from_timestamp(row.rang_at_seconds, 0)
-                        .ok_or(StoreError::Time)?,
+                    rang_at: Timestamp::from_second(row.rang_at_seconds)?,
                     talk_seconds: row.talk_seconds.map(u32::try_from).transpose()?,
                     ending: ending.ok_or(StoreError::CallEnding(row.ending))?,
                 })
@@ -368,7 +380,8 @@ impl Store {
     }
 
     /// The events, by day, that were still on screen or to come after `since`.
-    pub async fn events_since(&self, since: NaiveDateTime) -> Result<Vec<Event>, StoreError> {
+    pub async fn events_since(&self, since: civil::DateTime) -> Result<Vec<Event>, StoreError> {
+        let since = since.to_sqlx();
         let rows = sqlx::query_file_as!(EventRow, "src/store_events_since.sql", since)
             .fetch_all(&self.pool)
             .await?;
@@ -377,14 +390,13 @@ impl Store {
 
     pub async fn add_event(&self, author: &str, draft: &EventDraft) -> Result<(), StoreError> {
         let text = draft.text.as_str();
-        let (appears_at, disappears_at) =
-            (draft.display.appears_at(), draft.display.disappears_at());
+        let (day, appears_at, disappears_at) = stored_times(draft);
         sqlx::query!(
             "INSERT INTO events (author, text, day, appears_at, disappears_at)
              VALUES ($1, $2, $3, $4, $5)",
             author,
             text,
-            draft.day,
+            day,
             appears_at,
             disappears_at
         )
@@ -395,13 +407,12 @@ impl Store {
 
     pub async fn update_event(&self, id: EventId, draft: &EventDraft) -> Result<bool, StoreError> {
         let (id, text) = (id.get(), draft.text.as_str());
-        let (appears_at, disappears_at) =
-            (draft.display.appears_at(), draft.display.disappears_at());
+        let (day, appears_at, disappears_at) = stored_times(draft);
         let update = sqlx::query!(
             "UPDATE events SET text = $1, day = $2, appears_at = $3, disappears_at = $4
              WHERE id = $5",
             text,
-            draft.day,
+            day,
             appears_at,
             disappears_at,
             id
@@ -423,9 +434,9 @@ impl Store {
     pub async fn set_pairing_code(
         &self,
         code: &SecretHash,
-        expires_at: DateTime<Utc>,
+        expires_at: Timestamp,
     ) -> Result<(), StoreError> {
-        let (code, expires_at) = (code.as_bytes(), expires_at.timestamp());
+        let (code, expires_at) = (code.as_bytes(), expires_at.as_second());
         let mut transaction = self.pool.begin().await?;
         sqlx::query!("DELETE FROM pairing_codes")
             .execute(&mut *transaction)
@@ -446,9 +457,9 @@ impl Store {
         &self,
         code: &SecretHash,
         token: &SecretHash,
-        now: DateTime<Utc>,
+        now: Timestamp,
     ) -> Result<bool, StoreError> {
-        let (code, token, now) = (code.as_bytes(), token.as_bytes(), now.timestamp());
+        let (code, token, now) = (code.as_bytes(), token.as_bytes(), now.as_second());
         let mut transaction = self.pool.begin().await?;
         let used = sqlx::query!(
             "DELETE FROM pairing_codes WHERE code_hash = $1 AND expires_at_seconds > $2",
@@ -477,11 +488,10 @@ impl Store {
             .await?;
         rows.into_iter()
             .map(|row| {
-                let paired_at = DateTime::from_timestamp(row.paired_at_seconds, 0);
                 Ok(Tablet {
                     id: TabletId::new(u32::try_from(row.id)?),
                     name: row.name.as_deref().map(TabletName::try_new).transpose()?,
-                    paired_at: paired_at.ok_or(StoreError::Time)?,
+                    paired_at: Timestamp::from_second(row.paired_at_seconds)?,
                 })
             })
             .collect()
@@ -529,9 +539,9 @@ impl Store {
         &self,
         id: TabletId,
         report: &TabletReport,
-        received_at: DateTime<Utc>,
+        received_at: Timestamp,
     ) -> Result<bool, StoreError> {
-        let (id, received_at) = (id.get(), received_at.timestamp());
+        let (id, received_at) = (id.get(), received_at.as_second());
         let report = serde_json::to_string(report)?;
         let update = sqlx::query!(
             "UPDATE tablets SET report = $1, reported_at_seconds = $2 WHERE id = $3",
@@ -558,8 +568,7 @@ impl Store {
                 let last = match (report, row.reported_at_seconds) {
                     (Some(report), Some(seconds)) => Some(LastReport {
                         report,
-                        received_at: DateTime::from_timestamp(seconds, 0)
-                            .ok_or(StoreError::Time)?,
+                        received_at: Timestamp::from_second(seconds)?,
                     }),
                     _ => None,
                 };
@@ -747,5 +756,57 @@ fn ending_text(ending: CallEnding) -> &'static str {
         CallEnding::Unconnected => "unconnected",
         CallEnding::TabletHungUp => "tablet hung up",
         CallEnding::FamilyHungUp => "family hung up",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::TempDir;
+
+    fn draft(
+        text: &str,
+        appears_at: civil::DateTime,
+        disappears_at: civil::DateTime,
+    ) -> EventDraft {
+        EventDraft {
+            text: EventText::try_new(text).unwrap(),
+            day: appears_at.date(),
+            display: DisplayPeriod::try_new(appears_at, disappears_at).unwrap(),
+        }
+    }
+
+    #[tokio::test]
+    async fn messages_saved_with_a_space_in_their_times_are_still_read() {
+        let folder = TempDir::new().unwrap();
+        let path = folder.path().join("family-tablet.db");
+        let store = Store::open(&path).await.unwrap();
+        // The database as the versions before this migration left it.
+        sqlx::raw_sql(
+            "DELETE FROM _sqlx_migrations WHERE version = 9;
+             INSERT INTO events (author, text, day, appears_at, disappears_at)
+             VALUES ('Marie', 'Ancien', '2026-12-23', '2026-12-23 14:00:00', '2026-12-23 22:00:00');",
+        )
+        .execute(&store.pool)
+        .await
+        .unwrap();
+        store.pool.close().await;
+
+        let store = Store::open(&path).await.unwrap();
+        let day = civil::date(2026, 12, 23);
+        let old = draft("Ancien", day.at(14, 0, 0, 0), day.at(22, 0, 0, 0));
+        let new = draft("Nouveau", day.at(9, 0, 0, 0), day.at(12, 0, 0, 0));
+        store.add_event("Marie", &new).await.unwrap();
+
+        let drafts_since = async |since| {
+            let events = store.events_since(since).await.unwrap();
+            events
+                .into_iter()
+                .map(|event| event.draft)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(drafts_since(day.at(0, 0, 0, 0)).await, [new, old.clone()]);
+        assert_eq!(drafts_since(day.at(18, 0, 0, 0)).await, [old]);
+        assert_eq!(drafts_since(day.at(22, 0, 1, 0)).await, []);
     }
 }

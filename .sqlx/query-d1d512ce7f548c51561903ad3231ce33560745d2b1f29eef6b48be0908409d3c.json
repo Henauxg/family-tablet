@@ -6,7 +6,13 @@
       {
         "name": "installation_id",
         "ordinal": 0,
-        "type_info": "Text"
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "phones",
+            "name": "installation_id"
+          }
+        }
       }
     ],
     "parameters": {

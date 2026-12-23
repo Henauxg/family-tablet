@@ -1,8 +1,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use chrono::Utc;
 use family_tablet_model::{CallId, MemberId, TabletId};
+use jiff::Timestamp;
 use tokio::sync::oneshot;
 use tokio::task::JoinSet;
 use tokio::time;
@@ -65,7 +65,7 @@ async fn send_to_all(
     member: MemberId,
     message: PhoneMessage,
 ) {
-    let ids = match store.installation_ids(member, Utc::now()).await {
+    let ids = match store.installation_ids(member, Timestamp::now()).await {
         Ok(ids) => ids,
         Err(error) => return tracing::error!("the phones of a member are not known: {error}"),
     };

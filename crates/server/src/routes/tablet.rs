@@ -8,10 +8,11 @@ use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::http::{HeaderName, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum_extra::extract::CookieJar;
-use chrono::{TimeDelta, Utc};
 use family_tablet_model::{
     ContactCard, PairingCode, TabletId, TabletReport, TabletState, TabletUpdate,
 };
+use jiff::tz::TimeZone;
+use jiff::{SignedDuration, Timestamp};
 use tokio::time;
 
 use crate::access::{CookieKind, PairedTablet};
@@ -26,7 +27,7 @@ const HEARTBEAT_INTERVAL: Duration = Duration::from_secs(10);
 const MAX_MESSAGE_BYTES: usize = 16 << 10;
 const CLEAR_SITE_DATA: HeaderName = HeaderName::from_static("clear-site-data");
 /// Covers every time zone, as the server does not know the tablet's.
-const PAST_MARGIN: TimeDelta = TimeDelta::days(1);
+const PAST_MARGIN: SignedDuration = SignedDuration::from_hours(24);
 
 pub async fn pair(
     State(app): State<App>,
@@ -40,7 +41,7 @@ pub async fn pair(
     let token = secret::random_token()?;
     if !app
         .store
-        .pair_tablet(&code, &SecretHash::of(&token), Utc::now())
+        .pair_tablet(&code, &SecretHash::of(&token), Timestamp::now())
         .await?
     {
         return Err(ApiError::Unauthorized);
@@ -126,7 +127,10 @@ async fn keep_report(app: &App, tablet: TabletId, text: &str) -> anyhow::Result<
             return Ok(true);
         }
     };
-    let is_known = app.store.set_report(tablet, &report, Utc::now()).await?;
+    let is_known = app
+        .store
+        .set_report(tablet, &report, Timestamp::now())
+        .await?;
     app.reports.send_replace(());
     Ok(is_known)
 }
@@ -134,7 +138,7 @@ async fn keep_report(app: &App, tablet: TabletId, text: &str) -> anyhow::Result<
 async fn current_state(app: &App) -> Result<TabletState, ApiError> {
     let events = app
         .store
-        .events_since((Utc::now() - PAST_MARGIN).naive_utc())
+        .events_since(TimeZone::UTC.to_datetime(Timestamp::now() - PAST_MARGIN))
         .await?;
     Ok(TabletState {
         events,

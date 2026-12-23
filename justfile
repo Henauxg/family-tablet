@@ -16,7 +16,7 @@ setup:
     rustup target add wasm32-unknown-unknown
     rustup toolchain install nightly --profile minimal --component rustfmt
     cargo install dioxus-cli --version 0.7.10 --locked
-    cargo install sqlx-cli --version 0.8.6 --locked --no-default-features --features sqlite
+    cargo install sqlx-cli --version 0.9.1 --locked --no-default-features --features sqlite
 
 # Build both pages, then start the server.
 [group('run')]

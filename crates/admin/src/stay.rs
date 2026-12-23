@@ -1,5 +1,6 @@
-use chrono::{NaiveDateTime, TimeDelta};
 use family_tablet_screen::DayPart;
+use jiff::ToSpan;
+use jiff::civil::DateTime;
 
 /// How long a message stays on screen once it appears.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,14 +23,14 @@ impl Stay {
         Self::OneWeek,
     ];
 
-    pub fn end(self, appears_at: NaiveDateTime) -> NaiveDateTime {
+    pub fn end(self, appears_at: DateTime) -> DateTime {
         match self {
             Self::EndOfDay => DayPart::next_night(appears_at),
-            Self::OneHour => appears_at + TimeDelta::hours(1),
-            Self::ThreeHours => appears_at + TimeDelta::hours(3),
-            Self::OneDay => appears_at + TimeDelta::days(1),
-            Self::ThreeDays => appears_at + TimeDelta::days(3),
-            Self::OneWeek => appears_at + TimeDelta::weeks(1),
+            Self::OneHour => appears_at.saturating_add(1.hour()),
+            Self::ThreeHours => appears_at.saturating_add(3.hours()),
+            Self::OneDay => appears_at.saturating_add(1.day()),
+            Self::ThreeDays => appears_at.saturating_add(3.days()),
+            Self::OneWeek => appears_at.saturating_add(1.week()),
         }
     }
 

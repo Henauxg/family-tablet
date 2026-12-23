@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use anyhow::{Context, bail, ensure};
-use chrono::{DateTime, TimeDelta, Utc};
 use family_tablet_model::FirebaseOptions;
+use jiff::{SignedDuration, Timestamp};
 use jsonwebtoken::{Algorithm, EncodingKey, Header};
 use reqwest::{Client, StatusCode};
 use serde::{Deserialize, Serialize};
@@ -17,9 +17,9 @@ const GRANT_TYPE: &str = "urn:ietf:params:oauth:grant-type:jwt-bearer";
 const ANDROID_PACKAGE: &str = "app.familytablet";
 const MAX_WAIT: Duration = Duration::from_secs(8);
 /// The longest that Google accepts.
-const ASSERTION_LIFETIME: TimeDelta = TimeDelta::hours(1);
+const ASSERTION_LIFETIME: SignedDuration = SignedDuration::from_hours(1);
 /// An access is renewed this long before it ends.
-const RENEWAL_MARGIN: TimeDelta = TimeDelta::minutes(5);
+const RENEWAL_MARGIN: SignedDuration = SignedDuration::from_mins(5);
 
 pub struct Firebase {
     client: Client,
@@ -41,7 +41,7 @@ struct ServiceAccount {
 
 struct Access {
     token: String,
-    renew_at: DateTime<Utc>,
+    renew_at: Timestamp,
 }
 
 /// What a phone is told. Google reads it, so it names nobody.
@@ -170,7 +170,7 @@ impl Firebase {
         }
 
         let mut access = self.access.lock().await;
-        let now = Utc::now();
+        let now = Timestamp::now();
         if let Some(access) = access.as_ref().filter(|access| now < access.renew_at) {
             return Ok(access.token.clone());
         }
@@ -178,8 +178,8 @@ impl Firebase {
             iss: &self.account.client_email,
             scope: SCOPE,
             aud: &self.account.token_uri,
-            iat: now.timestamp(),
-            exp: (now + ASSERTION_LIFETIME).timestamp(),
+            iat: now.as_second(),
+            exp: (now + ASSERTION_LIFETIME).as_second(),
         };
         let assertion = jsonwebtoken::encode(&Header::new(Algorithm::RS256), &claims, &self.key)?;
         let answer = self
@@ -191,7 +191,7 @@ impl Firebase {
             .error_for_status()
             .context("Google refused the service account")?;
         let answer: Answer = answer.json().await?;
-        let renew_at = now + TimeDelta::seconds(answer.expires_in.into()) - RENEWAL_MARGIN;
+        let renew_at = now + SignedDuration::from_secs(answer.expires_in.into()) - RENEWAL_MARGIN;
         *access = Some(Access {
             token: answer.access_token.clone(),
             renew_at,

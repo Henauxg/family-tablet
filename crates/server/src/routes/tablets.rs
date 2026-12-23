@@ -3,8 +3,8 @@
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use chrono::{TimeDelta, Utc};
 use family_tablet_model::{PairingCode, Tablet, TabletId, TabletName};
+use jiff::{SignedDuration, Timestamp};
 
 use crate::access::SignedInMember;
 use crate::api_error::ApiError;
@@ -13,7 +13,7 @@ use crate::attempt_limiter::Target;
 use crate::secret;
 use crate::secret::SecretHash;
 
-const CODE_LIFETIME: TimeDelta = TimeDelta::minutes(10);
+const CODE_LIFETIME: SignedDuration = SignedDuration::from_mins(10);
 
 pub async fn list(
     State(app): State<App>,
@@ -28,7 +28,7 @@ pub async fn create_code(
 ) -> Result<Json<PairingCode>, ApiError> {
     let code = secret::random_code()?;
     app.store
-        .set_pairing_code(&SecretHash::of(&code), Utc::now() + CODE_LIFETIME)
+        .set_pairing_code(&SecretHash::of(&code), Timestamp::now() + CODE_LIFETIME)
         .await?;
     // Failed guesses were at an older code.
     app.limiter.clear(Target::Pairing).await;

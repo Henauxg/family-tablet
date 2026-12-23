@@ -4,8 +4,8 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum_extra::extract::CookieJar;
-use chrono::{TimeDelta, Utc};
 use family_tablet_model::{FirebaseOptions, PhoneRegistration};
+use jiff::{SignedDuration, Timestamp};
 
 use crate::access::{CookieKind, SignedInMember};
 use crate::api_error::ApiError;
@@ -34,7 +34,8 @@ pub async fn register(
     {
         return Err(ApiError::Invalid);
     }
-    let expires_at = Utc::now() + TimeDelta::days(CookieKind::Phone.lifetime_days());
+    let expires_at =
+        Timestamp::now() + SignedDuration::from_hours(24 * CookieKind::Phone.lifetime_days());
     app.store
         .add_phone(&member.session, &registration.installation_id, expires_at)
         .await?;

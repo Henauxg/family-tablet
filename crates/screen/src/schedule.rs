@@ -1,9 +1,10 @@
 use std::time::Duration;
 
-use chrono::NaiveDateTime;
 use family_tablet_model::{
     Event, NightCalls, Photo, PhotoInterval, TabletReport, TabletState, paths,
 };
+use jiff::civil::DateTime;
+use jiff::tz::TimeZone;
 
 use crate::call::Call;
 use crate::contact::Contact;
@@ -75,7 +76,7 @@ impl Schedule {
     }
 
     /// What is on the screen at `now`.
-    pub fn report(&self, now: NaiveDateTime, call: Option<&Call>) -> TabletReport {
+    pub fn report(&self, now: DateTime, call: Option<&Call>) -> TabletReport {
         let panel = match DayPart::at(now.time()) {
             DayPart::Morning | DayPart::Afternoon | DayPart::Evening => self.panel_at(now),
             DayPart::Night => Panel::Empty,
@@ -100,7 +101,7 @@ impl Schedule {
     }
 
     /// A message comes before the photos, and only between its two times.
-    pub fn panel_at(&self, now: NaiveDateTime) -> Panel<'_> {
+    pub fn panel_at(&self, now: DateTime) -> Panel<'_> {
         let messages: Vec<&Event> = self
             .events
             .iter()
@@ -114,8 +115,9 @@ impl Schedule {
 }
 
 /// The item whose turn it is at `now`, when each one lasts `interval`.
-fn turn<T>(items: &[T], interval: Duration, now: NaiveDateTime) -> Option<&T> {
-    let seconds = u64::try_from(now.and_utc().timestamp()).ok()?;
+fn turn<T>(items: &[T], interval: Duration, now: DateTime) -> Option<&T> {
+    let moment = TimeZone::UTC.to_timestamp(now).ok()?;
+    let seconds = u64::try_from(moment.as_second()).ok()?;
     let turn = seconds.checked_div(interval.as_secs())?;
     let count = u64::try_from(items.len()).ok()?;
     let index = usize::try_from(turn.checked_rem(count)?).ok()?;
@@ -126,15 +128,16 @@ fn turn<T>(items: &[T], interval: Duration, now: NaiveDateTime) -> Option<&T> {
 mod tests {
     use super::*;
     use crate::sample;
-    use chrono::{NaiveDate, TimeDelta};
     use family_tablet_model::{Caption, PhotoId, TabletSettings};
+    use jiff::ToSpan;
+    use jiff::civil::{self, Date};
 
-    fn today() -> NaiveDate {
-        NaiveDate::from_ymd_opt(2026, 12, 22).unwrap()
+    fn today() -> Date {
+        civil::date(2026, 12, 22)
     }
 
-    fn at(hour: u32, minute: u32) -> NaiveDateTime {
-        today().and_hms_opt(hour, minute, 0).unwrap()
+    fn at(hour: i8, minute: i8) -> DateTime {
+        today().at(hour, minute, 0, 0)
     }
 
     /// The sample's messages, with three photos.
@@ -166,7 +169,7 @@ mod tests {
     #[test]
     fn the_next_days_messages_wait_for_their_time() {
         let schedule = schedule();
-        let tomorrow = today().succ_opt().unwrap();
+        let tomorrow = today().tomorrow().unwrap();
         assert!(
             schedule
                 .events
@@ -174,7 +177,7 @@ mod tests {
                 .any(|event| event.draft.day == tomorrow)
         );
         assert!(matches!(schedule.panel_at(at(19, 30)), Panel::Photo(_)));
-        let morning = tomorrow.and_hms_opt(7, 0, 0).unwrap();
+        let morning = tomorrow.at(7, 0, 0, 0);
         assert!(matches!(schedule.panel_at(morning), Panel::Message(_)));
     }
 
@@ -210,7 +213,7 @@ mod tests {
     fn a_report_shows_the_same_screen() {
         let schedule = schedule();
         for minute in 0..24 * 60 {
-            let now = at(0, 0) + TimeDelta::minutes(minute);
+            let now = at(0, 0) + minute.minutes();
             let report = schedule.report(now, None);
             let shown = Schedule::from_report(&report);
             assert_eq!(shown.report(now, None), report, "at {now}");

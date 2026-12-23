@@ -1,12 +1,12 @@
-use chrono::NaiveDateTime;
 use dioxus::prelude::*;
 use family_tablet_model::{CallCamera, CallPhase};
+use jiff::civil::DateTime;
 
 use crate::call::Call;
 use crate::contact::Face;
 
 #[component]
-pub fn CallScreen(call: Call, now: NaiveDateTime, on_end: EventHandler<()>) -> Element {
+pub fn CallScreen(call: Call, now: DateTime, on_end: EventHandler<()>) -> Element {
     let name = call.contact().name();
     let is_seen = call.phase() == CallPhase::Talking && call.camera() == CallCamera::On;
     let (title, detail, button) = match call.phase() {

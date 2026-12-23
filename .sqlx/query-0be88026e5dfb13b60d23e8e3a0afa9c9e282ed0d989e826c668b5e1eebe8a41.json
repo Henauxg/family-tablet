@@ -6,12 +6,24 @@
       {
         "name": "photo_interval_seconds",
         "ordinal": 0,
-        "type_info": "Integer"
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "photo_interval_seconds"
+          }
+        }
       },
       {
         "name": "night_calls: bool",
         "ordinal": 1,
-        "type_info": "Integer"
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "night_calls"
+          }
+        }
       }
     ],
     "parameters": {

@@ -4,8 +4,8 @@ use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use axum_extra::extract::CookieJar;
 use axum_extra::extract::cookie::{Cookie, SameSite};
-use chrono::Utc;
 use family_tablet_model::{Member, MemberId, TabletId};
+use jiff::Timestamp;
 use time::Duration;
 
 use crate::api_error::ApiError;
@@ -89,7 +89,7 @@ impl FromRequestParts<App> for SignedInMember {
     async fn from_request_parts(parts: &mut Parts, app: &App) -> Result<Self, ApiError> {
         let token = CookieKind::Member.token(parts, app.transport)?;
         let session = SecretHash::of(&token);
-        let member = app.store.session_member(&session, Utc::now()).await?;
+        let member = app.store.session_member(&session, Timestamp::now()).await?;
         let Member { id, name } = member.ok_or(ApiError::Unauthorized)?;
         Ok(Self {
             id,

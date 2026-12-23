@@ -1,15 +1,16 @@
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use chrono::{TimeDelta, Utc};
 use family_tablet_model::{Event, EventDraft, EventId};
+use jiff::tz::TimeZone;
+use jiff::{SignedDuration, Timestamp};
 
 use crate::access::SignedInMember;
 use crate::api_error::ApiError;
 use crate::app::App;
 
 /// How long the back-end still lists a past event.
-const HISTORY: TimeDelta = TimeDelta::days(30);
+const HISTORY: SignedDuration = SignedDuration::from_hours(24 * 30);
 
 pub async fn list(
     State(app): State<App>,
@@ -17,7 +18,7 @@ pub async fn list(
 ) -> Result<Json<Vec<Event>>, ApiError> {
     Ok(Json(
         app.store
-            .events_since((Utc::now() - HISTORY).naive_utc())
+            .events_since(TimeZone::UTC.to_datetime(Timestamp::now() - HISTORY))
             .await?,
     ))
 }

@@ -1,5 +1,5 @@
-use chrono::NaiveDateTime;
 use dioxus::prelude::*;
+use jiff::civil::DateTime;
 
 use crate::call::Call;
 use crate::call_screen::CallScreen;
@@ -14,7 +14,7 @@ pub const STYLE: Asset = asset!("/assets/screen.css");
 /// The whole screen. It fills its container and scales to its size.
 #[component]
 pub fn TabletScreen(
-    now: NaiveDateTime,
+    now: DateTime,
     schedule: Schedule,
     call: Option<Call>,
     on_call: EventHandler<Contact>,

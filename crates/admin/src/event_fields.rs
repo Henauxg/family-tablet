@@ -1,8 +1,9 @@
 use std::iter;
 
-use chrono::{Days, NaiveDate, NaiveDateTime, NaiveTime};
 use family_tablet_model::{DisplayPeriod, EventDraft, EventText, EventTextError};
 use family_tablet_screen::{DayPart, french};
+use jiff::ToSpan;
+use jiff::civil::{Date, DateTime, Time};
 
 use crate::stay::Stay;
 
@@ -15,7 +16,7 @@ pub struct EventFields {
     pub text: String,
     day: String,
     /// The last whole date that `day` held: the input is empty while a date is typed.
-    known_day: NaiveDate,
+    known_day: Date,
     appears_at: String,
     appearance: Appearance,
     disappears_at: String,
@@ -32,13 +33,13 @@ enum Appearance {
 
 impl EventFields {
     /// Empty, for today, or for tomorrow once the tablet shows its night screen.
-    pub fn new(now: NaiveDateTime) -> Self {
+    pub fn new(now: DateTime) -> Self {
         let appears_at = DayPart::after_night(now);
         let mut fields = Self {
             text: String::new(),
-            day: appears_at.format(DAY).to_string(),
+            day: appears_at.strftime(DAY).to_string(),
             known_day: appears_at.date(),
-            appears_at: appears_at.format(MOMENT).to_string(),
+            appears_at: appears_at.strftime(MOMENT).to_string(),
             appearance: Appearance::FollowsDay,
             disappears_at: String::new(),
             stay: Some(Stay::EndOfDay),
@@ -52,11 +53,11 @@ impl EventFields {
             (draft.display.appears_at(), draft.display.disappears_at());
         Self {
             text: draft.text.as_str().to_owned(),
-            day: draft.day.format(DAY).to_string(),
+            day: draft.day.strftime(DAY).to_string(),
             known_day: draft.day,
-            appears_at: appears_at.format(MOMENT).to_string(),
+            appears_at: appears_at.strftime(MOMENT).to_string(),
             appearance: Appearance::FollowsDay,
-            disappears_at: disappears_at.format(MOMENT).to_string(),
+            disappears_at: disappears_at.strftime(MOMENT).to_string(),
             stay: Stay::ALL
                 .into_iter()
                 .find(|stay| stay.end(appears_at) == disappears_at),
@@ -69,7 +70,7 @@ impl EventFields {
     }
 
     /// The message's title on the tablet, when it appears.
-    pub fn heading(&self, now: NaiveDateTime) -> String {
+    pub fn heading(&self, now: DateTime) -> String {
         let Some(day) = parse_day(&self.day) else {
             return "Quel jour ?".to_owned();
         };
@@ -78,25 +79,25 @@ impl EventFields {
     }
 
     /// Says which titles the message has while it is on screen: they follow the date.
-    pub fn headings_sentence(&self, now: NaiveDateTime) -> Option<String> {
+    pub fn headings_sentence(&self, now: DateTime) -> Option<String> {
         let (day, display) = (parse_day(&self.day)?, self.period(now).ok()?);
         let first = first_shown(now, display).date();
-        let is_shown = |date: &NaiveDate| {
-            DayPart::after_night(date.and_time(NaiveTime::MIN)) < display.disappears_at()
+        let is_shown = |date: &Date| {
+            DayPart::after_night(date.to_datetime(Time::midnight())) < display.disappears_at()
         };
         // The dates on which `french::relative_day` changes its words.
         let changes = [
-            day.checked_sub_days(Days::new(6)),
-            day.checked_sub_days(Days::new(1)),
+            day.checked_sub(6.days()).ok(),
+            day.yesterday().ok(),
             Some(day),
-            day.checked_add_days(Days::new(1)),
+            day.tomorrow().ok(),
         ];
         let changes = changes.into_iter().flatten();
-        let starts: Vec<NaiveDate> = iter::once(first)
+        let starts: Vec<Date> = iter::once(first)
             .chain(changes.filter(|date| *date > first).filter(is_shown))
             .collect();
         let headings = starts.iter().enumerate().map(|(index, start)| {
-            let next = start.checked_add_days(Days::new(1));
+            let next = start.tomorrow().ok();
             let lasts =
                 next.is_some_and(|next| starts.get(index + 1) != Some(&next) && is_shown(&next));
             let from = if lasts { "dès le" } else { "le" };
@@ -129,7 +130,7 @@ impl EventFields {
         self.stay
     }
 
-    pub fn set_day(&mut self, text: String, now: NaiveDateTime) {
+    pub fn set_day(&mut self, text: String, now: DateTime) {
         self.day = text;
         let Some(day) = parse_day(&self.day) else {
             return;
@@ -141,10 +142,10 @@ impl EventFields {
                 Some(start_on(day, now))
             } else {
                 // It was announced some days before: it still is.
-                appears_at.checked_add_signed(day - self.known_day)
+                appears_at.checked_add(day - self.known_day).ok()
             };
             if let Some(moved) = moved {
-                self.appears_at = moved.format(MOMENT).to_string();
+                self.appears_at = moved.strftime(MOMENT).to_string();
             }
         }
         self.known_day = day;
@@ -168,7 +169,7 @@ impl EventFields {
     }
 
     /// The event, or what is wrong with the fields, for the user.
-    pub fn draft(&self, now: NaiveDateTime) -> Result<EventDraft, String> {
+    pub fn draft(&self, now: DateTime) -> Result<EventDraft, String> {
         let text = EventText::try_new(&self.text).map_err(|error| match error {
             EventTextError::Empty => "Écrivez le message.".to_owned(),
             EventTextError::TooLong => {
@@ -186,7 +187,7 @@ impl EventFields {
     }
 
     /// When the message is on screen, or why it never is, for the user.
-    pub fn period(&self, now: NaiveDateTime) -> Result<DisplayPeriod, String> {
+    pub fn period(&self, now: DateTime) -> Result<DisplayPeriod, String> {
         let appears_at = moment(&self.appears_at).ok_or("Indiquez quand le message apparaît.")?;
         let disappears_at =
             moment(&self.disappears_at).ok_or("Indiquez quand le message disparaît.")?;
@@ -206,22 +207,22 @@ impl EventFields {
 
     fn apply_stay(&mut self) {
         if let (Some(stay), Some(appears_at)) = (self.stay, moment(&self.appears_at)) {
-            self.disappears_at = stay.end(appears_at).format(MOMENT).to_string();
+            self.disappears_at = stay.end(appears_at).strftime(MOMENT).to_string();
         }
     }
 }
 
-fn parse_day(text: &str) -> Option<NaiveDate> {
-    NaiveDate::parse_from_str(text, DAY).ok()
+fn parse_day(text: &str) -> Option<Date> {
+    Date::strptime(DAY, text).ok()
 }
 
-fn moment(text: &str) -> Option<NaiveDateTime> {
-    NaiveDateTime::parse_from_str(text, MOMENT).ok()
+fn moment(text: &str) -> Option<DateTime> {
+    DateTime::strptime(MOMENT, text).ok()
 }
 
 /// When a message for `day` appears by default: in the morning, or at once if that is over.
-fn start_on(day: NaiveDate, now: NaiveDateTime) -> NaiveDateTime {
-    let morning = DayPart::after_night(day.and_time(NaiveTime::MIN));
+fn start_on(day: Date, now: DateTime) -> DateTime {
+    let morning = DayPart::after_night(day.to_datetime(Time::midnight()));
     if day == now.date() {
         morning.max(now)
     } else {
@@ -230,7 +231,7 @@ fn start_on(day: NaiveDate, now: NaiveDateTime) -> NaiveDateTime {
 }
 
 /// The first moment from `now` on when the tablet shows the message, if it is still to disappear.
-fn first_shown(now: NaiveDateTime, display: DisplayPeriod) -> NaiveDateTime {
+fn first_shown(now: DateTime, display: DisplayPeriod) -> DateTime {
     DayPart::after_night(display.appears_at().max(now))
 }
 
@@ -251,7 +252,7 @@ impl Phase {
         }
     }
 
-    pub fn at(now: NaiveDateTime, display: DisplayPeriod) -> Self {
+    pub fn at(now: DateTime, display: DisplayPeriod) -> Self {
         if display.disappears_at() <= now {
             Self::Over
         } else if first_shown(now, display) <= now {
@@ -263,7 +264,7 @@ impl Phase {
 }
 
 /// Says when the message will be on screen once saved.
-pub fn display_sentence(now: NaiveDateTime, display: DisplayPeriod) -> String {
+pub fn display_sentence(now: DateTime, display: DisplayPeriod) -> String {
     let start = first_shown(now, display);
     let end = french::moment(display.disappears_at(), start.date());
     if start <= now {
@@ -277,12 +278,10 @@ pub fn display_sentence(now: NaiveDateTime, display: DisplayPeriod) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use jiff::civil;
 
-    fn on(day: u32, hour: u32, minute: u32) -> NaiveDateTime {
-        NaiveDate::from_ymd_opt(2026, 12, day)
-            .unwrap()
-            .and_hms_opt(hour, minute, 0)
-            .unwrap()
+    fn on(day: i8, hour: i8, minute: i8) -> DateTime {
+        civil::date(2026, 12, day).at(hour, minute, 0, 0)
     }
 
     fn period(fields: &EventFields) -> (&str, &str) {
@@ -310,6 +309,19 @@ mod tests {
         assert_eq!(period(&fields), ("2026-12-25T07:00", "2026-12-25T22:00"));
         fields.set_day("2026-12-22".to_owned(), now);
         assert_eq!(period(&fields), ("2026-12-22T13:20", "2026-12-22T22:00"));
+    }
+
+    #[test]
+    fn the_last_year_there_is_does_not_stop_the_form() {
+        let now = on(22, 13, 20);
+        let mut fields = EventFields::new(now);
+        fields.set_day("9999-12-31".to_owned(), now);
+        for stay in Stay::ALL {
+            fields.set_stay(Some(stay));
+            assert!(fields.headings_sentence(now).is_some(), "{stay:?}");
+        }
+        fields.set_appears_at("9999-12-31T23:00".to_owned());
+        assert!(fields.period(now).is_err());
     }
 
     #[test]

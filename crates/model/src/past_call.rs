@@ -1,4 +1,4 @@
-use chrono::{DateTime, Utc};
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::contact::ContactName;
@@ -10,7 +10,7 @@ pub struct PastCall {
     pub tablet: TabletId,
     pub tablet_name: Option<TabletName>,
     pub contact: ContactName,
-    pub rang_at: DateTime<Utc>,
+    pub rang_at: Timestamp,
     /// How long the two sides talked, if they did.
     pub talk_seconds: Option<u32>,
     pub ending: CallEnding,

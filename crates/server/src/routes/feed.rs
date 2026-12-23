@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use axum::extract::ws::{Message, WebSocket};
-use chrono::Utc;
+use jiff::Timestamp;
 use serde::Serialize;
 use tokio::sync::watch;
 use tokio::time;
@@ -37,7 +37,7 @@ where
         }
         if app
             .store
-            .session_member(session, Utc::now())
+            .session_member(session, Timestamp::now())
             .await?
             .is_none()
         {

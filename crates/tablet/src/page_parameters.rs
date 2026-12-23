@@ -1,6 +1,7 @@
 //! The parameters in the page's address, which show the screen in a chosen state.
 
-use chrono::{NaiveDateTime, NaiveTime, TimeDelta};
+use jiff::SignedDuration;
+use jiff::civil::{DateTime, Time};
 use web_sys::UrlSearchParams;
 
 use crate::line::Answer;
@@ -27,8 +28,10 @@ pub fn data_source() -> DataSource {
 }
 
 /// How far the page's clock is from the real one: zero without the parameter.
-pub fn clock_offset(now: NaiveDateTime) -> TimeDelta {
-    requested_time().map_or(TimeDelta::zero(), |time| now.date().and_time(time) - now)
+pub fn clock_offset(now: DateTime) -> SignedDuration {
+    requested_time().map_or(SignedDuration::ZERO, |time| {
+        now.date().to_datetime(time).duration_since(now)
+    })
 }
 
 pub fn answer() -> Answer {
@@ -38,8 +41,8 @@ pub fn answer() -> Answer {
     }
 }
 
-fn requested_time() -> Option<NaiveTime> {
-    NaiveTime::parse_from_str(&parameter(TIME)?, "%H:%M").ok()
+fn requested_time() -> Option<Time> {
+    Time::strptime("%H:%M", parameter(TIME)?).ok()
 }
 
 fn parameter(name: &str) -> Option<String> {

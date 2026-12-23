@@ -1,27 +1,27 @@
 //! Dates and times in French words.
 
-use chrono::{Datelike, NaiveDate, NaiveDateTime, NaiveTime, Timelike, Weekday};
+use jiff::civil::{Date, DateTime, Time, Weekday};
 
-pub fn weekday(date: NaiveDate) -> &'static str {
+pub fn weekday(date: Date) -> &'static str {
     match date.weekday() {
-        Weekday::Mon => "lundi",
-        Weekday::Tue => "mardi",
-        Weekday::Wed => "mercredi",
-        Weekday::Thu => "jeudi",
-        Weekday::Fri => "vendredi",
-        Weekday::Sat => "samedi",
-        Weekday::Sun => "dimanche",
+        Weekday::Monday => "lundi",
+        Weekday::Tuesday => "mardi",
+        Weekday::Wednesday => "mercredi",
+        Weekday::Thursday => "jeudi",
+        Weekday::Friday => "vendredi",
+        Weekday::Saturday => "samedi",
+        Weekday::Sunday => "dimanche",
     }
 }
 
 /// A weekday for a small place, such as `mer.`.
-pub fn short_weekday(date: NaiveDate) -> String {
+pub fn short_weekday(date: Date) -> String {
     let letters: String = weekday(date).chars().take(3).collect();
     format!("{letters}.")
 }
 
 /// The day and the month, such as `22 décembre`, or `1er mai`.
-pub fn day_and_month(date: NaiveDate) -> String {
+pub fn day_and_month(date: Date) -> String {
     let month = match date.month() {
         1 => "janvier",
         2 => "février",
@@ -43,7 +43,7 @@ pub fn day_and_month(date: NaiveDate) -> String {
 }
 
 /// A time as it is spoken, such as `15 h` or `15 h 30`.
-pub fn time(time: NaiveTime) -> String {
+pub fn time(time: Time) -> String {
     match (time.hour(), time.minute()) {
         (hour, 0) => format!("{hour}\u{a0}h"),
         (hour, minute) => format!("{hour}\u{a0}h\u{a0}{minute:02}"),
@@ -51,9 +51,9 @@ pub fn time(time: NaiveTime) -> String {
 }
 
 /// The name of a day as seen from `today`, such as `Demain, mercredi`.
-pub fn relative_day(date: NaiveDate, today: NaiveDate) -> String {
+pub fn relative_day(date: Date, today: Date) -> String {
     let weekday = weekday(date);
-    match (date - today).num_days() {
+    match (date - today).get_days() {
         0 => "Aujourd’hui".to_owned(),
         1 => format!("Demain, {weekday}"),
         2..=6 => capitalized(weekday),
@@ -62,7 +62,7 @@ pub fn relative_day(date: NaiveDate, today: NaiveDate) -> String {
 }
 
 /// A moment as seen from `today`, such as `17 h`, or `mercredi 23 décembre à 10 h`.
-pub fn moment(moment: NaiveDateTime, today: NaiveDate) -> String {
+pub fn moment(moment: DateTime, today: Date) -> String {
     let (date, time) = (moment.date(), time(moment.time()));
     if date == today {
         time
@@ -103,9 +103,10 @@ fn capitalized(word: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use jiff::civil;
 
-    fn date(year: i32, month: u32, day: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(year, month, day).unwrap()
+    fn date(year: i16, month: i8, day: i8) -> Date {
+        civil::date(year, month, day)
     }
 
     #[test]
@@ -127,24 +128,15 @@ mod tests {
 
     #[test]
     fn times_read_in_french() {
-        assert_eq!(
-            time(NaiveTime::from_hms_opt(15, 0, 0).unwrap()),
-            "15\u{a0}h"
-        );
-        assert_eq!(
-            time(NaiveTime::from_hms_opt(9, 5, 0).unwrap()),
-            "9\u{a0}h\u{a0}05"
-        );
+        assert_eq!(time(civil::time(15, 0, 0, 0)), "15\u{a0}h");
+        assert_eq!(time(civil::time(9, 5, 0, 0)), "9\u{a0}h\u{a0}05");
     }
 
     #[test]
     fn a_moment_names_its_day_unless_it_is_today() {
         let today = date(2026, 12, 22);
-        assert_eq!(
-            moment(today.and_hms_opt(17, 0, 0).unwrap(), today),
-            "17\u{a0}h"
-        );
-        let tomorrow = date(2026, 12, 23).and_hms_opt(10, 30, 0).unwrap();
+        assert_eq!(moment(today.at(17, 0, 0, 0), today), "17\u{a0}h");
+        let tomorrow = date(2026, 12, 23).at(10, 30, 0, 0);
         assert_eq!(
             moment(tomorrow, today),
             "mercredi 23 décembre à 10\u{a0}h\u{a0}30"

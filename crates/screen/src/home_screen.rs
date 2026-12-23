@@ -1,6 +1,6 @@
-use chrono::{NaiveDate, NaiveDateTime};
 use dioxus::prelude::*;
 use family_tablet_model::Event;
+use jiff::civil::{Date, DateTime};
 
 use crate::clock_face::ClockFace;
 use crate::contact::Contact;
@@ -14,11 +14,7 @@ const SUN: Asset = asset!("/assets/sun.svg");
 const MOON: Asset = asset!("/assets/moon.svg");
 
 #[component]
-pub fn HomeScreen(
-    now: NaiveDateTime,
-    schedule: Schedule,
-    on_call: EventHandler<Contact>,
-) -> Element {
+pub fn HomeScreen(now: DateTime, schedule: Schedule, on_call: EventHandler<Contact>) -> Element {
     let part = DayPart::at(now.time());
     let sky = match part {
         DayPart::Morning | DayPart::Afternoon => SUN,
@@ -51,7 +47,7 @@ pub fn HomeScreen(
     }
 }
 
-fn message_panel(event: &Event, contacts: &[Contact], today: NaiveDate) -> Element {
+fn message_panel(event: &Event, contacts: &[Contact], today: Date) -> Element {
     let day = french::relative_day(event.draft.day, today);
     let author = event.author.clone();
     rsx! {

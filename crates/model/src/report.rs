@@ -1,4 +1,5 @@
-use chrono::{DateTime, NaiveDateTime, Utc};
+use jiff::Timestamp;
+use jiff::civil::DateTime;
 use serde::{Deserialize, Serialize};
 
 use crate::calls::CallCamera;
@@ -12,7 +13,7 @@ use crate::tablet::{TabletId, TabletName};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TabletReport {
     /// The tablet's local time.
-    pub time: NaiveDateTime,
+    pub time: DateTime,
     pub message: Option<Event>,
     pub photo: Option<Photo>,
     pub contacts: Vec<ContactCard>,
@@ -24,7 +25,7 @@ pub struct TabletReport {
 pub struct CallReport {
     pub contact: ContactCard,
     pub phase: CallPhase,
-    pub phase_start: NaiveDateTime,
+    pub phase_start: DateTime,
     pub camera: CallCamera,
 }
 
@@ -40,9 +41,9 @@ pub enum CallPhase {
 impl TabletReport {
     /// Whether both draw the same screen, whose clock shows no seconds.
     pub fn looks_like(&self, other: &Self) -> bool {
-        let minute = |time: NaiveDateTime| time.and_utc().timestamp().div_euclid(60);
+        let minute = |time: DateTime| (time.date(), time.hour(), time.minute());
         let without_time = |report: &Self| Self {
-            time: NaiveDateTime::default(),
+            time: DateTime::default(),
             ..report.clone()
         };
         minute(self.time) == minute(other.time) && without_time(self) == without_time(other)
@@ -63,7 +64,7 @@ pub enum TabletStatus {
     Online(TabletReport),
     /// It stopped reporting. `last` is what it showed then.
     Offline {
-        since: DateTime<Utc>,
+        since: Timestamp,
         last: TabletReport,
     },
 }

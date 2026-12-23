@@ -1,4 +1,4 @@
-use chrono::{NaiveDate, NaiveDateTime};
+use jiff::civil::{Date, DateTime};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -28,7 +28,7 @@ pub struct Event {
 pub struct EventDraft {
     pub text: EventText,
     /// The day it is about.
-    pub day: NaiveDate,
+    pub day: Date,
     pub display: DisplayPeriod,
 }
 
@@ -82,8 +82,8 @@ impl From<EventText> for String {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "RawDisplayPeriod", into = "RawDisplayPeriod")]
 pub struct DisplayPeriod {
-    appears_at: NaiveDateTime,
-    disappears_at: NaiveDateTime,
+    appears_at: DateTime,
+    disappears_at: DateTime,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
@@ -92,14 +92,14 @@ pub struct DisplayPeriodError;
 
 #[derive(Serialize, Deserialize)]
 struct RawDisplayPeriod {
-    appears_at: NaiveDateTime,
-    disappears_at: NaiveDateTime,
+    appears_at: DateTime,
+    disappears_at: DateTime,
 }
 
 impl DisplayPeriod {
     pub fn try_new(
-        appears_at: NaiveDateTime,
-        disappears_at: NaiveDateTime,
+        appears_at: DateTime,
+        disappears_at: DateTime,
     ) -> Result<Self, DisplayPeriodError> {
         if appears_at < disappears_at {
             Ok(Self {
@@ -111,15 +111,15 @@ impl DisplayPeriod {
         }
     }
 
-    pub fn appears_at(self) -> NaiveDateTime {
+    pub fn appears_at(self) -> DateTime {
         self.appears_at
     }
 
-    pub fn disappears_at(self) -> NaiveDateTime {
+    pub fn disappears_at(self) -> DateTime {
         self.disappears_at
     }
 
-    pub fn contains(self, now: NaiveDateTime) -> bool {
+    pub fn contains(self, now: DateTime) -> bool {
         (self.appears_at..self.disappears_at).contains(&now)
     }
 }
