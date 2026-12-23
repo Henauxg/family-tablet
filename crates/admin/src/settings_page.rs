@@ -2,6 +2,7 @@ use dioxus::prelude::*;
 use family_tablet_model::{NightCalls, TabletSettings};
 
 use crate::paired_tablets::PairedTablets;
+use crate::phone_app_download::PhoneAppDownload;
 use crate::saved_settings::{SaveOutcome, use_saved_settings};
 
 #[component]
@@ -36,6 +37,7 @@ pub fn SettingsPage(member_name: String, on_sign_out: EventHandler<()>) -> Eleme
                 SaveOutcome { saved }
             }
             PairedTablets {}
+            PhoneAppDownload {}
             section { class: "setting",
                 div {
                     h2 { "{member_name}" }

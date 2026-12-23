@@ -26,12 +26,16 @@ impl SecretHash {
 pub fn random_token() -> Result<String, getrandom::Error> {
     let mut bytes = [0; TOKEN_BYTES];
     getrandom::fill(&mut bytes)?;
-    let mut token = String::with_capacity(2 * TOKEN_BYTES);
+    Ok(hexadecimal(&bytes))
+}
+
+pub fn hexadecimal(bytes: &[u8]) -> String {
+    let mut text = String::with_capacity(2 * bytes.len());
     for byte in bytes {
         // Writing to a `String` cannot fail.
-        let _ = write!(token, "{byte:02x}");
+        let _ = write!(text, "{byte:02x}");
     }
-    Ok(token)
+    text
 }
 
 /// A code short enough to type on the tablet.

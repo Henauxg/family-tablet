@@ -8,8 +8,8 @@ use tower_http::set_header::SetResponseHeaderLayer;
 
 use crate::app::App;
 use crate::routes::{
-    calls, contacts, events, live, members, pages, phones, photos, session, settings, tablet,
-    tablets,
+    calls, contacts, events, live, members, pages, phone_app, phones, photos, session, settings,
+    tablet, tablets,
 };
 use crate::{same_origin, security_headers};
 
@@ -74,6 +74,8 @@ pub fn router(app: App, web_folder: &Path) -> Router {
             paths::PHONES,
             routing::get(phones::options).post(phones::register),
         )
+        .route(paths::PHONE_APP, routing::get(phone_app::show))
+        .route(paths::PHONE_APP_FILE, routing::get(phone_app::file))
         .route(
             paths::SETTINGS,
             routing::get(settings::show).put(settings::update),
@@ -108,7 +110,7 @@ mod tests {
     use family_tablet_model::{
         AddressKind, CallEnding, CallMessage, CallRoute, CallSignal, CallUpdate, Contact,
         ContactId, Event, FirebaseOptions, IncomingCall, LiveTablet, MAX_CONTACTS, Member,
-        NightCalls, PairingCode, PastCall, Photo, RouteReport, RouteTransport, Tablet,
+        NightCalls, PairingCode, PastCall, PhoneApp, Photo, RouteReport, RouteTransport, Tablet,
         TabletReport, TabletState, TabletStatus,
     };
     use futures_util::{SinkExt, StreamExt};
@@ -163,7 +165,14 @@ mod tests {
             let photo_folder = PhotoFolder::open(&folder.path().join("photos"))
                 .await
                 .unwrap();
-            let app = App::try_new(store, photo_folder, Transport::HttpsOnly, services).unwrap();
+            let app = App::try_new(
+                store,
+                photo_folder,
+                folder.path().join("app.apk"),
+                Transport::HttpsOnly,
+                services,
+            )
+            .unwrap();
             Self {
                 router: router(app, folder.path()),
                 folder,
@@ -355,6 +364,8 @@ mod tests {
             (Method::PUT, format!("{}/1/face", paths::CONTACTS), "photo"),
             (Method::GET, paths::MEMBERS.to_owned(), ""),
             (Method::GET, paths::PAST_CALLS.to_owned(), ""),
+            (Method::GET, paths::PHONE_APP.to_owned(), ""),
+            (Method::GET, paths::PHONE_APP_FILE.to_owned(), ""),
             (Method::GET, paths::PHONES.to_owned(), ""),
             (
                 Method::POST,
@@ -763,6 +774,25 @@ mod tests {
         assert_eq!(status(Method::GET, "").await, StatusCode::NOT_FOUND);
         let empty = status(Method::POST, r#"{"installation_id":""}"#).await;
         assert_eq!(empty, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+
+    #[tokio::test]
+    async fn the_phones_get_the_app_once_it_is_built() {
+        let server = Server::start().await;
+        let member = server.sign_in().await;
+        let status = async |path| server.status(Method::GET, path, &member, "").await;
+        assert_eq!(status(paths::PHONE_APP).await, StatusCode::NOT_FOUND);
+        assert_eq!(status(paths::PHONE_APP_FILE).await, StatusCode::NOT_FOUND);
+
+        std::fs::write(server.folder.path().join("app.apk"), "abc").unwrap();
+        let app: PhoneApp = server.json(paths::PHONE_APP, &member).await;
+        let hash = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        assert_eq!(app.sha256, hash);
+        let answer = server
+            .send(Method::GET, paths::PHONE_APP_FILE, &member, OWN_ORIGIN, "")
+            .await;
+        let file = body::to_bytes(answer.into_body(), 10).await.unwrap();
+        assert_eq!(file, "abc");
     }
 
     #[tokio::test]

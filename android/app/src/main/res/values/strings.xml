@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tablette de la famille</string>
+
+    <string name="address_title">Votre serveur</string>
+    <string name="address_hint">famille.example</string>
+    <string name="address_label">Adresse donnée par la personne qui gère la tablette</string>
+    <string name="address_invalid">Cette adresse n’est pas valable. Exemple : famille.example</string>
+    <string name="address_silent">Aucune tablette de la famille ne répond à cette adresse.</string>
+    <string name="next">Continuer</string>
+
+    <string name="server_silent">Le serveur ne répond pas. Vérifiez la connexion à internet.</string>
+    <string name="retry">Réessayer</string>
+    <string name="change_address">Changer d’adresse</string>
+    <string name="web_view_too_old">Mettez à jour « Android System WebView » dans le Play Store, puis rouvrez l’application.</string>
+    <string name="not_registered">Ce téléphone ne sonnera pas pour l’instant. Rouvrez l’application plus tard.</string>
+
+    <string name="full_screen_title">Appels sur l’écran verrouillé</string>
+    <string name="full_screen_text">Pour voir qui appelle quand le téléphone est verrouillé, autorisez les notifications en plein écran.</string>
+    <string name="updates_title">Mises à jour</string>
+    <string name="updates_text">Autorisez cette application à installer ses mises à jour. Elle les recevra ensuite toute seule.</string>
+    <string name="open_settings">Ouvrir les réglages</string>
+    <string name="later">Plus tard</string>
+
+    <string name="ringing_channel">Appels de la tablette</string>
+    <string name="ongoing_channel">Appel en cours</string>
+    <string name="update_channel">Mises à jour</string>
+    <string name="update_title">Une mise à jour est prête</string>
+    <string name="update_text">Touchez ici pour l’installer.</string>
+    <string name="tablet_without_name">Tablette %d</string>
+    <string name="calls_you">vous appelle</string>
+    <string name="answer">Répondre</string>
+    <string name="decline">Refuser</string>
+    <string name="ongoing_call">Appel en cours</string>
+    <string name="connecting">Connexion…</string>
+    <string name="close">Fermer</string>
+</resources>

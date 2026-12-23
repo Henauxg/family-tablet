@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use axum::body::Bytes;
@@ -40,6 +41,7 @@ pub struct OutsideServices {
 pub struct App {
     pub store: Store,
     pub photo_folder: PhotoFolder,
+    pub phone_app_file: PathBuf,
     pub transport: Transport,
     pub switchboard: Arc<Switchboard>,
     pub phones: Phones,
@@ -61,6 +63,7 @@ impl App {
     pub fn try_new(
         store: Store,
         photo_folder: PhotoFolder,
+        phone_app_file: PathBuf,
         transport: Transport,
         services: OutsideServices,
     ) -> anyhow::Result<Self> {
@@ -69,6 +72,7 @@ impl App {
             relay: services.relay.map(Arc::new),
             store,
             photo_folder,
+            phone_app_file,
             transport,
             switchboard: Arc::default(),
             limiter: Arc::default(),

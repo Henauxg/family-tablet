@@ -24,7 +24,7 @@ pub use event::{
     DisplayPeriod, DisplayPeriodError, Event, EventDraft, EventId, EventText, EventTextError,
 };
 pub use past_call::{CallEnding, PastCall};
-pub use phone::{FirebaseOptions, PhoneRegistration};
+pub use phone::{FirebaseOptions, PhoneApp, PhoneRegistration};
 pub use photo::{Caption, CaptionTooLong, Photo, PhotoId};
 pub use report::{CallPhase, CallReport, LiveTablet, TabletReport, TabletStatus};
 pub use settings::{NightCalls, PhotoInterval, PhotoIntervalError, TabletSettings};

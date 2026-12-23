@@ -2,7 +2,8 @@
 
 use family_tablet_model::{
     CallId, Caption, Contact, ContactDraft, ContactId, Credentials, Event, EventDraft, EventId,
-    Member, PairingCode, Photo, PhotoId, Tablet, TabletId, TabletName, TabletSettings, paths,
+    Member, PairingCode, PhoneApp, Photo, PhotoId, Tablet, TabletId, TabletName, TabletSettings,
+    paths,
 };
 use gloo_net::http::{Request, RequestBuilder, Response};
 use js_sys::Uint8Array;
@@ -127,6 +128,10 @@ pub async fn members() -> Result<Vec<Member>, ApiError> {
 
 pub async fn decline_call(id: CallId) -> Result<(), ApiError> {
     send(Request::delete(&paths::call(id))).await.map(drop)
+}
+
+pub async fn phone_app() -> Result<PhoneApp, ApiError> {
+    read(send(Request::get(paths::PHONE_APP)).await?).await
 }
 
 pub async fn settings() -> Result<TabletSettings, ApiError> {

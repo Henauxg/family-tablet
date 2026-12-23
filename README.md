@@ -6,14 +6,15 @@ Its user never needs a menu, a password or a physical button: the screen shows t
 
 - **On the tablet:** a large clock, the date and part of the day, photos, messages and the agenda. Touching a contact's face calls them.
 - **In the back-end:** the calls from the tablet, a live view of the tablet's screen, photos and how often they change, the contacts, and messages with the time they appear and the time they disappear.
+- **On the family's phones:** an Android app, which is the back-end and rings when the tablet calls.
 
-All of this works today, with calls that stay within one network. Calls over the internet, and an Android app that rings on the family's phones, are to come.
 [docs/architecture.md](docs/architecture.md) gives the stack and why, and [docs/ideas.md](docs/ideas.md) what may come one day.
 Open [docs/mockups/index.html](docs/mockups/index.html) in a browser to see the mockups.
 
 ## Calls
 
-The tablet calls out, and the family does not call it. Each contact has a family member's account, and the call rings on every back-end page which that account has open. It is free. During the call, the family can turn the tablet's camera on and off.
+The tablet calls out, and the family does not call it. Each contact has a family member's account, and the call rings on that member's phones and open back-end pages. It is free. During the call, the family can turn the tablet's camera on and off.
+Without further setup, calls stay within one network and ring in open pages only. [docs/calls.md](docs/calls.md) adds the internet and the phones.
 Browsers give the microphone only to a page on HTTPS, or on the server's own computer.
 The tablet does not replace a phone for emergency calls: it stops working without power or Wi-Fi.
 
@@ -40,14 +41,20 @@ just run
 | `FAMILY_TABLET_DATA_FOLDER` | `data` | the database and the photos: back this folder up |
 | `FAMILY_TABLET_WEB_FOLDER` | `target/dx` | the built pages |
 | `FAMILY_TABLET_ALLOW_HTTP` | `false` | `true` lets other devices sign in without HTTPS: only for a test at home |
+| `FAMILY_TABLET_RELAY_KEY_ID`, `FAMILY_TABLET_RELAY_KEY_SECRET` | none | calls over the internet, through Cloudflare's relay |
+| `FAMILY_TABLET_FIREBASE_ACCOUNT_FILE`, `FAMILY_TABLET_FIREBASE_APP_FILE` | none | the two files with which the family's phones ring |
+| `FAMILY_TABLET_PHONE_APP_FILE` | where `just phone-app` makes it | the Android app that the server gives to the family |
+| `FAMILY_TABLET_PHONE_APP_SERVER` | none | the server's address, built into the Android app |
 
-On the internet, the server goes behind a reverse proxy that provides HTTPS. [docs/architecture.md](docs/architecture.md) says how access is protected.
+On the internet, the server goes behind a reverse proxy that provides HTTPS: see [docs/hosting.md](docs/hosting.md). [docs/architecture.md](docs/architecture.md) says how access is protected.
 
 ## Develop
 
 `just check` runs the checks of a commit: format, lint and tests. `just format` formats the code.
 
 Queries are checked against `.sqlx/` as the code compiles. After a change to one, or to the migrations, run `just prepare-queries`.
+
+The Android app is in `android/`: `just check-phone-app` runs its checks.
 
 ## License
 

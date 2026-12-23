@@ -7,6 +7,7 @@ Read [README.md](README.md) for what the project does. [docs/architecture.md](do
 - Rust code follows [docs/standards/rust/](docs/standards/rust/README.md). Every crate is application code.
 - Before committing, run `just format`, then `just check`.
 - After a change to a query or to `crates/server/migrations/`, run `just prepare-queries`, and commit `.sqlx/`.
+- After a change to `android/`, run `just check-phone-app`.
 - The pages run under a strict content policy (`crates/server/src/security_headers.rs`): no inline script, and nothing from another site.
 - Three skills review a change: `/review` looks for bugs, `/review-standard` checks the coding standard, and `/review-architecture` checks a crate's design.
 - `docs/standards/rust/` and the three review skills are copies from [rust-standard](https://github.com/Henauxg/rust-standard). Make a change there first, then copy it here as its README says.

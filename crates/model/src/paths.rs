@@ -21,6 +21,9 @@ pub const TABLET_CALLS: &str = "/api/tablet/calls";
 pub const MEMBERS: &str = "/api/members";
 /// The family's Android app.
 pub const PHONES: &str = "/api/phones";
+/// Which version of the Android app the server has, and its file.
+pub const PHONE_APP: &str = "/api/phone-app";
+pub const PHONE_APP_FILE: &str = "/api/phone-app/file";
 pub const PAIRING: &str = "/api/tablet/pairing";
 pub const TABLET_STATE: &str = "/api/tablet/state";
 pub const TABLET_SOCKET: &str = "/api/tablet/socket";

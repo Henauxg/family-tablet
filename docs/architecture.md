@@ -1,6 +1,6 @@
 # Architecture
 
-The server, the back-end, the tablet's page and calls work today. The two Kotlin apps are to come, and their parts of this page are the agreed plan.
+The server, the back-end, the tablet's page, calls and the app for the family's phones exist today. The tablet's own Kotlin app is to come, and its parts of this page are the agreed plan.
 
 | part | choice | why |
 | --- | --- | --- |
@@ -10,7 +10,8 @@ The server, the back-end, the tablet's page and calls work today. The two Kotlin
 | live updates | WebSocket | a message appears at once, and the tablet reports its state |
 | tablet | a small Kotlin app around a web view | locks the screen, starts after a power cut, takes screenshots |
 | calls | WebRTC, from browser to browser | free, encrypted, with an optional picture, and the server carries no sound |
-| family's phones | a small Kotlin app around the back-end | a web page cannot ring while it is closed |
+| calls between networks | Cloudflare's relay | most mobile networks let nobody connect to a phone directly |
+| family's phones | a small Kotlin app around the back-end, woken by Firebase | a web page cannot ring while it is closed |
 
 ## Crates
 
@@ -32,10 +33,11 @@ The server holds family messages and photos. Everything but the empty pages need
 
 - **Family members** each have an account, made on the server's command line: no page creates one. Passwords have at least 12 characters and are hashed with Argon2id.
 - **A tablet** is connected with a code that a member asks for. The code works once, within 10 minutes. The tablet reads its state and the photos, reports what it shows, calls the contacts, and can do nothing else. A member can remove it at any time.
-- **Sessions** are random tokens in cookies that scripts cannot read and that only HTTPS carries. The database keeps only the tokens' hashes. A session lasts 90 days, and a new password ends them all.
+- **Sessions** are random tokens in cookies that scripts cannot read and that only HTTPS carries. The database keeps only the tokens' hashes. A session lasts 90 days, or 400 on a phone with the app. A new password ends them all.
 - **Guessing** a password or a code stops after 10 attempts in 15 minutes. Someone who guesses can so keep a member from signing in for that time, but not end a session already open.
 - **Other sites** cannot act through a member's browser: changes and sockets must come from the server's own pages.
 - **A photo** is decoded and written again as a new JPEG, so the file on the server holds no place, no date and nothing hidden. Only members and connected tablets can load it.
+- **A locked phone** that rings shows the call and nothing else of the back-end.
 - **The pages** run only the server's own scripts, and no other site can frame them.
 
 The tablet's browser keeps the last known messages and the photos unencrypted, for outages. They are erased when the tablet learns that it was removed, the photos only over HTTPS.
@@ -57,18 +59,25 @@ Both sides reconnect by themselves, and the tablet then sends its whole report a
 
 ## Calls
 
-Each contact has a family member's account. The tablet calls, and the family answers in the back-end.
+Each contact has a family member's account. The tablet calls, and the family answers on a phone or in the back-end. [calls.md](calls.md) says how to set up the two services that this needs.
 
 1. A touch on a contact opens a socket to the server, which lasts as long as the call.
-2. The back-end's open pages of that account ring, for 45 seconds at most. The first one to answer gets the call.
+2. The account's phones and open back-end pages ring, for 45 seconds at most. The first one to answer gets the call, and the others stop.
 3. Through the server, the two pages exchange what WebRTC needs to connect. The sound then goes from one to the other, encrypted, and the server neither carries nor records it.
+   When they cannot reach each other, it goes through the relay, still encrypted. The server gives both pages a password for it as the call is answered, which ends after 3 hours. It makes 40 a day at most, because the relay is billed past its free allowance.
 4. When either page closes its socket, the call ends.
 
 The calls that ring are only in the server's memory: a restart ends them.
 
 **The picture** goes from the tablet to the family only. Each call starts without it, and the family turns it on and off with a button. The tablet's screen says "Marie te voit" while the camera is on. The browser asks for the microphone and the camera as the tablet is connected. During a call, a camera that is not allowed stays off, so that no question appears in front of the tablet's user.
 
-**What is missing for calls over the internet:** the pages connect only within one network. From a mobile network, most calls need a relay, such as Cloudflare's: the agreed plan is that the server gives both pages its address and a short-lived password as the call is answered.
+**On a phone,** the server sends an urgent message through Firebase, with the numbers of the call and of the tablet, and no name. The app rings, over the lock screen when the phone is locked. It then opens the back-end at `/?appel=<number>`, a page that answers this call and shows nothing else.
+The app is the same for every family: it asks for the server's address, and the server gives it the Firebase project. Firebase forgets a message after 45 seconds, so that a phone never rings for a call that is over.
+While the app is in front, its page rings and the phone does not.
+
+**The app's updates** come from the family's server, because the app is not on the Play Store. Once a day, the app compares its own file with the server's, and installs the new one. Android takes it only when the same key signed both.
+
+**The history** is in the database: when each call rang, the tablet, the contact, how it ended and how long it lasted. The server keeps it for a year, and the back-end shows the last 50 calls. Which way the sound went is only in the server's log.
 
 [ideas.md](ideas.md) keeps what is known about calls to real phones, through Twilio.
 

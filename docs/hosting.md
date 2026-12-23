@@ -1,0 +1,73 @@
+# Hosting
+
+The server is one program with a folder of data. It needs a machine that runs programs all the time, such as a virtual server, and an address of its own, such as `famille.example`. Hosting that only takes files or PHP is not enough.
+
+## Build
+
+On the machine, or on one with the same system:
+
+```sh
+just setup
+just pages
+cargo build --release -p family_tablet_server
+```
+
+The server needs `target/release/family_tablet_server` and the `target/dx` folder. Its settings are the variables in the [README](../README.md#run).
+
+## Start with the machine
+
+On Linux with systemd, `/etc/systemd/system/family-tablet.service`:
+
+```ini
+[Unit]
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=family-tablet
+WorkingDirectory=/srv/family-tablet
+EnvironmentFile=/srv/family-tablet/.env
+ExecStart=/srv/family-tablet/target/release/family_tablet_server
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`.env` holds secrets: only that user may read it. The accounts are made with the same settings, from the same folder:
+
+```sh
+set -a; . ./.env; set +a
+target/release/family_tablet_server add-member Marie
+```
+
+## HTTPS
+
+Phones and tablets give the microphone to pages on HTTPS only. A reverse proxy in front of the server provides it, and must pass on the `Host` header unchanged, and WebSockets.
+
+With [Caddy](https://caddyserver.com), which does both and gets the certificate by itself:
+
+```
+famille.example {
+    reverse_proxy 127.0.0.1:3000
+}
+```
+
+With nginx, in the `server` block that has the certificate:
+
+```nginx
+client_max_body_size 40m;
+location / {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+}
+```
+
+`https://famille.example/health` answers `ok` when all is well.
+
+## Back up
+
+`FAMILY_TABLET_DATA_FOLDER` holds everything that cannot be made again. Stop the server before copying it, or a change can be missing from the copy.

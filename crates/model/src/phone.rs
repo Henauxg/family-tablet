@@ -14,3 +14,9 @@ pub struct FirebaseOptions {
 pub struct PhoneRegistration {
     pub installation_id: String,
 }
+
+/// The Android app that the server gives. Another hash is another version.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PhoneApp {
+    pub sha256: String,
+}

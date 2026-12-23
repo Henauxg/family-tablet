@@ -119,7 +119,13 @@ async fn serve(mut config: Config, store: Store) -> anyhow::Result<()> {
         .with_context(|| format!("cannot listen on {address}"))?;
     tracing::info!("listening on http://{address}");
     let photo_folder = open_photo_folder(&config).await?;
-    let app = App::try_new(store, photo_folder, config.transport, services)?;
+    let app = App::try_new(
+        store,
+        photo_folder,
+        config.phone_app_file,
+        config.transport,
+        services,
+    )?;
     axum::serve(listener, routes::router(app, &config.web_folder))
         .await
         .context("the server stopped")

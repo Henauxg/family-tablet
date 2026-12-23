@@ -4,6 +4,7 @@ set dotenv-load
 set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 
 schema_database := "sqlite:target/schema.db"
+gradle := if os_family() == "windows" { ".\\gradlew.bat" } else { "./gradlew" }
 
 [private]
 default:
@@ -52,6 +53,18 @@ set-password name:
 remove-member name:
     cargo run -p family_tablet_server -- remove-member "{{ name }}"
 
+# Build the Android app for the family's phones: see docs/calls.md.
+[group('phones')]
+[working-directory('android')]
+phone-app:
+    {{ gradle }} assembleRelease
+
+# Create the key that signs the Android app, once.
+[group('phones')]
+[working-directory('android')]
+phone-app-key:
+    {{ gradle }} createSigningKey
+
 # Run every check that a commit must pass.
 [group('develop')]
 check: format-check lint test
@@ -72,6 +85,12 @@ lint:
 [group('develop')]
 test:
     cargo test --workspace
+
+# Test and lint the Android app, after a change to it.
+[group('develop')]
+[working-directory('android')]
+check-phone-app:
+    {{ gradle }} testDebugUnitTest lintDebug
 
 # Refresh `.sqlx/`, after a change to a query or a migration.
 [group('develop')]
