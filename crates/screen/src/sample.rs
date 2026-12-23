@@ -51,9 +51,9 @@ pub fn events(today: Date) -> Vec<Event> {
             today,
             0,
             15,
-            "Marie vient te voir à 15 h. On prendra une douche, puis on dînera ensemble.",
+            "Marie vient te voir à 15 h. On fera un gâteau, puis on dînera ensemble.",
         ),
-        event(today, 1, 10, "L’infirmière passe à 10 h"),
+        event(today, 1, 10, "Marie t’appelle à 10 h"),
         event(today, 1, 16, "Marie t’apporte les courses à 16 h"),
         event(today, 2, 18, "Dîner chez Marie. On vient te chercher."),
     ];
