@@ -16,7 +16,9 @@ object RingingCalls {
         val isOver = stopped?.let { (id, time) ->
             id == call.id && SystemClock.elapsedRealtime() - time < RINGING_MILLISECONDS
         }
-        if (isOver != true && !MainActivity.isRingingByItself) RingingNotification(context).show(call)
+        if (isOver != true && !MainActivity.isRingingByItself(context)) {
+            RingingNotification(context).show(call)
+        }
     }
 
     @Synchronized

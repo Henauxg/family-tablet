@@ -14,7 +14,7 @@ import kotlin.concurrent.thread
 class UpdateJob : JobService() {
     override fun onStartJob(parameters: JobParameters): Boolean {
         // Android stops the app to replace it.
-        if (MainActivity.isStarted || OngoingCallService.isRunning) {
+        if (MainActivity.isInFront(this) || OngoingCallService.isRunning) {
             jobFinished(parameters, true)
             return true
         }

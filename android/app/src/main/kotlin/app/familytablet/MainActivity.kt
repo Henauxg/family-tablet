@@ -3,8 +3,10 @@ package app.familytablet
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlertDialog
+import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -203,13 +205,19 @@ class MainActivity : PageActivity() {
         private const val CHOOSE_FILES = 1
 
         @Volatile
-        var isStarted = false
-            private set
+        private var isStarted = false
 
         @Volatile
         private var isSignedIn = false
 
         /** The page in front rings by itself, so the phone must not. */
-        val isRingingByItself get() = isStarted && isSignedIn
+        fun isRingingByItself(context: Context) = isSignedIn && isInFront(context)
+
+        /** On a phone that locks, Android does not always stop the screen that was in front. */
+        fun isInFront(context: Context): Boolean {
+            val isScreenOn = context.getSystemService(PowerManager::class.java).isInteractive
+            val isLocked = context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+            return isStarted && isScreenOn && !isLocked
+        }
     }
 }
