@@ -1,3 +1,5 @@
+Before anything else, read @docs/standards/develop.md and follow it.
+
 # Family tablet
 
 Read [README.md](README.md) for what the project does. [docs/architecture.md](docs/architecture.md) gives the stack and why.
@@ -5,12 +7,10 @@ Read [README.md](README.md) for what the project does. [docs/architecture.md](do
 ## Rules
 
 - Rust code follows [docs/standards/rust/](docs/standards/rust/README.md). Every crate is application code.
-- Before committing, run `just format`, then `just check`.
+- Before committing, run `just fmt`, then `just check`.
 - After a change to a query or to `crates/server/migrations/`, run `just prepare-queries`, and commit `.sqlx/`.
 - After a change to `android/`, run `just check-phone-app`.
 - The pages run under a strict content policy (`crates/server/src/security_headers.rs`): no inline script, and nothing from another site.
-- Three skills review a change: `/review` looks for bugs, `/review-standard` checks the coding standard, and `/review-architecture` checks a crate's design.
-- `docs/standards/rust/` and the three review skills are copies from [rust-standard](https://github.com/Henauxg/rust-standard). Make a change there first, then copy it here as its README says.
+- `docs/standards/` and the skills in `.claude/skills/` are copies from [dev-standards](https://github.com/Henauxg/dev-standards). Make a change there first, then run `just update-standard`, which needs Python 3.11 or later.
 - The tablet's interface is in French, in large text, and never needs a physical button.
-- A commit message has a plain English subject in the imperative and a short body, with no `Co-Authored-By` or other trailer.
-- No secrets, phone numbers, addresses or family photos go in this repository. Test data is made up.
+- No phone numbers, addresses or family photos go in this repository either.

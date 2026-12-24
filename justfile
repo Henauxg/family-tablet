@@ -1,7 +1,9 @@
 # `just` lists the recipes. The settings in `.env` reach every recipe: see `.env.example`.
+# `check`, `fmt`, `clippy`, `docs`, `test` and `update-standard` come from the shared file.
+
+import 'docs/standards/just/rust.just'
 
 set dotenv-load
-set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 
 schema_database := "sqlite:target/schema.db"
 gradle := if os_family() == "windows" { ".\\gradlew.bat" } else { "./gradlew" }
@@ -72,27 +74,6 @@ tablet-app:
 [working-directory('android')]
 phone-app-key:
     {{ gradle }} createSigningKey
-
-# Run every check that a commit must pass.
-[group('develop')]
-check: format-check lint test
-
-# Format the code.
-[group('develop')]
-format:
-    cargo +nightly fmt
-
-[private]
-format-check:
-    cargo +nightly fmt --check
-
-[group('develop')]
-lint:
-    cargo clippy --workspace --all-targets -- -D warnings
-
-[group('develop')]
-test:
-    cargo test --workspace
 
 # Test and lint both Android apps, after a change to one.
 [group('develop')]
