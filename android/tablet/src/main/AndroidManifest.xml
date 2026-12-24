@@ -21,10 +21,14 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Tablet">
 
-        <!-- As the home app, it starts with the tablet and comes back after an update. -->
+        <!--
+            As the home app, it starts with the tablet and comes back after an update.
+            `directBootAware`: see `isDataOpen`.
+        -->
         <activity
             android:name=".TabletActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection"
+            android:directBootAware="true"
             android:exported="true"
             android:launchMode="singleTask"
             android:resizeableActivity="false"

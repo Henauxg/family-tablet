@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.UserManager
+import android.util.Log
 
 /**
  * Keeps the tablet on the app's screen. Only the owner of the tablet can do so: without
@@ -42,6 +43,7 @@ class TabletLock(private val screen: Activity) {
                 admin, screen.packageName, permission, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED,
             )
         }
+        Log.i("FamilyTablet", "the tablet is locked")
         screen.startLockTask()
     }
 

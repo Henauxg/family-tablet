@@ -12,7 +12,10 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
+import android.os.UserManager
 import android.provider.Settings
 import android.util.Log
 import android.view.KeyEvent
@@ -37,10 +40,10 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
     private lateinit var family: FamilyScreen
     private var page: TabletPage? = null
     private var isFamilyOutside = false
+    private val handler = Handler(Looper.getMainLooper())
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setShowWhenLocked(true)
         setTurnScreenOn(true)
@@ -50,12 +53,15 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {}
         }
         registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        registerReceiver(dataOpened, IntentFilter(Intent.ACTION_USER_UNLOCKED))
         family = FamilyScreen(this, this)
         addressForm = AddressForm(this, BuildConfig.DEBUG) { server ->
             settings.server = server
             hideKeyboard()
             showPage()
         }
+        if (!isDataOpen) return showOverPage(R.id.waiting)
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         showPage()
     }
 
@@ -64,7 +70,18 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
         isFamilyOutside = false
         hideSystemBars()
         leaveLockScreen()
-        lock.close()
+        keepLocked()
+    }
+
+    override fun onPause() {
+        handler.removeCallbacksAndMessages(null)
+        super.onPause()
+    }
+
+    /** Just after a restart or an update, Android can still end a lock that it seemed to accept. */
+    private fun keepLocked() {
+        if (isDataOpen) lock.close()
+        handler.postDelayed(::keepLocked, LOCK_CHECK_MILLISECONDS)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -74,6 +91,7 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
 
     override fun onDestroy() {
         unregisterReceiver(screenOff)
+        unregisterReceiver(dataOpened)
         page?.close()
         super.onDestroy()
     }
@@ -157,6 +175,16 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
         }
     }
 
+    /**
+     * For some seconds after a start, Android keeps what the apps saved closed. An app that cannot
+     * start then loses its place as the home app, until the next restart.
+     */
+    private val isDataOpen get() = getSystemService(UserManager::class.java).isUserUnlocked
+
+    private val dataOpened = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = recreate()
+    }
+
     /** The power button turned the screen off, and the tablet's user would not know why. */
     private val screenOff = object : BroadcastReceiver() {
         @Suppress("DEPRECATION") // Nothing else turns the screen on for a screen already in front.
@@ -190,6 +218,7 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
 
     private fun goOut(settings: Intent) {
         isFamilyOutside = true
+        handler.removeCallbacksAndMessages(null)
         lock.open()
         try {
             startActivity(settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -201,6 +230,7 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
     private companion object {
         const val CORNER_DP = 96
         const val WAKE_MILLISECONDS = 3_000L
+        const val LOCK_CHECK_MILLISECONDS = 3_000L
         val VOLUME_KEYS = setOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE)
     }
 }
