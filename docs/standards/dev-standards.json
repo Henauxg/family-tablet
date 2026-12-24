@@ -1,5 +1,5 @@
 {
-  "commit": "db6dbac787f1c74b35bc1bf390b0199c4bddf753",
+  "commit": "9b3e0a751c7222ddee1a73c616b8c86596bb0c33",
   "files": {
     ".claude/skills/implement-status/LICENSE.txt": ["100644", "c759a0ff9104502efa5398a01fce3697bfadb123"],
     ".claude/skills/implement-status/SKILL.md": ["100644", "cdb6c3d2ff3b278eed5f72a59a0c5386def19fcc"],
@@ -17,7 +17,8 @@
     ".claude/skills/review/scope.py": ["100644", "49fcd8e500008ff862b40f46823f3b1159a03104"],
     ".claude/skills/shared/LICENSE.txt": ["100644", "c759a0ff9104502efa5398a01fce3697bfadb123"],
     ".claude/skills/shared/commands.py": ["100644", "f3b367d036bea6709095d6ae02bbdb8928e12f6a"],
-    "docs/standards/develop.md": ["100644", "c166e561f42eea1b2e97c6e404f1351c5b69454f"],
+    "docs/standards/android.md": ["100644", "ee4fb8ff3b08b7e6b23bbc411ca1d63eba4f6f28"],
+    "docs/standards/develop.md": ["100644", "56dc86664e1c31962acbf32e162088793b98c78e"],
     "docs/standards/just/LICENSE.txt": ["100644", "c759a0ff9104502efa5398a01fce3697bfadb123"],
     "docs/standards/just/README.md": ["100644", "ec3dbcdd7c84c7f97c10f586c6138e60214adc3f"],
     "docs/standards/just/rust.just": ["100644", "54429540967a9e7e4597822bc0ff5ba6c1d7b6d4"],
