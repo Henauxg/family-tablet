@@ -40,6 +40,7 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
     private lateinit var family: FamilyScreen
     private var page: TabletPage? = null
     private var isFamilyOutside = false
+    private var isGoingOut = false
     private val handler = Handler(Looper.getMainLooper())
 
     override fun onCreate(state: Bundle?) {
@@ -67,20 +68,22 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
 
     override fun onResume() {
         super.onResume()
+        // Android's lock screen can pass over the page on the way out.
+        if (isGoingOut) return
         isFamilyOutside = false
-        hideSystemBars()
-        leaveLockScreen()
         keepLocked()
+        leaveLockScreen()
     }
 
     override fun onPause() {
-        handler.removeCallbacksAndMessages(null)
+        if (!isGoingOut) handler.removeCallbacksAndMessages(null)
         super.onPause()
     }
 
     /** Just after a restart or an update, Android can still end a lock that it seemed to accept. */
     private fun keepLocked() {
-        if (isDataOpen) lock.close()
+        if (isDataOpen) lock.close() else lock.closeEarly()
+        hideSystemBars()
         handler.postDelayed(::keepLocked, LOCK_CHECK_MILLISECONDS)
     }
 
@@ -157,6 +160,8 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
         WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.ime())
 
     private fun hideSystemBars() {
+        // Before the lock, Android would explain over the page how to leave a full screen.
+        if (lock.isOwner && !lock.isClosed) return
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         // The other behaviors do not say when a swipe shows the bars, and a locked tablet then keeps them.
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
@@ -218,12 +223,41 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
 
     private fun goOut(settings: Intent) {
         isFamilyOutside = true
+        isGoingOut = true
         handler.removeCallbacksAndMessages(null)
         lock.open()
+        handler.postDelayed({ openOutside(settings) }, WAY_OUT_MILLISECONDS)
+        passLockScreen(settings, LOCK_SCREEN_CHECKS)
+    }
+
+    /**
+     * After a restart, the lock hides Android's lock screen. Android puts it back once the lock is
+     * open, and the settings would open behind it.
+     */
+    private fun passLockScreen(settings: Intent, checksLeft: Int) {
+        val lockScreen = getSystemService(KeyguardManager::class.java)
+        if (lockScreen.isKeyguardLocked && !lockScreen.isKeyguardSecure) {
+            lockScreen.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+                override fun onDismissSucceeded() = openOutside(settings)
+                override fun onDismissCancelled() = openOutside(settings)
+                override fun onDismissError() = openOutside(settings)
+            })
+        } else if (checksLeft > 0) {
+            handler.postDelayed({ passLockScreen(settings, checksLeft - 1) }, LOCK_SCREEN_CHECK_MILLISECONDS)
+        } else {
+            openOutside(settings)
+        }
+    }
+
+    private fun openOutside(settings: Intent) {
+        if (!isGoingOut) return
+        isGoingOut = false
+        handler.removeCallbacksAndMessages(null)
         try {
             startActivity(settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (error: ActivityNotFoundException) {
             Log.w("FamilyTablet", "this tablet has no such setting", error)
+            keepLocked()
         }
     }
 
@@ -231,6 +265,9 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
         const val CORNER_DP = 96
         const val WAKE_MILLISECONDS = 3_000L
         const val LOCK_CHECK_MILLISECONDS = 3_000L
+        const val LOCK_SCREEN_CHECKS = 8
+        const val LOCK_SCREEN_CHECK_MILLISECONDS = 100L
+        const val WAY_OUT_MILLISECONDS = 5_000L
         val VOLUME_KEYS = setOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE)
     }
 }

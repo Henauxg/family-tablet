@@ -19,15 +19,34 @@ class TabletLock(private val screen: Activity) {
 
     val isOwner get() = policy.isDeviceOwnerApp(screen.packageName)
 
-    private val isClosed: Boolean
+    val isClosed: Boolean
         get() {
             val activities = screen.getSystemService(ActivityManager::class.java)
             return activities.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
         }
 
+    private var hasRules = false
+
     /** The app must be in front. */
     fun close() {
-        if (!isOwner || isClosed) return
+        if (!isOwner) return
+        if (!hasRules) setRules()
+        hasRules = true
+        start()
+    }
+
+    /** Before Android opens the app's data. It keeps the rules of the last time itself. */
+    fun closeEarly() {
+        if (isOwner && policy.isLockTaskPermitted(screen.packageName)) start()
+    }
+
+    private fun start() {
+        if (isClosed) return
+        Log.i("FamilyTablet", "the tablet is locked")
+        screen.startLockTask()
+    }
+
+    private fun setRules() {
         policy.setLockTaskPackages(admin, arrayOf(screen.packageName))
         // No status bar, no other app, and no menu on the power button.
         policy.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_NONE)
@@ -43,8 +62,6 @@ class TabletLock(private val screen: Activity) {
                 admin, screen.packageName, permission, DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED,
             )
         }
-        Log.i("FamilyTablet", "the tablet is locked")
-        screen.startLockTask()
     }
 
     /** Lets the family use the rest of the tablet, until the app is in front again. */

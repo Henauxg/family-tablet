@@ -28,6 +28,10 @@ Once this repository is public. `just release` keeps working from any computer: 
 
 Before the repository becomes public, look through its history and its releases for personal details.
 
+## Let GitHub try the tablet's app on emulators
+
+Also once this repository is public, and only when someone starts it. A GitHub Actions workflow sets the app up on an Android emulator, restarts it with and without the server, updates it, places a call and takes the way out. The scripts that do it today are not in the repository: they need a rewrite first. A real tablet stays needed for the sound and for what its maker changed.
+
 ## Offer other languages than French
 
 The tablet, the back-end and both Android apps speak French only, and their texts are in the code. To settle first:

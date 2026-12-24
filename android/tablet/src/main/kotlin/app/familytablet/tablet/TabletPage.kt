@@ -108,8 +108,6 @@ class TabletPage(
         }
         plan.onPageWorks()
         page.settings.cacheMode = WebSettings.LOAD_DEFAULT
-        // A power cut can come at any time.
-        CookieManager.getInstance().flush()
         if (!isShown) {
             isShown = true
             onShown(true)
@@ -168,6 +166,12 @@ class TabletPage(
     private inner class Client : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) =
             !isFromServer(request.url)
+
+        /**
+         * The page asks for something else just after the server connects the tablet. A power cut can
+         * come at any time, and the web view waits before it writes the cookie.
+         */
+        override fun onLoadResource(view: WebView, address: String) = CookieManager.getInstance().flush()
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (request.isForMainFrame) failIn(view, error.description.toString())
