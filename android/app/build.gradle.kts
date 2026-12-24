@@ -2,7 +2,7 @@ import java.security.SecureRandom
 import java.util.Properties
 
 plugins {
-    id("com.android.application") version "9.5.3"
+    id("com.android.application")
 }
 
 /** The key that signs the family's app. A phone takes an update only from the same key. */
@@ -50,6 +50,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":shared"))
     implementation("androidx.core:core:1.20.0")
     implementation("androidx.webkit:webkit:1.18.0")
     implementation("com.google.firebase:firebase-messaging:26.0.3")

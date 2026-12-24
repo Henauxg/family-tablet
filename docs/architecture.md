@@ -1,6 +1,6 @@
 # Architecture
 
-The server, the back-end, the tablet's page, calls and the app for the family's phones exist today. The tablet's own Kotlin app is to come, and its parts of this page are the agreed plan.
+The server, the back-end, the tablet's page, calls and the two Android apps exist today. The screenshots of the tablet's app are to come.
 
 | part | choice | why |
 | --- | --- | --- |
@@ -24,6 +24,14 @@ The server, the back-end, the tablet's page, calls and the app for the family's 
 | `tablet` | the tablet's page: the screen, its connection to the server, and the last known state |
 | `admin` | the family's back-end, whose previews are the `screen` crate |
 | `server` | the API, the database, accounts and access |
+
+`android/` holds the two Kotlin apps, and what they share:
+
+| module | holds |
+| --- | --- |
+| `app` | the app for the family's phones |
+| `tablet` | the tablet's app |
+| `shared` | the server's address: its form and its checks |
 
 A message is about a day, and an hour that matters is in its text. The tablet shows it only between the two times that the family chooses.
 
@@ -49,6 +57,16 @@ The server can change it without anyone touching the tablet.
 The page must survive a Wi-Fi outage, so it keeps the clock, the photos and the messages locally. It loads each photo before its turn.
 Without photos, the clock takes the whole width.
 
+## The tablet's app keeps the page on screen
+
+[tablet.md](tablet.md) says how to set it up.
+
+- **It locks the tablet** when the family makes it the device owner: no status bar, no other app, no lock screen. Without that, it is the home app, in full screen.
+- **It starts with the tablet**, because Android opens the home app after a restart and after an update.
+- **It looks at the page every 30 seconds**, and loads it again when it is blank or no longer answers, as after an error. When the server does not answer, it loads the page from the web view's cache. The page then shows the clock, and connects again by itself. The server tells browsers to keep the page's files for good, as their names change with their content: a tablet that wrote them again at each load could lose one in a power cut.
+- **It loads the page again each night at 4 o'clock**, for the server's new version, but not during a call or without the server.
+- **It answers for the microphone and the camera.** It holds both permissions, and gives them to the server's page only. A web view does not tell the page that the camera is allowed, so the page finds the app's object, `familyTabletApp`, and knows that no question can appear.
+
 ## The back-end's live view updates by itself
 
 The tablet reports what it shows over the WebSocket, at each change and with a heartbeat every 10 seconds. The back-end draws it with the tablet's own components, so there is no refresh button.
@@ -69,7 +87,7 @@ Each contact has a family member's account. The tablet calls, and the family ans
 
 The calls that ring are only in the server's memory: a restart ends them.
 
-**The picture** goes from the tablet to the family only. Each call starts without it, and the family turns it on and off with a button. The tablet's screen says "Marie te voit" while the camera is on. The browser asks for the microphone and the camera as the tablet is connected. During a call, a camera that is not allowed stays off, so that no question appears in front of the tablet's user.
+**The picture** goes from the tablet to the family only. Each call starts without it, and the family turns it on and off with a button. The tablet's screen says "Marie te voit" while the camera is on. Android asks for the microphone and the camera at the first setup, or the browser does as the tablet is connected. During a call, a camera that is not allowed stays off, so that no question appears in front of the tablet's user.
 
 **On a phone,** the server sends an urgent message through Firebase, with the numbers of the call and of the tablet, and no name. The app rings, over the lock screen when the phone is locked. It then opens the back-end at `/?appel=<number>`, a page that answers this call and shows nothing else.
 The app is the same for every family: it asks for the server's address, and the server gives it the Firebase project. Firebase forgets a message after 45 seconds, so that a phone never rings for a call that is over.

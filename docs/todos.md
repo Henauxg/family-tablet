@@ -10,12 +10,17 @@ A stolen password is enough to sign in today. To settle first:
 - **What happens to a lost phone:** the command line that makes the accounts can reset it.
 - **The Android app:** whether a passkey works in it, as it is the back-end in a web view.
 
-## Build the app for the tablet
+## Try the tablet's app on a real tablet
 
-A small Android app around the tablet page. It keeps the screen on that page, starts again after a power cut, and holds the permissions for the microphone and the camera.
+It was tried on an emulator only. The loudspeaker, the microphone's reach and the echo are the first things to check, then a day without power.
 
-- **The camera:** the page turns it on only when the browser says that it is allowed for good. A web view may never say so: the app may have to tell the page itself.
-- **Until then:** a browser that allows the camera for one time only, as Firefox can, leaves it off during calls.
+## Send real screenshots of the tablet
+
+At each change and every minute, the tablet's app sends the server a picture of its screen, and the back-end shows it. It shows a problem that the report cannot, such as a blank page. To settle first: how long the server keeps them, and what a call shows.
+
+## Let the tablet's app update itself
+
+As the phone app does: the server has the new file, and the app compares and installs it. A device owner may install without a question. Until then, an update needs a computer and a USB cable.
 
 ## Let GitHub build the releases
 

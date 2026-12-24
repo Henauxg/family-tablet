@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="accent">#0F6168</color>
-    <color name="back">#F3F6F6</color>
-    <color name="ink">#17262B</color>
-    <color name="danger">#A3161B</color>
     <color name="call_back">#0C3B24</color>
     <color name="answer">#17823F</color>
     <color name="hang_up">#C4161C</color>
-    <color name="white">#FFFFFF</color>
 </resources>

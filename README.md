@@ -8,6 +8,8 @@ Its user never needs a menu, a password or a physical button: the screen shows t
 - **In the back-end:** the calls from the tablet, a live view of the tablet's screen, photos and how often they change, the contacts, and messages with the time they appear and the time they disappear.
 - **On the family's phones:** an Android app, which is the back-end and rings when the tablet calls.
 
+The tablet has an Android app too, which keeps the screen on its page: see [docs/tablet.md](docs/tablet.md).
+
 [docs/architecture.md](docs/architecture.md) gives the stack and why, [docs/todos.md](docs/todos.md) what comes next, and [docs/ideas.md](docs/ideas.md) what may come one day.
 Open [docs/mockups/index.html](docs/mockups/index.html) in a browser to see the mockups.
 
@@ -29,7 +31,7 @@ just run
 ```
 
 - The back-end is at http://localhost:3000, and the tablet's page at http://localhost:3000/tablette.
-- To connect a tablet, open its page on it, and type the code that the back-end gives under "Réglages".
+- To connect a tablet, open its page on it, or [its app](docs/tablet.md), and type the code that the back-end gives under "Réglages".
 - `just set-password <name>` and `just remove-member <name>` manage the accounts too.
 - http://localhost:3000/tablette?demo shows made-up data without a connection. Add `&heure=14:05` for another time of day, and `&reponse=non` for calls that nobody answers.
 
@@ -43,8 +45,9 @@ just run
 | `FAMILY_TABLET_ALLOW_HTTP` | `false` | `true` lets other devices sign in without HTTPS: only for a test at home |
 | `FAMILY_TABLET_RELAY_KEY_ID`, `FAMILY_TABLET_RELAY_KEY_SECRET` | none | calls over the internet, through Cloudflare's relay |
 | `FAMILY_TABLET_FIREBASE_ACCOUNT_FILE`, `FAMILY_TABLET_FIREBASE_APP_FILE` | none | the two files with which the family's phones ring |
-| `FAMILY_TABLET_PHONE_APP_FILE` | where `just phone-app` makes it | the Android app that the server gives to the family |
-| `FAMILY_TABLET_PHONE_APP_SERVER` | none | the server's address, built into the Android app |
+| `FAMILY_TABLET_PHONE_APP_FILE` | where `just phone-app` makes it | the phone app that the server gives to the family |
+| `FAMILY_TABLET_PHONE_APP_SERVER` | none | the server's address, built into the phone app |
+| `FAMILY_TABLET_TABLET_APP_SERVER` | none | the server's address, built into the tablet's app |
 
 On the internet, the server goes behind a reverse proxy that provides HTTPS: see [docs/hosting.md](docs/hosting.md). [docs/architecture.md](docs/architecture.md) says how access is protected.
 
@@ -54,7 +57,7 @@ On the internet, the server goes behind a reverse proxy that provides HTTPS: see
 
 Queries are checked against `.sqlx/` as the code compiles. After a change to one, or to the migrations, run `just prepare-queries`.
 
-The Android app is in `android/`: `just check-phone-app` runs its checks.
+The two Android apps are in `android/`: `just check-phone-app` runs the checks of both.
 
 ## Release
 

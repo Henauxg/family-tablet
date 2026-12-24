@@ -11,8 +11,6 @@ import org.json.JSONObject
 class ServerClient(private val server: ServerAddress) {
     class RefusedException(val status: Int) : IOException("the server answered $status")
 
-    fun isFamilyTablet(): Boolean = request("GET", "/health") == "ok"
-
     /** The Firebase project of the family, or `null` when it has none. */
     fun firebaseProject(): JSONObject? = orNullIfMissing { JSONObject(request("GET", PHONES)) }
 

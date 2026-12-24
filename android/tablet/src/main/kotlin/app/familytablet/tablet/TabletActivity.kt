@@ -1,0 +1,206 @@
+package app.familytablet.tablet
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.KeyguardManager
+import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
+import android.util.Log
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.webkit.WebView
+import android.widget.FrameLayout
+import android.window.OnBackInvokedDispatcher
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import app.familytablet.AddressForm
+
+/** The only screen: the server's tablet page. The first time, it asks where the server is. */
+class TabletActivity : Activity(), FamilyScreen.Choices {
+    private val settings by lazy { SavedSettings(this) }
+    private val lock by lazy { TabletLock(this) }
+    private val corner by lazy { CornerTouches(CORNER_DP * resources.displayMetrics.density) }
+    private lateinit var addressForm: AddressForm
+    private lateinit var family: FamilyScreen
+    private var page: TabletPage? = null
+    private var isFamilyOutside = false
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        setShowWhenLocked(true)
+        setTurnScreenOn(true)
+        setContentView(R.layout.activity_tablet)
+        followInsets()
+        if (Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {}
+        }
+        registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        family = FamilyScreen(this, this)
+        addressForm = AddressForm(this, BuildConfig.DEBUG) { server ->
+            settings.server = server
+            hideKeyboard()
+            showPage()
+        }
+        showPage()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        isFamilyOutside = false
+        hideSystemBars()
+        leaveLockScreen()
+        lock.close()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemBars()
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(screenOff)
+        page?.close()
+        super.onDestroy()
+    }
+
+    /** There is nothing to go back to. */
+    @SuppressLint("GestureBackNavigation", "MissingSuperCall")
+    @Deprecated("Android 13 and later use the callback in `onCreate`")
+    override fun onBackPressed() = Unit
+
+    /** The volume buttons do nothing here: one press too many would make a call silent. */
+    override fun dispatchKeyEvent(event: KeyEvent) =
+        event.keyCode in VOLUME_KEYS || super.dispatchKeyEvent(event)
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        family.stayOpen()
+        if (event.actionMasked == MotionEvent.ACTION_DOWN &&
+            corner.isWayOut(event.x, event.y, event.eventTime)
+        ) {
+            family.open()
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
+    private fun showPage() {
+        page?.close()
+        page = null
+        val server = settings.server ?: return askAddress()
+        showOverPage(R.id.waiting)
+        page = TabletPage(this, findViewById<FrameLayout>(R.id.page_holder), server) { isShown ->
+            showOverPage(if (isShown) null else R.id.waiting)
+        }.also(TabletPage::open)
+        askPermissions()
+    }
+
+    private fun askAddress() {
+        settings.server?.let(addressForm::fill)
+        showOverPage(R.id.address_form)
+    }
+
+    /** The page is always there: a web view that is hidden draws nothing, and never starts. */
+    private fun showOverPage(shown: Int?) {
+        for (view in listOf(R.id.address_form, R.id.waiting)) {
+            findViewById<View>(view).visibility = if (view == shown) View.VISIBLE else View.GONE
+        }
+    }
+
+    /** Now, with the family there, and never during a call. */
+    private fun askPermissions() {
+        if (hasPermissions || settings.hasAskedPermissions) return
+        settings.hasAskedPermissions = true
+        requestPermissions(NEEDED_PERMISSIONS.toTypedArray(), 0)
+    }
+
+    /** Otherwise it waits behind the page, and comes in front after an update. */
+    private fun leaveLockScreen() {
+        val lockScreen = getSystemService(KeyguardManager::class.java)
+        if (lockScreen.isKeyguardLocked && !lockScreen.isKeyguardSecure) {
+            lockScreen.requestDismissKeyguard(this, null)
+        }
+    }
+
+    private fun hideKeyboard() =
+        WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.ime())
+
+    private fun hideSystemBars() {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        // The other behaviors do not say when a swipe shows the bars, and a locked tablet then keeps them.
+        bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+        bars.hide(WindowInsetsCompat.Type.systemBars())
+    }
+
+    /** Keeps the content above the keyboard, and hides the bars again after a swipe. */
+    private fun followInsets() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById<View>(R.id.root)) { view, insets ->
+            val bars = listOf(WindowInsetsCompat.Type.statusBars(), WindowInsetsCompat.Type.navigationBars())
+            if (bars.any(insets::isVisible)) view.post(::hideSystemBars)
+            val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime() or WindowInsetsCompat.Type.displayCutout())
+            view.setPadding(keyboard.left, keyboard.top, keyboard.right, keyboard.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+    }
+
+    /** The power button turned the screen off, and the tablet's user would not know why. */
+    private val screenOff = object : BroadcastReceiver() {
+        @Suppress("DEPRECATION") // Nothing else turns the screen on for a screen already in front.
+        override fun onReceive(context: Context, intent: Intent) {
+            if (isFamilyOutside) return
+            val kind = PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP
+            getSystemService(PowerManager::class.java).newWakeLock(kind, "familytablet:screen")
+                .acquire(WAKE_MILLISECONDS)
+        }
+    }
+
+    override val isOwner get() = lock.isOwner
+
+    override val hasPermissions
+        get() = NEEDED_PERMISSIONS.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+
+    override fun openAndroidSettings() = goOut(Intent(Settings.ACTION_SETTINGS))
+
+    override fun openPermissions() =
+        goOut(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+
+    override fun openHomeChoice() = goOut(Intent(Settings.ACTION_HOME_SETTINGS))
+
+    override fun changeAddress() {
+        page?.close()
+        page = null
+        askAddress()
+    }
+
+    override fun removeLock() = lock.remove()
+
+    private fun goOut(settings: Intent) {
+        isFamilyOutside = true
+        lock.open()
+        try {
+            startActivity(settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (error: ActivityNotFoundException) {
+            Log.w("FamilyTablet", "this tablet has no such setting", error)
+        }
+    }
+
+    private companion object {
+        const val CORNER_DP = 96
+        const val WAKE_MILLISECONDS = 3_000L
+        val VOLUME_KEYS = setOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE)
+    }
+}

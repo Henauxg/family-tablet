@@ -3,9 +3,6 @@
 use js_sys::{Function, Reflect};
 use wasm_bindgen::{JsCast, JsValue};
 
-/// The object that the app adds to the page: see `PageActivity.kt`.
-const APP_OBJECT: &str = "familyTabletApp";
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppMessage {
     /// The app can now ask the server for what makes the phone ring.
@@ -23,12 +20,12 @@ impl AppMessage {
 }
 
 pub fn is_present() -> bool {
-    app_object().is_some()
+    family_tablet_call::app_object().is_some()
 }
 
 /// Does nothing in a browser.
 pub fn tell(message: AppMessage) {
-    let Some(app) = app_object() else {
+    let Some(app) = family_tablet_call::app_object() else {
         return;
     };
     let post = Reflect::get(&app, &JsValue::from_str("postMessage"));
@@ -36,9 +33,4 @@ pub fn tell(message: AppMessage) {
         // The app is closing when it no longer listens.
         let _ = post.call1(&app, &JsValue::from_str(message.text()));
     }
-}
-
-fn app_object() -> Option<JsValue> {
-    let app = Reflect::get(&web_sys::window()?.into(), &JsValue::from_str(APP_OBJECT)).ok()?;
-    (!app.is_undefined()).then_some(app)
 }

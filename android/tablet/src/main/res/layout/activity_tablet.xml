@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <FrameLayout
+        android:id="@+id/page_holder"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <LinearLayout
+        android:id="@+id/waiting"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@android:color/black"
+        android:clickable="true"
+        android:focusable="false"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="40dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="@string/waiting_title"
+            android:textColor="@color/white"
+            android:textSize="44sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:gravity="center"
+            android:text="@string/waiting_text"
+            android:textColor="@color/white"
+            android:textSize="30sp" />
+    </LinearLayout>
+
+    <include
+        android:id="@+id/address_form"
+        layout="@layout/address_form" />
+
+    <ScrollView
+        android:id="@+id/family"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/back"
+        android:clickable="true"
+        android:fillViewport="true"
+        android:focusable="false"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="vertical"
+            android:padding="40dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/family_title"
+                android:textSize="38sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/family_text"
+                android:textSize="24sp" />
+
+            <Button
+                android:id="@+id/back_to_tablet"
+                style="@style/LargeButton"
+                android:layout_marginTop="24dp"
+                android:text="@string/back_to_tablet" />
+
+            <LinearLayout
+                android:id="@+id/family_question"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="32dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:labelFor="@id/family_word"
+                    android:text="@string/family_question"
+                    android:textSize="24sp" />
+
+                <EditText
+                    android:id="@+id/family_word"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:imeOptions="actionDone"
+                    android:importantForAutofill="no"
+                    android:inputType="textNoSuggestions"
+                    android:minHeight="64dp"
+                    android:textSize="28sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/family_choices"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:orientation="vertical">
+
+                <Button
+                    android:id="@+id/android_settings"
+                    style="@style/LargeButton"
+                    android:text="@string/android_settings" />
+
+                <Button
+                    android:id="@+id/allow_microphone_and_camera"
+                    style="@style/LargeButton"
+                    android:text="@string/allow_microphone_and_camera" />
+
+                <Button
+                    android:id="@+id/choose_home"
+                    style="@style/LargeButton"
+                    android:text="@string/choose_home" />
+
+                <Button
+                    android:id="@+id/change_address"
+                    style="@style/LargeButton"
+                    android:text="@string/change_address" />
+
+                <Button
+                    android:id="@+id/remove_lock"
+                    style="@style/LargeButton"
+                    android:backgroundTint="@color/danger"
+                    android:text="@string/remove_lock" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>

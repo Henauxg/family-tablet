@@ -38,7 +38,7 @@ class UpdateReceiver : BroadcastReceiver() {
             NotificationChannel(CHANNEL, name, NotificationManager.IMPORTANCE_DEFAULT),
         )
         val notification = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(app.familytablet.shared.R.drawable.ic_launcher_foreground)
             .setContentTitle(context.getString(R.string.update_title))
             .setContentText(context.getString(R.string.update_text))
             .setContentIntent(open)

@@ -2,13 +2,6 @@
 <resources>
     <string name="app_name">Tablette de la famille</string>
 
-    <string name="address_title">Votre serveur</string>
-    <string name="address_hint">famille.example</string>
-    <string name="address_label">Adresse donnée par la personne qui gère la tablette</string>
-    <string name="address_invalid">Cette adresse n’est pas valable. Exemple : famille.example</string>
-    <string name="address_silent">Aucune tablette de la famille ne répond à cette adresse.</string>
-    <string name="next">Continuer</string>
-
     <string name="server_silent">Le serveur ne répond pas. Vérifiez la connexion à internet.</string>
     <string name="retry">Réessayer</string>
     <string name="change_address">Changer d’adresse</string>

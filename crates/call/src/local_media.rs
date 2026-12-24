@@ -6,6 +6,7 @@ use web_sys::{
     PermissionStatus,
 };
 
+use crate::android_app;
 use crate::call_error::CallError;
 
 const MICROPHONE: &str = r#"{"audio":true}"#;
@@ -29,13 +30,11 @@ impl LocalMedia {
         Self::open(CAMERA).await
     }
 
-    /// The camera, or `None` when the browser would have to ask.
+    /// The camera, or `None` when it is not allowed, or when the browser would have to ask.
     pub async fn allowed_camera() -> Option<Self> {
-        let permissions = web_sys::window()?.navigator().permissions().ok()?;
-        let camera = JSON::parse(CAMERA_PERMISSION).ok()?;
-        let query = permissions.query(camera.unchecked_ref()).ok()?;
-        let status: PermissionStatus = JsFuture::from(query).await.ok()?.unchecked_into();
-        if status.state() != PermissionState::Granted {
+        // The apps answer by themselves, while a web view never says that the camera is allowed.
+        let never_asks = android_app::app_object().is_some();
+        if !never_asks && camera_permission().await != Some(PermissionState::Granted) {
             return None;
         }
         Self::camera().await.ok()
@@ -67,6 +66,15 @@ impl Drop for LocalMedia {
             track.stop();
         }
     }
+}
+
+/// What the browser would answer, or `None` when it does not say.
+async fn camera_permission() -> Option<PermissionState> {
+    let permissions = web_sys::window()?.navigator().permissions().ok()?;
+    let camera = JSON::parse(CAMERA_PERMISSION).ok()?;
+    let query = permissions.query(camera.unchecked_ref()).ok()?;
+    let status: PermissionStatus = JsFuture::from(query).await.ok()?.unchecked_into();
+    Some(status.state())
 }
 
 /// Browsers have none on a page without HTTPS, unless the server is on the same computer.

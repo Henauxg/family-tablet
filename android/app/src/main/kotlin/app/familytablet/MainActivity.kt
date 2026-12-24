@@ -15,10 +15,8 @@ import android.util.Log
 import android.view.View
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
-import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
-import java.io.IOException
 import kotlin.concurrent.thread
 
 /** The family's back-end. The first time, it asks where the server is. */
@@ -32,8 +30,10 @@ class MainActivity : PageActivity() {
         super.onCreate(state)
         setContentView(R.layout.activity_main)
         avoidSystemBars()
-        findViewById<View>(R.id.save_address).setOnClickListener { checkAddress() }
-        findViewById<EditText>(R.id.address).setOnEditorActionListener { _, _, _ -> checkAddress(); true }
+        AddressForm(this, BuildConfig.DEBUG) { server ->
+            settings.server = server
+            showPage()
+        }
         findViewById<View>(R.id.retry).setOnClickListener { showPage() }
         findViewById<View>(R.id.change_address).setOnClickListener { showOnly(R.id.address_form) }
         showPage()
@@ -73,36 +73,6 @@ class MainActivity : PageActivity() {
     private fun showOnly(shown: Int) {
         for (view in listOf(R.id.page_holder, R.id.address_form, R.id.failure)) {
             findViewById<View>(view).visibility = if (view == shown) View.VISIBLE else View.GONE
-        }
-    }
-
-    private fun checkAddress() {
-        val typed = findViewById<EditText>(R.id.address).text.toString()
-        val problem = findViewById<TextView>(R.id.address_problem)
-        val explain = { text: Int ->
-            problem.setText(text)
-            problem.visibility = View.VISIBLE
-        }
-        val server = ServerAddress.parse(typed, BuildConfig.DEBUG)
-            ?: return explain(R.string.address_invalid)
-        problem.visibility = View.GONE
-        val button = findViewById<View>(R.id.save_address)
-        button.isEnabled = false
-        thread {
-            val isKnown = try {
-                ServerClient(server).isFamilyTablet()
-            } catch (_: IOException) {
-                false
-            }
-            runOnUiThread {
-                button.isEnabled = true
-                if (isKnown) {
-                    settings.server = server
-                    showPage()
-                } else {
-                    explain(R.string.address_silent)
-                }
-            }
         }
     }
 

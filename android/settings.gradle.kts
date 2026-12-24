@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "family-tablet"
-include(":app")
+include(":app", ":shared", ":tablet")

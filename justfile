@@ -59,9 +59,15 @@ remove-member name:
 [group('phones')]
 [working-directory('android')]
 phone-app:
-    {{ gradle }} assembleRelease
+    {{ gradle }} :app:assembleRelease
 
-# Create the key that signs the Android app, once.
+# Build the Android app for the tablet: see docs/tablet.md.
+[group('tablet')]
+[working-directory('android')]
+tablet-app:
+    {{ gradle }} :tablet:assembleRelease
+
+# Create the key that signs both Android apps, once.
 [group('phones')]
 [working-directory('android')]
 phone-app-key:
@@ -88,7 +94,7 @@ lint:
 test:
     cargo test --workspace
 
-# Test and lint the Android app, after a change to it.
+# Test and lint both Android apps, after a change to one.
 [group('develop')]
 [working-directory('android')]
 check-phone-app:
