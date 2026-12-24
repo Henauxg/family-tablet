@@ -43,19 +43,39 @@ class TabletPage(
     private val plan = LoadPlan()
     private val sound = CallSound(screen)
     private var view: WebView? = null
-    private var isShown = false
+    var isShown = false
+        private set
+    private var question: Any? = null
     private var isAnswerDue = false
     private var loadStart = 0L
     private var loadedAt = LocalDateTime.now()
 
     fun open() {
         val load = plan.next()
-        handler.postDelayed({ load(load.source) }, load.delayMilliseconds)
+        handler.postDelayed({
+            if (load.source == Source.SERVER) loadFromServer() else load(load.source)
+        }, load.delayMilliseconds)
+    }
+
+    /**
+     * It asks the server first. While the server is replaced, the proxy in front of it answers with
+     * an error, and the web view would keep that error in place of the page.
+     */
+    private fun loadFromServer() {
+        val asked = Any().also { question = it }
+        thread {
+            val answers = server.answers()
+            screen.runOnUiThread {
+                if (asked !== question) return@runOnUiThread
+                if (answers) load(Source.SERVER) else open()
+            }
+        }
     }
 
     /** It ends the call that the page holds. */
     fun close() {
         handler.removeCallbacksAndMessages(null)
+        question = null
         val old = view
         view = null
         isShown = false

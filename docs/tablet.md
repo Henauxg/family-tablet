@@ -67,7 +67,7 @@ To lock the tablet again, go back to the home screen, or restart it.
 
 Nothing is in that corner to touch, and touches elsewhere start the count again. The word is not a secret, so nobody can forget it: it only stops someone who touches everything. The screen closes by itself after a minute.
 
-The way out also changes the server's address.
+The way out also changes the server's address. That form closes by itself after five minutes, and the address stays as it was.
 
 ## The buttons
 

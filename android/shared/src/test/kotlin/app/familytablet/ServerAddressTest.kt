@@ -28,7 +28,11 @@ class ServerAddressTest {
 
     @Test
     fun `other texts are refused`() {
-        for (text in listOf("", "   ", "deux mots", "ftp://famille.example", "https://", "https://a@famille.example")) {
+        val texts = listOf(
+            "", "   ", "deux mots", "ftp://famille.example", "https://", "https://a@famille.example",
+            "/://x", "famille.example/https://x",
+        )
+        for (text in texts) {
             assertNull(text, origin(text))
         }
     }

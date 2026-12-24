@@ -22,6 +22,14 @@ At each change and every minute, the tablet's app sends the server a picture of 
 
 As the phone app does: the server has the new file, and the app compares and installs it. A device owner may install without a question. Until then, an update needs a computer and a USB cable.
 
+## Lock the tablet again when the family forgets
+
+A family member who opens Android's settings goes back with the home button, and the tablet locks. If they leave the tablet there, it stays unlocked. The app could come back in front when the screen goes dark.
+
+## Check which key signs a release
+
+A build without the key stops. A build with another key does not, and the installed apps would refuse the update. `just package` can compare the fingerprint of the certificate with one written in this repository.
+
 ## Let GitHub build the releases
 
 Once this repository is public. `just release` keeps working from any computer: a GitHub Actions workflow, started by hand, runs the same command on a Linux machine. It must not start by itself on a version tag, because `just release` makes that tag.

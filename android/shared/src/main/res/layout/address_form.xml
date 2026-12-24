@@ -4,7 +4,9 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/back"
+    android:clickable="true"
     android:fillViewport="true"
+    android:focusable="false"
     android:visibility="gone">
 
     <LinearLayout
@@ -54,5 +56,11 @@
             android:id="@+id/save_address"
             style="@style/Button"
             android:text="@string/next" />
+
+        <Button
+            android:id="@+id/cancel_address"
+            style="@style/Button"
+            android:text="@string/cancel_address"
+            android:visibility="gone" />
     </LinearLayout>
 </ScrollView>

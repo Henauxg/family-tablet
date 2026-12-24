@@ -15,6 +15,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.os.UserManager
 import android.provider.Settings
 import android.util.Log
@@ -41,6 +42,7 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
     private var page: TabletPage? = null
     private var isFamilyOutside = false
     private var isGoingOut = false
+    private var addressFormEnd = NEVER
     private val handler = Handler(Looper.getMainLooper())
 
     override fun onCreate(state: Bundle?) {
@@ -56,7 +58,7 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
         registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
         registerReceiver(dataOpened, IntentFilter(Intent.ACTION_USER_UNLOCKED))
         family = FamilyScreen(this, this)
-        addressForm = AddressForm(this, BuildConfig.DEBUG) { server ->
+        addressForm = AddressForm(this, BuildConfig.DEBUG, ::leaveAddressForm) { server ->
             settings.server = server
             hideKeyboard()
             showPage()
@@ -84,6 +86,7 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
     private fun keepLocked() {
         if (isDataOpen) lock.close() else lock.closeEarly()
         hideSystemBars()
+        if (SystemClock.elapsedRealtime() > addressFormEnd) leaveAddressForm()
         handler.postDelayed(::keepLocked, LOCK_CHECK_MILLISECONDS)
     }
 
@@ -110,6 +113,7 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         family.stayOpen()
+        if (addressFormEnd != NEVER) stayOnAddressForm()
         if (event.actionMasked == MotionEvent.ACTION_DOWN &&
             corner.isWayOut(event.x, event.y, event.eventTime)
         ) {
@@ -121,17 +125,26 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
     private fun showPage() {
         page?.close()
         page = null
-        val server = settings.server ?: return askAddress()
+        addressFormEnd = NEVER
+        val server = settings.server ?: return showOverPage(R.id.address_form)
         showOverPage(R.id.waiting)
-        page = TabletPage(this, findViewById<FrameLayout>(R.id.page_holder), server) { isShown ->
-            showOverPage(if (isShown) null else R.id.waiting)
+        page = TabletPage(this, findViewById<FrameLayout>(R.id.page_holder), server) {
+            if (addressFormEnd == NEVER) showPageOrWaiting()
         }.also(TabletPage::open)
         askPermissions()
     }
 
-    private fun askAddress() {
-        settings.server?.let(addressForm::fill)
-        showOverPage(R.id.address_form)
+    private fun showPageOrWaiting() = showOverPage(if (page?.isShown == true) null else R.id.waiting)
+
+    private fun stayOnAddressForm() {
+        addressFormEnd = SystemClock.elapsedRealtime() + ADDRESS_FORM_MILLISECONDS
+    }
+
+    /** The page stayed behind: the family changed its mind, or left the form open. */
+    private fun leaveAddressForm() {
+        addressFormEnd = NEVER
+        hideKeyboard()
+        showPageOrWaiting()
     }
 
     /** The page is always there: a web view that is hidden draws nothing, and never starts. */
@@ -214,9 +227,9 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
     override fun openHomeChoice() = goOut(Intent(Settings.ACTION_HOME_SETTINGS))
 
     override fun changeAddress() {
-        page?.close()
-        page = null
-        askAddress()
+        settings.server?.let(addressForm::fill)
+        stayOnAddressForm()
+        showOverPage(R.id.address_form)
     }
 
     override fun removeLock() = lock.remove()
@@ -257,6 +270,7 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
             startActivity(settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (error: ActivityNotFoundException) {
             Log.w("FamilyTablet", "this tablet has no such setting", error)
+            isFamilyOutside = false
             keepLocked()
         }
     }
@@ -268,6 +282,9 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
         const val LOCK_SCREEN_CHECKS = 8
         const val LOCK_SCREEN_CHECK_MILLISECONDS = 100L
         const val WAY_OUT_MILLISECONDS = 5_000L
+        /** Longer than the family's screen: touches on the keyboard do not count. */
+        const val ADDRESS_FORM_MILLISECONDS = 5 * 60_000L
+        const val NEVER = Long.MAX_VALUE
         val VOLUME_KEYS = setOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE)
     }
 }

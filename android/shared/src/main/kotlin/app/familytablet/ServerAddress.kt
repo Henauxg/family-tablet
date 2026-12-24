@@ -18,7 +18,7 @@ value class ServerAddress private constructor(val origin: String) {
             } catch (_: URISyntaxException) {
                 return null
             }
-            val scheme = uri.scheme.lowercase()
+            val scheme = uri.scheme?.lowercase()
             val isAllowed = scheme == "https" || (scheme == "http" && allowsHttp)
             if (!isAllowed || uri.host == null || uri.userInfo != null) return null
             val isDefaultPort = uri.port == -1 || uri.port == uri.toURL().defaultPort

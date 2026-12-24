@@ -11,18 +11,26 @@ import kotlin.concurrent.thread
 class AddressForm(
     private val screen: Activity,
     private val allowsHttp: Boolean,
+    private val onCancel: (() -> Unit)? = null,
     private val onServer: (ServerAddress) -> Unit,
 ) {
     private val button = screen.findViewById<View>(R.id.save_address)
+    private val cancel = screen.findViewById<View>(R.id.cancel_address)
     private val field = screen.findViewById<EditText>(R.id.address)
     private val problem = screen.findViewById<TextView>(R.id.address_problem)
 
     init {
         button.setOnClickListener { check() }
+        cancel.setOnClickListener { onCancel?.invoke() }
         field.setOnEditorActionListener { _, _, _ -> check(); true }
     }
 
-    fun fill(server: ServerAddress) = field.setText(server.origin)
+    /** With an address already there, the family can also leave without a change. */
+    fun fill(server: ServerAddress) {
+        field.setText(server.origin)
+        problem.visibility = View.GONE
+        cancel.visibility = if (onCancel == null) View.GONE else View.VISIBLE
+    }
 
     fun use(server: ServerAddress) {
         fill(server)

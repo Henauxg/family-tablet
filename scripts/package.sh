@@ -51,10 +51,21 @@ cp android/tablet/build/outputs/apk/release/tablet-release.apk "$package_folder/
 
 # The pages keep the full path of their images. That of a GitHub machine names nobody.
 if [ -z "${CI:-}" ]; then
+    # An Android app is a compressed archive: its files are searched too.
+    jar=${JAVA_HOME:+$JAVA_HOME/bin/}jar
+    opened=$CARGO_TARGET_DIR/opened-apps
+    rm -rf "$opened"
+    for app in "$package_folder/$name/phone-app.apk" "$package_folder/family-tablet-$version-tablet.apk"; do
+        folder=$opened/$(basename "$app")
+        mkdir -p "$folder"
+        file=$(native_path "$PWD/$app")
+        (cd "$folder" && "$jar" -x -f "$file")
+    done
     home=$(native_path "$HOME")
-    if grep -rqaiF -e "$home/" -e "${home//\//\\}\\" "$package_folder/$name"; then
-        stop "the package contains the path of your home folder: build from a clone outside it"
-    fi
+    found=0
+    grep -rqaiF -e "$home/" -e "${home//\//\\}\\" "$package_folder" "$opened" || found=$?
+    [ "$found" != 0 ] || stop "the package contains the path of your home folder: build from a clone outside it"
+    [ "$found" = 1 ] || stop "the package could not be searched for the path of your home folder"
 fi
 
 step "packing $name"

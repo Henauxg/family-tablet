@@ -6,4 +6,5 @@
     <string name="address_invalid">Cette adresse n’est pas valable. Exemple : famille.example</string>
     <string name="address_silent">Aucune tablette de la famille ne répond à cette adresse.</string>
     <string name="next">Continuer</string>
+    <string name="cancel_address">Annuler</string>
 </resources>
