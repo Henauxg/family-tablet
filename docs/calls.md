@@ -52,14 +52,14 @@ Google learns that a call rings on a phone, and its number and its tablet's numb
 
 The app is not on the Play Store: the family gets it as a file. One file works for every family, and holds nothing private.
 
-**Build it.** This needs Java 17 or later and the Android SDK. When their programs are not found, set `JAVA_HOME` and `ANDROID_HOME` in `.env`.
+A [release](hosting.md#install-a-release) has the app, ready for the server to give.
+
+**Or build it.** This needs Java 17 or later and the Android SDK. When their programs are not found, set `JAVA_HOME` and `ANDROID_HOME` in `.env`.
 
 ```sh
 just phone-app-key   # once
 just phone-app
 ```
-
-With `FAMILY_TABLET_PHONE_APP_SERVER=https://famille.example` in `.env`, the app knows the server's address, and nobody has to type it.
 
 The first command makes `android/signing.jks` and `android/signing.properties`, which git ignores. **Keep a copy of both.** A phone accepts an update only with the same key: without it, everyone must uninstall the app first.
 The second makes `android/app/build/outputs/apk/release/app-release.apk`. The server gives this file to the family: when it runs on another machine, copy the file there, and set `FAMILY_TABLET_PHONE_APP_FILE` to its path.
@@ -67,12 +67,12 @@ The second makes `android/app/build/outputs/apk/release/app-release.apk`. The se
 **Install it**, on Android 8.1 or later:
 
 1. In the phone's browser, sign in to the back-end, open **Réglages**, and download the app. Then open the file: Android asks to allow apps from this source, once.
-2. In the app, type the server's address when it asks, then sign in with the family member's account.
+2. Go back to **Réglages** in the browser, and touch **Ouvrir l'application**. The app shows the server's address: check it, touch **Continuer**, then sign in with the family member's account. The address can also be typed in the app.
 3. Accept each question: the microphone, notifications, running without battery restrictions, and installing its own updates. On some phones, the app also asks for full-screen notifications, which show the call on a locked phone.
 4. On a Samsung phone, also open **Settings > Battery > Background usage limits**, and add the app to the apps that never sleep.
 5. Lock the phone, and call from the tablet.
 
-**Update it.** Build the app again with the same key, and put the new file in place of the old one on the server. Once a day, each phone takes it and installs it, and keeps the address and the account. On Android 11 and earlier, and when Android wants a confirmation, a notification asks for one touch.
+**Update it.** Install a new release on the server, or build the app again with the same key and put the new file in place of the old one. Raise `version` in `Cargo.toml` first: the app takes its version from there. Once a day, each phone takes it and installs it, and keeps the address and the account. On Android 11 and earlier, and when Android wants a confirmation, a notification asks for one touch.
 
 A phone stops ringing for the family when its member signs out, or when their password changes. It does not ring without internet, or when it is on silent.
 

@@ -22,14 +22,6 @@ At each change and every minute, the tablet's app sends the server a picture of 
 
 As the phone app does: the server has the new file, and the app compares and installs it. A device owner may install without a question. Until then, an update needs a computer and a USB cable.
 
-## Put both Android apps in the release
-
-Before the first release, and after the tablet's app. `just release` builds the server, the pages and both apps into one package, so that the back-end offers the phone app of its own version.
-
-- **One app for every family:** it holds no address. After the download, the person goes back to the back-end's settings and touches "Ouvrir l'application", which gives the app the address of the server. The app says which server it is about to use, because any page can hold such a link.
-- **The version of each app** comes from `Cargo.toml`, and always grows: Android refuses an older one.
-- **The key** that signs the apps is needed to make a release. A phone that has an app signed with another key cannot update it.
-
 ## Let GitHub build the releases
 
 Once this repository is public. `just release` keeps working from any computer: a GitHub Actions workflow, started by hand, runs the same command on a Linux machine. It must not start by itself on a version tag, because `just release` makes that tag.

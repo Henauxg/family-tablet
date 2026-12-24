@@ -12,16 +12,18 @@ The tablet runs a small Android app, which shows the server's tablet page and no
 - **A charge limit**, often called "battery protection", as the tablet stays plugged in.
 - **A good loudspeaker, microphone and front camera.** Only a real call shows it.
 
-## Build the app
+## Get the app
 
-As for [the phone app](calls.md#the-app-for-android-phones), with the same key:
+A [release](hosting.md#install-a-release) has it: `family-tablet-<version>-tablet.apk`.
+
+To build it, as for [the phone app](calls.md#the-app-for-android-phones), with the same key:
 
 ```sh
 just phone-app-key   # once, for both apps
 just tablet-app
 ```
 
-This makes `android/tablet/build/outputs/apk/release/tablet-release.apk`. With `FAMILY_TABLET_TABLET_APP_SERVER=https://famille.example` in `.env`, the app knows the server's address, and nobody has to type it.
+This makes `android/tablet/build/outputs/apk/release/tablet-release.apk`, to use in place of the file below.
 
 ## Install it
 
@@ -32,7 +34,7 @@ This needs a computer with `adb`, from the Android SDK, and a USB cable.
 3. Open **Settings > About tablet**, touch **Build number** seven times, and turn on **USB debugging** in **Developer options**. Then plug the tablet into the computer, accept its question, and install the app with its permissions:
 
    ```sh
-   adb install -g android/tablet/build/outputs/apk/release/tablet-release.apk
+   adb install -g family-tablet-<version>-tablet.apk
    ```
 
 4. <a id="lock-it"></a>Make the app the tablet's owner, which lets it lock the tablet:
@@ -85,7 +87,7 @@ To lock it again, Android wants a tablet without any account: remove the account
 
 ## Update the app
 
-Build it again with the same key, turn USB debugging on through the way out, and run `adb install -r` with the new file. The page comes back by itself, still connected.
+Take the file of the new release, turn USB debugging on through the way out, and run `adb install -r` with the new file. The page comes back by itself, still connected.
 
 The page itself needs no update: it comes from the server, and the app loads it again each night at 4 o'clock.
 

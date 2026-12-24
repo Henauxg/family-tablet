@@ -5,6 +5,10 @@
     <string name="server_silent">Le serveur ne répond pas. Vérifiez la connexion à internet.</string>
     <string name="retry">Réessayer</string>
     <string name="change_address">Changer d’adresse</string>
+    <string name="link_title">Utiliser ce serveur ?</string>
+    <string name="link_text">%s\n\nContinuez seulement si c’est l’adresse du site de votre famille.</string>
+    <string name="link_use">Continuer</string>
+    <string name="cancel">Annuler</string>
     <string name="web_view_too_old">Mettez à jour « Android System WebView » dans le Play Store, puis rouvrez l’application.</string>
     <string name="not_registered">Ce téléphone ne sonnera pas pour l’instant. Rouvrez l’application plus tard.</string>
 

@@ -68,8 +68,6 @@ To change a setting, copy `.env.example` to `.env` and edit it. `just` reads the
 | `FAMILY_TABLET_RELAY_KEY_ID`, `FAMILY_TABLET_RELAY_KEY_SECRET` | none | calls over the internet, through Cloudflare's relay |
 | `FAMILY_TABLET_FIREBASE_ACCOUNT_FILE`, `FAMILY_TABLET_FIREBASE_APP_FILE` | none | the two files needed to ring the family's phones |
 | `FAMILY_TABLET_PHONE_APP_FILE` | where `just phone-app` makes it | the phone app that the family downloads from the server |
-| `FAMILY_TABLET_PHONE_APP_SERVER` | none | the server's address, built into the phone app |
-| `FAMILY_TABLET_TABLET_APP_SERVER` | none | the server's address, built into the tablet app |
 
 To put the server on the internet, run it behind a reverse proxy that provides HTTPS, as described in [docs/hosting.md](docs/hosting.md). Access protection is described in [docs/architecture.md](docs/architecture.md).
 
@@ -85,9 +83,9 @@ Both Android apps are in `android/`. Run `just check-phone-app` to check them.
 
 To publish a GitHub release, change `version` in `Cargo.toml`, commit, push to `main`, and run `just release`.
 
-This runs `just check`, then builds and uploads `family-tablet-<version>-linux-arm64.tar.gz` and its checksum. The contents are listed in [docs/hosting.md](docs/hosting.md#install-a-release). To build the archive without publishing it, run `just package`. It goes in `target/package`.
+This runs the checks, then builds and uploads the server with the phone app (`family-tablet-<version>-linux-arm64.tar.gz`, with its checksum) and the tablet app. The contents are listed in [docs/hosting.md](docs/hosting.md#install-a-release). To build the archive without publishing it, run `just package`. It goes in `target/package`.
 
-Before the first release on a computer, install [Zig](https://ziglang.org/download) (used to compile the C code for Linux) and the [GitHub CLI](https://cli.github.com), then run `just setup-release` and `gh auth login`.
+Before the first release on a computer, install [Zig](https://ziglang.org/download) (used to compile the C code for Linux) and the [GitHub CLI](https://cli.github.com), then run `just setup-release` and `gh auth login`. The Android apps need Java, the Android SDK and [the key that signs them](docs/calls.md#the-app-for-android-phones).
 
 ## License
 

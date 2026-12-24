@@ -19,11 +19,8 @@ android {
         applicationId = "app.familytablet"
         minSdk = 27
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
-        // The family then only signs in. Empty, the app asks for the address.
-        val server = providers.environmentVariable("FAMILY_TABLET_PHONE_APP_SERVER").getOrElse("")
-        buildConfigField("String", "SERVER", "\"${server.replace("\"", "")}\"")
+        versionCode = rootProject.extra["appVersionCode"] as Int
+        versionName = rootProject.extra["appVersionName"] as String
     }
     signingConfigs {
         if (signingFile.exists()) {

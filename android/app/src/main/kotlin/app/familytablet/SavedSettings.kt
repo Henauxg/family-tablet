@@ -9,7 +9,7 @@ class SavedSettings(private val context: Context) {
     private val preferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     var server: ServerAddress?
-        get() = ServerAddress.parse(text("server") ?: BuildConfig.SERVER, BuildConfig.DEBUG)
+        get() = text("server")?.let { ServerAddress.parse(it, BuildConfig.DEBUG) }
         set(value) = save("server", value?.origin)
 
     /** The family's Firebase project, as the server gives it. */

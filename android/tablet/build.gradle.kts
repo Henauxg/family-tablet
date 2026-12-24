@@ -19,11 +19,8 @@ android {
         minSdk = 28
         // From 36 on, Android may put the app in a window on a large screen, whatever it asks.
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
-        // Empty, the app asks for the address.
-        val server = providers.environmentVariable("FAMILY_TABLET_TABLET_APP_SERVER").getOrElse("")
-        buildConfigField("String", "SERVER", "\"${server.replace("\"", "")}\"")
+        versionCode = rootProject.extra["appVersionCode"] as Int
+        versionName = rootProject.extra["appVersionName"] as String
     }
     signingConfigs {
         if (signingFile.exists()) {

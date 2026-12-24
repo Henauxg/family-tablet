@@ -27,18 +27,26 @@ class MainActivity : PageActivity() {
     private var chosenFiles: ValueCallback<Array<Uri>>? = null
     private var isRegistered = false
     private var askedPermissions = false
+    private lateinit var addressForm: AddressForm
+    private var linkQuestion: AlertDialog? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         setContentView(R.layout.activity_main)
         avoidSystemBars()
-        AddressForm(this, BuildConfig.DEBUG) { server ->
+        addressForm = AddressForm(this, BuildConfig.DEBUG) { server ->
             settings.server = server
             showPage()
         }
         findViewById<View>(R.id.retry).setOnClickListener { showPage() }
         findViewById<View>(R.id.change_address).setOnClickListener { showOnly(R.id.address_form) }
         showPage()
+        if (state == null) followLink(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        followLink(intent)
     }
 
     override fun onStart() {
@@ -57,6 +65,7 @@ class MainActivity : PageActivity() {
     }
 
     override fun onDestroy() {
+        linkQuestion?.dismiss()
         isSignedIn = false
         super.onDestroy()
     }
@@ -70,6 +79,26 @@ class MainActivity : PageActivity() {
         }
         showOnly(R.id.page_holder)
         openPage(server, "/")
+    }
+
+    /**
+     * The back-end's settings open the app with `familytablet:https://famille.example`. Any page can
+     * hold such a link, so the person says whether this is their family's server.
+     */
+    private fun followLink(intent: Intent) {
+        if (intent.action != Intent.ACTION_VIEW) return
+        val server = ServerAddress.parse(intent.data?.schemeSpecificPart.orEmpty(), BuildConfig.DEBUG)
+        if (server == null || server == settings.server) return
+        linkQuestion?.dismiss()
+        linkQuestion = AlertDialog.Builder(this)
+            .setTitle(R.string.link_title)
+            .setMessage(getString(R.string.link_text, server.origin))
+            .setPositiveButton(R.string.link_use) { _, _ ->
+                showOnly(R.id.address_form)
+                addressForm.use(server)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private fun showOnly(shown: Int) {

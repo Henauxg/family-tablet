@@ -24,6 +24,11 @@ class AddressForm(
 
     fun fill(server: ServerAddress) = field.setText(server.origin)
 
+    fun use(server: ServerAddress) {
+        fill(server)
+        check()
+    }
+
     private fun check() {
         val server = ServerAddress.parse(field.text.toString(), allowsHttp)
             ?: return explain(R.string.address_invalid)

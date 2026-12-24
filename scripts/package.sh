@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds the package that a server installs, in target/package: `just package`.
-# It holds the server for Linux on ARM and both pages.
+# It holds the server for Linux on ARM, both pages and the phone app. The tablet's app is beside it.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 server_target=aarch64-unknown-linux-musl
@@ -14,6 +14,7 @@ sha256() { if command -v sha256sum > /dev/null; then sha256sum "$@"; else shasum
 for tool in dx zig cargo-zigbuild; do
     command -v "$tool" > /dev/null || stop "$tool is missing: see \"Release\" in README.md"
 done
+[ -f android/signing.properties ] || stop "the key that signs the Android apps is missing: see docs/calls.md"
 package_id=$(cargo pkgid -p family_tablet_server)
 version=${package_id##*[#@]}
 name=family-tablet-$version-linux-arm64
@@ -41,6 +42,12 @@ step "building the server"
 cargo zigbuild --release --locked --target "$server_target" -p family_tablet_server
 cp "$CARGO_TARGET_DIR/$server_target/release/family_tablet_server" "$package_folder/$name/"
 cp LICENSE-MIT LICENSE-APACHE "$package_folder/$name/"
+
+step "building the Android apps"
+# A Gradle that stays in the background would keep memory, and this script's output open.
+(cd android && ./gradlew --no-daemon --console=plain :app:assembleRelease :tablet:assembleRelease)
+cp android/app/build/outputs/apk/release/app-release.apk "$package_folder/$name/phone-app.apk"
+cp android/tablet/build/outputs/apk/release/tablet-release.apk "$package_folder/family-tablet-$version-tablet.apk"
 
 # The pages keep the full path of their images. That of a GitHub machine names nobody.
 if [ -z "${CI:-}" ]; then

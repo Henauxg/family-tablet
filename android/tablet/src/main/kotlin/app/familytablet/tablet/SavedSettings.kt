@@ -8,10 +8,7 @@ class SavedSettings(context: Context) {
     private val preferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     var server: ServerAddress?
-        get() {
-            val text = preferences.getString("server", null) ?: BuildConfig.SERVER
-            return ServerAddress.parse(text, BuildConfig.DEBUG)
-        }
+        get() = preferences.getString("server", null)?.let { ServerAddress.parse(it, BuildConfig.DEBUG) }
         set(value) = preferences.edit().putString("server", value?.origin).apply()
 
     /** The family answers once, at the first setup. */

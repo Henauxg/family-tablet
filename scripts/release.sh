@@ -19,8 +19,9 @@ existing=$(git ls-remote --tags origin "refs/tags/$tag")
 
 echo "== releasing $tag: $(git log -1 --format='%h %s')"
 just check
+just check-phone-app
 bash scripts/package.sh
 is_committed && [ "$(git rev-parse HEAD)" = "$commit" ] || stop "the code changed during the build: start again"
 
-gh release create "$tag" target/package/*.tar.gz target/package/*.sha256 \
+gh release create "$tag" target/package/*.tar.gz target/package/*.sha256 target/package/*.apk \
     --target "$commit" --title "$tag" --generate-notes
