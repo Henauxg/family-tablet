@@ -31,11 +31,16 @@ This needs a computer with `adb`, from the Android SDK, and a USB cable.
 
 1. Erase the tablet, or take it new. In Android's setup, connect the Wi-Fi, and **add no account and no screen lock**. Android refuses an owner once there is an account, the maker's own included, such as a Samsung account. A PIN would stop the tablet after each restart.
 2. Install every update of Android, until there is none left, and turn on the charge limit in the battery settings.
+
+   Then choose **the three buttons at the bottom of the screen**, not the gestures: **Display > Navigation bar > Buttons** on a Samsung tablet, **System > Gestures > Navigation mode** on most others. With the gestures, a swipe from the bottom of the locked page brings a bar of apps over the call button, and it stays there. Its apps do not open, but its list of apps can cover the whole page. The buttons do not show on the page.
 3. Open **Settings > About tablet**, touch **Build number** seven times, and turn on **USB debugging** in **Developer options**. Then plug the tablet into the computer, accept its question, and install the app with its permissions:
 
    ```sh
    adb install -g family-tablet-<version>-tablet.apk
+   adb shell settings put secure immersive_mode_confirmations confirmed
    ```
+
+   The second line tells Android that its message about the full screen was read. Otherwise, it can cover the page after a restart, until someone touches its button.
 
 4. <a id="lock-it"></a>Make the app the tablet's owner, which lets it lock the tablet:
 
@@ -45,7 +50,7 @@ This needs a computer with `adb`, from the Android SDK, and a USB cable.
 
    If Android answers that there are already some accounts, look under **Settings > Accounts** and remove them all. Just after a start, it can say so without any account: wait a minute, and try again.
 5. Open the app, named "Tablette". Type the server's address when it asks, then the code that the back-end gives under **Réglages**.
-6. Restart the tablet: the page must come back by itself. Then place a call, and turn the camera on from the back-end.
+6. Restart the tablet: the page must come back by itself. Swipe up from the bottom of the screen: nothing must come over the page. Then place a call, and turn the camera on from the back-end.
 7. Take [the way out](#the-way-out), open Android's settings, add a Google account so that the Play Store updates Android System WebView, and turn USB debugging off.
 
 **Without the owner.** When step 4 fails, the app still works, with less protection:
@@ -90,6 +95,34 @@ To lock it again, Android wants a tablet without any account: remove the account
 Take the file of the new release, turn USB debugging on through the way out, and run `adb install -r` with the new file. The page comes back by itself, still connected.
 
 The page itself needs no update: it comes from the server, and the app loads it again each night at 4 o'clock.
+
+## Try a change to the app
+
+```sh
+just try-tablet-app
+```
+
+This starts an emulator with Android 16 and a server with made-up data, sets the tablet up as above, and tries:
+
+- a restart without the server;
+- the gestures and the buttons;
+- the way out and the address form;
+- a call that nobody answers, and one that a browser answers;
+- an error from the proxy in front of the server;
+- an update.
+
+Run it before a release that changes the app. It is not part of `just check`: it takes several minutes and 3.5 GB of free memory, and it refuses to start without them. It stops everything that it started. When something fails, `target/try-tablet-app/failures` has a picture of the screen and Android's log.
+
+It needs what [builds the app](#get-the-app), Python 3.11 or later, and two more parts of the Android SDK (`arm64-v8a` in place of `x86_64` on an ARM computer):
+
+```sh
+sdkmanager emulator "system-images;android-36;google_apis_tablet;x86_64"
+```
+
+Without Chrome or Edge, nobody answers the second call, and the trial says so.
+
+- **A few steps only:** `just try-tablet-app calls update`. The setup, the restart and the removal always run. `just try-tablet-app --help` lists the steps.
+- **A real tablet:** `just try-tablet-app --device`, with one plugged in and prepared as in steps 1 to 3 of [the installation](#install-it), without the app. The trial restarts it, and removes the app at the end. It still does not check the sound: listen to a real call.
 
 ## What the app does
 

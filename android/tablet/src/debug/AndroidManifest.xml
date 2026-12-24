@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- For a test with a server on the developer's computer. -->
+<!--
+    For a test with a server on the developer's computer. A `testOnly` app can lose the tablet
+    without its own screen: see `just try-tablet-app`.
+-->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:usesCleartextTraffic="true" />
+    <application
+        android:testOnly="true"
+        android:usesCleartextTraffic="true" />
 </manifest>

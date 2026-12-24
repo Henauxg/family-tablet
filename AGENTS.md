@@ -9,7 +9,7 @@ Read [README.md](README.md) for what the project does. [docs/architecture.md](do
 - Rust code follows [docs/standards/rust/](docs/standards/rust/README.md). Every crate is application code.
 - Before committing, run `just fmt`, then `just check`.
 - After a change to a query or to `crates/server/migrations/`, run `just prepare-queries`, and commit `.sqlx/`.
-- After a change to `android/`, run `just check-phone-app`.
+- After a change to `android/`, run `just check-phone-app`. After one to the tablet's app, also run `just try-tablet-app`, when the computer has the memory.
 - The pages run under a strict content policy (`crates/server/src/security_headers.rs`): no inline script, and nothing from another site.
 - `docs/standards/` and the skills in `.claude/skills/` are copies from [dev-standards](https://github.com/Henauxg/dev-standards). Make a change there first, then run `just update-standard`, which needs Python 3.11 or later.
 - The tablet's interface is in French, in large text, and never needs a physical button.

@@ -26,19 +26,23 @@ As the phone app does: the server has the new file, and the app compares and ins
 
 A family member who opens Android's settings goes back with the home button, and the tablet locks. If they leave the tablet there, it stays unlocked. The app could come back in front when the screen goes dark.
 
+## Keep one copy of the tablet's screen before the first restart
+
+After the installation, the home button opens the app's screen a second time, beside the one opened from its icon. Both stay connected to the server until a restart, which the installation asks for. The app could close the first one when it starts as the home screen. `just try-tablet-app` can then check it before its restart.
+
 ## Check which key signs a release
 
 A build without the key stops. A build with another key does not, and the installed apps would refuse the update. `just package` can compare the fingerprint of the certificate with one written in this repository.
 
 ## Let GitHub build the releases
 
-Once this repository is public. `just release` keeps working from any computer: a GitHub Actions workflow, started by hand, runs the same command on a Linux machine. It must not start by itself on a version tag, because `just release` makes that tag.
+Once this repository is public. `just release` keeps working from any computer: a GitHub Actions workflow, started by hand, runs the same command on a Linux machine. It must not start by itself on a version tag, because `just release` makes that tag. The apps need the same signing key as today, kept as a GitHub secret: with another one, the phones and the tablet refuse the update.
 
 Before the repository becomes public, look through its history and its releases for personal details.
 
 ## Let GitHub try the tablet's app on emulators
 
-Also once this repository is public, and only when someone starts it. A GitHub Actions workflow sets the app up on an Android emulator, restarts it with and without the server, updates it, places a call and takes the way out. The scripts that do it today are not in the repository: they need a rewrite first. A real tablet stays needed for the sound and for what its maker changed.
+Also once this repository is public, and only when someone starts it: a GitHub Actions workflow that runs `just try-tablet-app` on a Linux machine, and keeps its `failures` folder. A real tablet stays needed for the sound and for what its maker changed.
 
 ## Offer other languages than French
 

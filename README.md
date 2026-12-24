@@ -77,7 +77,7 @@ Run `just fmt` and `just check` before committing. `just check` verifies the for
 
 SQL queries are checked against `.sqlx/` at compile time. After changing a query or a migration, run `just prepare-queries` and commit `.sqlx/`.
 
-Both Android apps are in `android/`. Run `just check-phone-app` to check them.
+Both Android apps are in `android/`. Run `just check-phone-app` to check them, and [`just try-tablet-app`](docs/tablet.md#try-a-change-to-the-app) to try the tablet's app on an emulator.
 
 ## Release
 

@@ -69,6 +69,17 @@ phone-app:
 tablet-app:
     {{ gradle }} :tablet:assembleRelease
 
+# Try the tablet's app on an emulator, or on a tablet with `--device`: see docs/tablet.md.
+[group('tablet')]
+try-tablet-app *options: pages tablet-app-to-try
+    cargo build -q -p family_tablet_server
+    {{ python }} scripts/try_tablet_app.py {{ options }}
+
+[private]
+[working-directory('android')]
+tablet-app-to-try:
+    {{ gradle }} -q --no-daemon :tablet:assembleDebug
+
 # Create the key that signs both Android apps, once.
 [group('phones')]
 [working-directory('android')]
