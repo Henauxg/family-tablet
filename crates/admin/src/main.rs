@@ -33,6 +33,7 @@ mod sidebar;
 mod sign_in_page;
 mod stay;
 mod tablet_title;
+mod unlock_help;
 
 fn main() {
     dioxus::launch(app::App);

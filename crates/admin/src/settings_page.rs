@@ -4,6 +4,7 @@ use family_tablet_model::{NightCalls, TabletSettings};
 use crate::paired_tablets::PairedTablets;
 use crate::phone_app_download::PhoneAppDownload;
 use crate::saved_settings::{SaveOutcome, use_saved_settings};
+use crate::unlock_help::UnlockHelp;
 
 #[component]
 pub fn SettingsPage(member_name: String, on_sign_out: EventHandler<()>) -> Element {
@@ -37,6 +38,7 @@ pub fn SettingsPage(member_name: String, on_sign_out: EventHandler<()>) -> Eleme
                 SaveOutcome { saved }
             }
             PairedTablets {}
+            UnlockHelp {}
             PhoneAppDownload {}
             section { class: "setting",
                 div {

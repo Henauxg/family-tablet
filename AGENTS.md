@@ -1,6 +1,6 @@
 # Family tablet
 
-Read [README.md](README.md) for what the project does. [docs/architecture.md](docs/architecture.md) gives the stack and why. The mockups are in [docs/mockups/](docs/mockups/index.html).
+Read [README.md](README.md) for what the project does. [docs/architecture.md](docs/architecture.md) gives the stack and why.
 
 ## Rules
 
