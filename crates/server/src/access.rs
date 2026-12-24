@@ -65,6 +65,10 @@ impl CookieKind {
         self.build(String::new(), 0, transport)
     }
 
+    pub fn is_in(self, jar: &CookieJar, transport: Transport) -> bool {
+        jar.get(self.name(transport)).is_some()
+    }
+
     fn build(self, token: String, lifetime_days: i64, transport: Transport) -> Cookie<'static> {
         Cookie::build((self.name(transport), token))
             .path("/")

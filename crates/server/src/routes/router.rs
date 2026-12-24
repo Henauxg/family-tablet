@@ -846,15 +846,27 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_removed_tablet_forgets_its_photos() {
+    async fn a_removed_tablet_forgets_its_photos_and_a_new_one_keeps_the_page() {
         let server = Server::start().await;
+        let member = server.sign_in().await;
+        let (tablet, _) = server.pair(&member).await;
+        let tablets: Vec<Tablet> = server.json(paths::TABLETS, &member).await;
+        let path = format!("{}/{}", paths::TABLETS, tablets.first().unwrap().id.get());
+        server.status(Method::DELETE, &path, &member, "").await;
+
+        let answer = server
+            .send(Method::GET, paths::TABLET_STATE, &tablet, OWN_ORIGIN, "")
+            .await;
+        assert_eq!(answer.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(answer.headers()["clear-site-data"], r#""cache""#);
+        let expired = answer.headers()[header::SET_COOKIE].to_str().unwrap();
+        assert!(expired.contains("Max-Age=0"), "{expired}");
+
         let answer = server
             .send(Method::GET, paths::TABLET_STATE, "", OWN_ORIGIN, "")
             .await;
-        assert_eq!(
-            answer.headers().get("clear-site-data").unwrap(),
-            r#""cache""#
-        );
+        assert_eq!(answer.status(), StatusCode::UNAUTHORIZED);
+        assert!(!answer.headers().contains_key("clear-site-data"));
     }
 
     #[tokio::test]

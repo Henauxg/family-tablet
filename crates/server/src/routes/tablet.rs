@@ -51,7 +51,8 @@ pub async fn pair(
 }
 
 /// Answers the state, and renews the cookie, so that a tablet in use never expires.
-/// A tablet that was removed must also forget the photos it kept.
+/// A tablet that was removed must also forget the photos it kept, once: a new tablet keeps the
+/// files of the page, which it needs to start without the internet.
 pub async fn state(
     State(app): State<App>,
     jar: CookieJar,
@@ -59,9 +60,10 @@ pub async fn state(
 ) -> Result<Response, ApiError> {
     let tablet = match tablet {
         Ok(tablet) => tablet,
-        Err(ApiError::Unauthorized) => {
+        Err(ApiError::Unauthorized) if CookieKind::Tablet.is_in(&jar, app.transport) => {
+            let jar = jar.add(CookieKind::Tablet.expired_cookie(app.transport));
             let headers = [(CLEAR_SITE_DATA, r#""cache""#)];
-            return Ok((headers, ApiError::Unauthorized).into_response());
+            return Ok((headers, jar, ApiError::Unauthorized).into_response());
         }
         Err(error) => return Err(error),
     };
