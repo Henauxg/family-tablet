@@ -8,3 +8,4 @@ keys.env
 google-services.json
 service-account*.json
 .claude/settings.local.json
+__pycache__/

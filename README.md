@@ -73,7 +73,7 @@ To put the server on the internet, run it behind a reverse proxy that provides H
 
 ## Develop
 
-Run `just format` and `just check` before committing. `just check` verifies the formatting and runs the lints and tests.
+Run `just fmt` and `just check` before committing. `just check` verifies the formatting, runs the lints and tests, and builds the code's documentation.
 
 SQL queries are checked against `.sqlx/` at compile time. After changing a query or a migration, run `just prepare-queries` and commit `.sqlx/`.
 
@@ -94,4 +94,4 @@ Licensed under either of these, at your option:
 - [MIT License](LICENSE-MIT)
 - [Apache License, Version 2.0](LICENSE-APACHE)
 
-The Rust standard in `docs/standards/rust` has [its own license](docs/standards/rust/LICENSE).
+The coding standards in `docs/standards` and the skills in `.claude/skills` come from [dev-standards](https://github.com/Henauxg/dev-standards), and have their own licenses, in their folders.
