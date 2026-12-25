@@ -1335,7 +1335,7 @@ dependencies = [
 
 [[package]]
 name = "family_tablet_admin"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "dioxus",
  "family_tablet_call",
@@ -1354,7 +1354,7 @@ dependencies = [
 
 [[package]]
 name = "family_tablet_call"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "family_tablet_link",
  "family_tablet_model",
@@ -1372,7 +1372,7 @@ dependencies = [
 
 [[package]]
 name = "family_tablet_link"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "futures-util",
  "gloo-net 0.7.0",
@@ -1386,7 +1386,7 @@ dependencies = [
 
 [[package]]
 name = "family_tablet_model"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "jiff",
  "serde",
@@ -1396,7 +1396,7 @@ dependencies = [
 
 [[package]]
 name = "family_tablet_page"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "dioxus",
  "family_tablet_call",
@@ -1414,7 +1414,7 @@ dependencies = [
 
 [[package]]
 name = "family_tablet_screen"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "dioxus",
  "family_tablet_model",
@@ -1425,7 +1425,7 @@ dependencies = [
 
 [[package]]
 name = "family_tablet_server"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "argon2",
