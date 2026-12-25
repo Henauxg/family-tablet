@@ -34,7 +34,7 @@ class MainActivity : PageActivity() {
     private lateinit var addressForm: AddressForm
     private lateinit var setup: SetupScreen
     private lateinit var testRing: TestRingScreen
-    private lateinit var updateNeeded: UpdateNeededScreen
+    private val askedUpdate = AskedUpdate(this)
     private var linkQuestion: AlertDialog? = null
 
     /** The link in the app's own file, from the page that gave the app. */
@@ -66,7 +66,7 @@ class MainActivity : PageActivity() {
             showOnly(R.id.page_holder)
             continueSetup()
         }
-        updateNeeded = UpdateNeededScreen(this)
+        findViewById<View>(R.id.update).setOnClickListener { askedUpdate.start() }
         findViewById<View>(R.id.retry).setOnClickListener { showPage() }
         findViewById<View>(R.id.change_address).setOnClickListener { showOnly(R.id.address_form) }
         findViewById<View>(R.id.type_address).setOnClickListener { showOnly(R.id.address_form) }
@@ -88,7 +88,7 @@ class MainActivity : PageActivity() {
     override fun onResume() {
         super.onResume()
         if (isRegistered) continueSetup()
-        updateNeeded.resume()
+        askedUpdate.resume()
     }
 
     override fun onStop() {
@@ -98,6 +98,7 @@ class MainActivity : PageActivity() {
 
     override fun onDestroy() {
         linkQuestion?.dismiss()
+        askedUpdate.close()
         handler.removeCallbacks(stopWaiting)
         isSignedIn = false
         super.onDestroy()
@@ -232,6 +233,7 @@ class MainActivity : PageActivity() {
                 register()
             }
             "call-ended" -> onCallOver()
+            "search-update" -> askedUpdate.start()
             "update-needed" -> {
                 isSignedIn = false
                 closePage()

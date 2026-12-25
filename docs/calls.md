@@ -72,7 +72,7 @@ The second makes `android/app/build/outputs/apk/release/app-release.apk`. The se
 4. On a Samsung phone, also open **Settings > Battery > Background usage limits**, and add the app to the apps that never sleep.
 5. Lock the phone, and call from the tablet.
 
-**Update it.** Install a new release on the server, or build the app again with the same key and put the new file in place of the old one. Raise `version` in `Cargo.toml` first: the app takes its version from there. Once a day, each phone takes it and installs it, and keeps the address and the account. On Android 11 and earlier, and when Android wants a confirmation, a notification asks for one touch. **Réglages** lists the phones that ring, with the version of each app and its last contact with the server.
+**Update it.** Install a new release on the server, or build the app again with the same key and put the new file in place of the old one. Raise `version` in `Cargo.toml` first: the app takes its version from there. Once a day, each phone takes it and installs it, and keeps the address and the account. To take it at once, open **Réglages** in the app and touch **Rechercher une mise à jour**. On Android 11 and earlier, and when Android wants a confirmation, a notification asks for one touch. **Réglages** lists the phones that ring, with the version of each app and its last contact with the server.
 
 A phone stops ringing for the family when its member signs out, or when their password changes. It does not ring without internet, or when it is on silent.
 

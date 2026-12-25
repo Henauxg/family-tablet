@@ -46,8 +46,10 @@
     <string name="update_needed_title">Mettez à jour l’application</string>
     <string name="update_needed_text">Cette version est trop ancienne. L’application se ferme à la fin de l’installation : rouvrez-la ensuite.</string>
     <string name="update">Mettre à jour</string>
-    <string name="updating">Téléchargement…</string>
-    <string name="no_update">Le serveur n’a pas encore de version plus récente.</string>
+    <string name="update_search">Recherche d’une mise à jour…</string>
+    <string name="update_download">Téléchargement… L’application se ferme à la fin : rouvrez-la ensuite.</string>
+    <string name="no_update">Il n’y a pas de version plus récente.</string>
+    <string name="update_after_call">Terminez l’appel, puis réessayez.</string>
 
     <string name="test_ring_title">Appel d’essai</string>
     <string name="test_ring_text">Verrouillez votre téléphone et attendez 10 secondes. Il doit sonner.</string>

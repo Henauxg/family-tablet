@@ -11,6 +11,8 @@ pub enum AppMessage {
     CallEnded,
     /// The app shows again what makes the phone ring, and tries it.
     CheckRinging,
+    /// The app looks for a new version now, instead of once a day.
+    SearchUpdate,
     /// The server refuses this version of the app.
     UpdateNeeded,
 }
@@ -21,6 +23,7 @@ impl AppMessage {
             Self::SignedIn => "signed-in",
             Self::CallEnded => "call-ended",
             Self::CheckRinging => "check-ringing",
+            Self::SearchUpdate => "search-update",
             Self::UpdateNeeded => "update-needed",
         }
     }

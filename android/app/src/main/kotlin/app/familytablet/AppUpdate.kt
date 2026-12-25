@@ -18,14 +18,16 @@ import java.security.MessageDigest
 class AppUpdate(private val context: Context) {
     /**
      * Blocks. It returns `false` when the app is up to date, or may not install anything. A version
-     * that was refused once is tried again only when the person asks.
+     * that was refused once is tried again only when the person asks. It calls [onFound] before the
+     * download.
      */
-    fun install(isAsked: Boolean = false): Boolean {
+    fun install(isAsked: Boolean = false, onFound: () -> Unit = {}): Boolean {
         val settings = SavedSettings(context)
         val client = ServerClient(settings.server ?: return false)
         val hash = client.phoneAppHash() ?: return false
         if (hash == installedHash() || (hash == settings.refusedUpdate && !isAsked)) return false
         if (!context.packageManager.canRequestPackageInstalls()) return false
+        onFound()
 
         val installer = context.packageManager.packageInstaller
         val parameters =
