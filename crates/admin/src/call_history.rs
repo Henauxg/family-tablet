@@ -100,14 +100,7 @@ fn duration(seconds: u32) -> String {
 }
 
 fn day_and_time(moment: Timestamp, today: Date) -> String {
-    let moment = local_time::at(moment);
-    let time = french::time(moment.time());
-    let day = if moment.date().tomorrow().ok() == Some(today) {
-        "Hier".to_owned()
-    } else {
-        french::relative_day(moment.date(), today)
-    };
-    format!("{day} à {time}")
+    french::capitalized(&french::past_moment(local_time::at(moment), today))
 }
 
 #[cfg(test)]

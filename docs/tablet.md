@@ -92,7 +92,7 @@ To lock it again, Android wants a tablet without any account: remove the account
 
 ## Update the app
 
-Take the file of the new release, turn USB debugging on through the way out, and run `adb install -r` with the new file. The page comes back by itself, still connected. The back-end shows the version of the app under **Réglages**.
+Take the file of the new release, turn USB debugging on through the way out, and run `adb install -r` with the new file. The page comes back by itself, still connected. The back-end says whether the app is up to date: open **Réglages**, then **Avancé**.
 
 The page itself needs no update: it comes from the server, and the app loads it again each night at 4 o'clock.
 

@@ -10,7 +10,7 @@ const LOCKED: Asset = asset!("/assets/unlock_locked.svg");
 #[component]
 pub fn UnlockHelp() -> Element {
     rsx! {
-        details { class: "setting unlock-help",
+        details { class: "setting fold unlock-help",
             summary {
                 div {
                     h2 { "Déverrouiller la tablette" }

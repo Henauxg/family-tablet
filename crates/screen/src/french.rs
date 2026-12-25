@@ -71,6 +71,29 @@ pub fn moment(moment: DateTime, today: Date) -> String {
     }
 }
 
+/// A moment that is over, as seen from `today`, such as `hier à 17 h`.
+pub fn past_moment(moment: DateTime, today: Date) -> String {
+    let (date, time) = (moment.date(), time(moment.time()));
+    if date == today {
+        format!("aujourd’hui à {time}")
+    } else if date.tomorrow().ok() == Some(today) {
+        format!("hier à {time}")
+    } else {
+        format!("{} {} à {time}", weekday(date), day_and_month(date))
+    }
+}
+
+/// Whose it is, such as `de Paul`, or `d’Anne`. Always `de` before an `h`: the spelling does not
+/// tell a silent one.
+pub fn of(name: &str) -> String {
+    let first = name.chars().flat_map(char::to_lowercase).next();
+    if first.is_some_and(|letter| "aàâäeéèêëiîïoôöuùûüœæ".contains(letter)) {
+        format!("d’{name}")
+    } else {
+        format!("de {name}")
+    }
+}
+
 /// `text` with the spaces of `15 h` and `Bonjour !` made unbreakable, so no line starts with the rest.
 pub fn unbroken(text: &str) -> String {
     let mut result = String::with_capacity(text.len());
@@ -92,7 +115,7 @@ pub fn unbroken(text: &str) -> String {
     result
 }
 
-fn capitalized(word: &str) -> String {
+pub fn capitalized(word: &str) -> String {
     let mut letters = word.chars();
     match letters.next() {
         Some(first) => format!("{}{}", first.to_uppercase(), letters.as_str()),
@@ -130,6 +153,25 @@ mod tests {
     fn times_read_in_french() {
         assert_eq!(time(civil::time(15, 0, 0, 0)), "15\u{a0}h");
         assert_eq!(time(civil::time(9, 5, 0, 0)), "9\u{a0}h\u{a0}05");
+    }
+
+    #[test]
+    fn a_past_moment_always_names_its_day() {
+        let today = date(2027, 1, 1);
+        let at = |date: Date| past_moment(date.at(18, 5, 0, 0), today);
+        assert_eq!(at(today), "aujourd’hui à 18\u{a0}h\u{a0}05");
+        assert_eq!(at(date(2026, 12, 31)), "hier à 18\u{a0}h\u{a0}05");
+        assert_eq!(
+            at(date(2026, 12, 23)),
+            "mercredi 23 décembre à 18\u{a0}h\u{a0}05"
+        );
+    }
+
+    #[test]
+    fn a_name_that_starts_with_a_vowel_loses_the_e_before_it() {
+        assert_eq!(of("Paul"), "de Paul");
+        assert_eq!(of("Anne"), "d’Anne");
+        assert_eq!(of("Élodie"), "d’Élodie");
     }
 
     #[test]

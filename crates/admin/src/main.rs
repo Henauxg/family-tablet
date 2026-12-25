@@ -1,5 +1,6 @@
 //! The family's back-end: what the tablet shows, and which tablets may show it.
 
+mod advanced_settings;
 mod answered_card;
 mod api;
 mod app;
@@ -15,7 +16,7 @@ mod event_fields;
 mod event_form;
 mod event_list;
 mod events_page;
-mod family_phones;
+mod family_device;
 mod feed;
 mod home_page;
 mod icon;

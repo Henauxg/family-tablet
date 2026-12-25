@@ -150,13 +150,13 @@ form > .sentence:has(+ .hint) { margin-bottom: .2rem; }
 .switch::after { content: ""; position: absolute; top: .25rem; left: .25rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: #fff; transition: left .15s; }
 .card .switch:checked { background: var(--accent); }
 .switch:checked::after { left: 1.65rem; }
-.unlock-help { display: block; padding: 0; }
-.unlock-help summary { display: flex; align-items: center; justify-content: space-between; gap: 1.25rem; padding: 1.1rem 0; list-style: none; cursor: pointer; }
-.unlock-help summary::-webkit-details-marker { display: none; }
-.unlock-help summary::after { content: ""; flex: none; width: .65rem; height: .65rem; margin: 0 1rem .35rem 0; border: solid var(--soft); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
-.unlock-help[open] summary::after { margin-bottom: -.35rem; transform: rotate(-135deg); }
-.unlock-help summary:hover h2 { color: var(--accent); }
-.unlock-help summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: .5rem; }
+.fold { display: block; padding: 0; }
+.fold summary { display: flex; align-items: center; justify-content: space-between; gap: 1.25rem; padding: 1.1rem 0; list-style: none; cursor: pointer; }
+.fold summary::-webkit-details-marker { display: none; }
+.fold summary::after { content: ""; flex: none; width: .65rem; height: .65rem; margin: 0 1rem .35rem 0; border: solid var(--soft); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.fold[open] summary::after { margin-bottom: -.35rem; transform: rotate(-135deg); }
+.fold summary:hover h2 { color: var(--accent); }
+.fold summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: .5rem; }
 .unlock-help ol { display: grid; gap: .9rem; margin: .2rem 0 0; padding: 0; list-style: none; font-size: .95rem; }
 .unlock-help li { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); align-items: center; gap: .9rem; }
 .unlock-help img { display: block; width: 100%; border-radius: .8rem; }
@@ -165,6 +165,12 @@ form > .sentence:has(+ .hint) { margin-bottom: .2rem; }
   .unlock-help ol { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.3rem 1.1rem; }
   .unlock-help li { grid-template-columns: none; align-content: start; gap: .5rem; }
 }
+.fold > :is(.problem, .hint) { padding-bottom: 1.1rem; }
+.devices { margin: 0 0 1.1rem; padding: .2rem 1rem; border-radius: .7rem; background: var(--back); font-size: .95rem; list-style: none; }
+.devices li { padding: .8rem 0; }
+.devices li + li { border-top: 1px solid var(--line); }
+.devices li > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
+.devices .state { color: var(--soft); font-weight: 600; }
 .code { margin: .4rem 0 0; font: 700 2.1rem/1.3 ui-monospace, Consolas, monospace; letter-spacing: .15em; }
 
 .sign-in { display: grid; place-items: center; min-height: 100vh; padding: 1rem; }
