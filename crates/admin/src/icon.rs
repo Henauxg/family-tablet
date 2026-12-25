@@ -13,6 +13,7 @@ pub enum Shape {
     Plus,
     SignOut,
     Sliders,
+    Smartphone,
     Tablet,
 }
 
@@ -38,6 +39,9 @@ impl Shape {
             Self::SignOut => "M14 5H6v14h8M10 12h10m-3.5-3.5L20 12l-3.5 3.5",
             Self::Sliders => {
                 "M4 7h9M17 7h3M4 17h3M11 17h9M15 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM9 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"
+            }
+            Self::Smartphone => {
+                "M9 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2"
             }
             Self::Tablet => {
                 "M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM10 16.5h4"

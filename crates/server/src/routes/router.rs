@@ -85,6 +85,10 @@ pub fn router(app: App, web_folder: &Path) -> Router {
             routing::get(phones::options).post(phones::register),
         )
         .route(paths::PHONE_LIST, routing::get(phones::list))
+        .route(
+            &format!("{}/{{id}}", paths::PHONES),
+            routing::delete(phones::remove),
+        )
         .route(paths::TEST_RING, routing::post(phones::test_ring))
         .route(paths::PHONE_APP, routing::get(phone_app::show))
         .route(paths::PHONE_APP_FILE, routing::get(phone_app::file))
@@ -450,6 +454,7 @@ mod tests {
             (Method::POST, paths::INVITATION.to_owned(), TYPED_CODE),
             (Method::POST, paths::TEST_RING.to_owned(), ""),
             (Method::GET, paths::PHONE_LIST.to_owned(), ""),
+            (Method::DELETE, format!("{}/1", paths::PHONES), ""),
             (Method::GET, paths::EVENTS.to_owned(), ""),
             (Method::POST, paths::EVENTS.to_owned(), EVENT),
             (Method::PUT, format!("{}/1", paths::EVENTS), EVENT),
@@ -1097,6 +1102,40 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn the_family_removes_only_a_phone_that_is_gone() {
+        let server = Server::start().await;
+        let browser = server.sign_in().await;
+        let phone = server.sign_in().await;
+        server.register(&phone, "phone").await;
+        let listed: Vec<FamilyPhone> = server.json(paths::PHONE_LIST, &browser).await;
+        let [listed] = listed.as_slice() else {
+            panic!("one phone rings: {listed:?}");
+        };
+        let path = format!("{}/{}", paths::PHONES, listed.id.0);
+        let remove = async || server.status(Method::DELETE, &path, &browser, "").await;
+        let session = async || server.status(Method::GET, paths::SESSION, &phone, "").await;
+
+        server
+            .app_status(Method::GET, paths::SESSION, &phone, "0.3.0")
+            .await;
+        assert_eq!(remove().await, StatusCode::NOT_FOUND, "it is in use");
+        assert_eq!(session().await, StatusCode::OK);
+
+        let token = phone.split_once('=').unwrap().1;
+        let long_ago = Timestamp::now() - SignedDuration::from_hours(49);
+        let session_hash = SecretHash::of(token);
+        let contact = server
+            .store
+            .set_phone_contact(&session_hash, None, long_ago);
+        contact.await.unwrap();
+        assert_eq!(remove().await, StatusCode::NO_CONTENT);
+        assert_eq!(remove().await, StatusCode::NOT_FOUND);
+        assert_eq!(session().await, StatusCode::UNAUTHORIZED);
+        let listed: Vec<FamilyPhone> = server.json(paths::PHONE_LIST, &browser).await;
+        assert_eq!(listed, []);
+    }
+
+    #[tokio::test]
     async fn an_app_that_is_too_old_can_only_update_and_sign_out() {
         let oldest = Some(AppVersion::new(0, 3, 0));
         let server = Server::start_for_apps_since(oldest, OutsideServices::default()).await;
@@ -1151,6 +1190,8 @@ mod tests {
         let app: PhoneApp = server.json(paths::PHONE_APP, &member).await;
         let hash = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
         assert_eq!(app.sha256, hash);
+        let age = Timestamp::now() - app.installed_at.unwrap();
+        assert!(age < SignedDuration::from_mins(1), "{age}");
         let answer = server
             .send(Method::GET, paths::PHONE_APP_FILE, &member, OWN_ORIGIN, "")
             .await;

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM sessions\n             WHERE hex(token_hash) = $1\n               AND token_hash IN (SELECT session_token_hash FROM phones)\n               AND COALESCE(last_contact_seconds < $2, TRUE)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "1da5b9baa2ec50f0276f0ca2b49f796d32a7323810b6d244b31af4b19ebe8c68"
+}

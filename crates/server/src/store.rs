@@ -4,7 +4,7 @@ use family_tablet_model::{
     AppVersion, AppVersionError, CallEnding, Caption, CaptionTooLong, Contact, ContactDraft,
     ContactId, ContactName, ContactNameError, DisplayPeriod, DisplayPeriodError, Event, EventDraft,
     EventId, EventText, EventTextError, FaceVersion, FamilyPhone, Invitation, InvitedContact,
-    MAX_CONTACTS, Member, MemberId, NightCalls, PastCall, Photo, PhotoId, PhotoInterval,
+    MAX_CONTACTS, Member, MemberId, NightCalls, PastCall, PhoneId, Photo, PhotoId, PhotoInterval,
     PhotoIntervalError, Tablet, TabletId, TabletName, TabletNameError, TabletReport,
     TabletSettings, Welcome,
 };
@@ -525,7 +525,8 @@ impl Store {
     pub async fn phones(&self, now: Timestamp) -> Result<Vec<FamilyPhone>, StoreError> {
         let now = now.as_second();
         let rows = sqlx::query!(
-            "SELECT members.name, app_version, last_contact_seconds
+            "SELECT hex(token_hash) AS \"id!: String\", members.name, app_version,
+                    last_contact_seconds
              FROM phones
              JOIN sessions ON token_hash = session_token_hash
              JOIN members ON members.id = member_id
@@ -538,12 +539,34 @@ impl Store {
         rows.into_iter()
             .map(|row| {
                 Ok(FamilyPhone {
+                    id: PhoneId(row.id),
                     owner: row.name,
                     app_version: app_version(row.app_version.as_deref())?,
                     last_contact: last_contact(row.last_contact_seconds)?,
                 })
             })
             .collect()
+    }
+
+    /// Ends the session of a phone that has not spoken to the server after `gone_since`. It returns
+    /// `false` when there is no such phone.
+    pub async fn remove_gone_phone(
+        &self,
+        id: &PhoneId,
+        gone_since: Timestamp,
+    ) -> Result<bool, StoreError> {
+        let gone_since = gone_since.as_second();
+        let deletion = sqlx::query!(
+            "DELETE FROM sessions
+             WHERE hex(token_hash) = $1
+               AND token_hash IN (SELECT session_token_hash FROM phones)
+               AND COALESCE(last_contact_seconds < $2, TRUE)",
+            id.0,
+            gone_since
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(deletion.rows_affected() > 0)
     }
 
     /// Rings on the phone of this session from now on, and makes the session last until then.

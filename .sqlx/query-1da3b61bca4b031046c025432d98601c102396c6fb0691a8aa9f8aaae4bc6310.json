@@ -1,11 +1,17 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT members.name, app_version, last_contact_seconds\n             FROM phones\n             JOIN sessions ON token_hash = session_token_hash\n             JOIN members ON members.id = member_id\n             WHERE expires_at_seconds > $1\n             ORDER BY members.name, last_contact_seconds DESC",
+  "query": "SELECT hex(token_hash) AS \"id!: String\", members.name, app_version,\n                    last_contact_seconds\n             FROM phones\n             JOIN sessions ON token_hash = session_token_hash\n             JOIN members ON members.id = member_id\n             WHERE expires_at_seconds > $1\n             ORDER BY members.name, last_contact_seconds DESC",
   "describe": {
     "columns": [
       {
-        "name": "name",
+        "name": "id!: String",
         "ordinal": 0,
+        "type_info": "Null",
+        "origin": "Expression"
+      },
+      {
+        "name": "name",
+        "ordinal": 1,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -16,7 +22,7 @@
       },
       {
         "name": "app_version",
-        "ordinal": 1,
+        "ordinal": 2,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -27,7 +33,7 @@
       },
       {
         "name": "last_contact_seconds",
-        "ordinal": 2,
+        "ordinal": 3,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -41,10 +47,11 @@
       "Right": 1
     },
     "nullable": [
+      null,
       false,
       true,
       true
     ]
   },
-  "hash": "6940120f791ef777ae3c74e2b47cc1af887f0109dd86d755870fe2a2c982a0c9"
+  "hash": "1da3b61bca4b031046c025432d98601c102396c6fb0691a8aa9f8aaae4bc6310"
 }

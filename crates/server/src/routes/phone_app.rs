@@ -7,6 +7,7 @@ use axum::extract::State;
 use axum::http::{HeaderMap, header};
 use axum::response::IntoResponse;
 use family_tablet_model::PhoneApp;
+use jiff::Timestamp;
 use sha2::{Digest, Sha256};
 use tokio::fs;
 
@@ -31,6 +32,7 @@ pub async fn show(
     let file = read(&app).await?;
     Ok(Json(PhoneApp {
         sha256: hash(&file),
+        installed_at: installed_at(&app).await,
     }))
 }
 
@@ -80,6 +82,11 @@ fn download(file: Vec<u8>) -> impl IntoResponse {
 
 fn hash(file: &[u8]) -> String {
     secret::hexadecimal(&Sha256::digest(file))
+}
+
+async fn installed_at(app: &App) -> Option<Timestamp> {
+    let file = fs::metadata(&app.phone_app_file).await.ok()?;
+    Timestamp::try_from(file.modified().ok()?).ok()
 }
 
 /// Read each time: a new version needs no restart.

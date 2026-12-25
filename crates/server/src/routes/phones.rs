@@ -3,10 +3,10 @@
 use std::time::Duration;
 
 use axum::Json;
-use axum::extract::State;
+use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum_extra::extract::CookieJar;
-use family_tablet_model::{FamilyPhone, FirebaseOptions, PhoneRegistration};
+use family_tablet_model::{FamilyPhone, FirebaseOptions, PhoneId, PhoneRegistration};
 use jiff::Timestamp;
 
 use crate::access::{CookieKind, SignedInMember};
@@ -31,6 +31,24 @@ pub async fn list(
     _member: SignedInMember,
 ) -> Result<Json<Vec<FamilyPhone>>, ApiError> {
     Ok(Json(app.store.phones(Timestamp::now()).await?))
+}
+
+/// Signs out a phone that no longer speaks to the server. One in use stays: another member could
+/// otherwise stop it from ringing.
+pub async fn remove(
+    State(app): State<App>,
+    _member: SignedInMember,
+    Path(id): Path<String>,
+) -> Result<StatusCode, ApiError> {
+    let gone_since = Timestamp::now() - FamilyPhone::GONE_AFTER;
+    if !app
+        .store
+        .remove_gone_phone(&PhoneId(id), gone_since)
+        .await?
+    {
+        return Err(ApiError::NotFound);
+    }
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Makes the calls ring on this phone. The session lasts longer from now on: a phone must not stop

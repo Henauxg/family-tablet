@@ -32,7 +32,7 @@ pub use invitation::{
 };
 pub use password::{NewPassword, NewPasswordError, PasswordRule};
 pub use past_call::{CallEnding, PastCall};
-pub use phone::{FamilyPhone, FirebaseOptions, PhoneApp, PhoneRegistration};
+pub use phone::{FamilyPhone, FirebaseOptions, PhoneApp, PhoneId, PhoneRegistration};
 pub use photo::{Caption, CaptionTooLong, Photo, PhotoId};
 pub use report::{CallPhase, CallReport, LiveTablet, TabletReport, TabletStatus};
 pub use settings::{NightCalls, PhotoInterval, PhotoIntervalError, TabletSettings};

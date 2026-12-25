@@ -3,7 +3,8 @@
 use family_tablet_model::{
     CallId, Caption, Contact, ContactDraft, ContactId, Credentials, Event, EventDraft, EventId,
     FamilyPhone, Invitation, InvitationAnswer, InvitationCode, Member, PairingCode, PhoneApp,
-    Photo, PhotoId, SignInCode, Tablet, TabletId, TabletName, TabletSettings, Welcome, paths,
+    PhoneId, Photo, PhotoId, SignInCode, Tablet, TabletId, TabletName, TabletSettings, Welcome,
+    paths,
 };
 use gloo_net::http::{Request, RequestBuilder, Response};
 use js_sys::Uint8Array;
@@ -151,6 +152,12 @@ pub async fn phone_app() -> Result<PhoneApp, ApiError> {
 
 pub async fn phones() -> Result<Vec<FamilyPhone>, ApiError> {
     read(send(Request::get(paths::PHONE_LIST)).await?).await
+}
+
+pub async fn remove_phone(id: &PhoneId) -> Result<(), ApiError> {
+    send(Request::delete(&format!("{}/{}", paths::PHONES, id.0)))
+        .await
+        .map(drop)
 }
 
 pub async fn settings() -> Result<TabletSettings, ApiError> {

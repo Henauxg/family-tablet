@@ -4,7 +4,7 @@ use family_tablet_model::AppVersion;
 use crate::phone_app::{self, AppMessage};
 
 /// The first app that knows `AppMessage::SearchUpdate`.
-const FIRST_WITH_UPDATE_SEARCH: AppVersion = AppVersion::new(0, 2, 4);
+pub const FIRST_WITH_UPDATE_SEARCH: AppVersion = AppVersion::new(0, 2, 4);
 
 /// In the Android app: the way back to what makes the phone ring, its version, and its updates.
 #[component]
