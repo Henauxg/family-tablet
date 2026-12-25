@@ -8,6 +8,7 @@ import java.io.IOException
 /** Receives what the family's server tells the phones. */
 class CallMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
+        if (message.data["kind"] == "test") return RingingNotification(this).showTest()
         val call = IncomingCall(
             id = message.data["call"]?.toIntOrNull() ?: return,
             tablet = message.data["tablet"]?.toIntOrNull() ?: return,

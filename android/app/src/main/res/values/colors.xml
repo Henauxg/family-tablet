@@ -3,4 +3,7 @@
     <color name="call_back">#0C3B24</color>
     <color name="answer">#17823F</color>
     <color name="hang_up">#C4161C</color>
+    <color name="line">#DFE6E7</color>
+    <color name="soft">#56656B</color>
+    <color name="good">#0B6B35</color>
 </resources>

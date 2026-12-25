@@ -44,12 +44,23 @@ Restart=always
 WantedBy=multi-user.target
 ```
 
-`.env` holds secrets: only that user may read it. The accounts are made with the same settings, from the same folder:
+`.env` holds secrets: only that user may read it.
+
+## Invite the family
+
+Set `FAMILY_TABLET_PUBLIC_URL` in `.env` to the address that the family opens, such as `https://famille.example`. Then, with the same settings and from the same folder:
 
 ```sh
 set -a; . ./.env; set +a
-target/release/family_tablet_server add-member Marie
+target/release/family_tablet_server invite Paul --contact
 ```
+
+It prints a link to send to Paul, which works once, for 6 hours. The time it gives is that of the server's time zone. With `--contact`, the tablet can call Paul once the password is chosen.
+
+- **A forgotten password:** run `invite Paul` again. The old password works until the new one is chosen.
+- **A link sent to the wrong person:** `remove-member Paul` cancels it, and removes the account if there is one. To keep the account, run `invite Paul` again: only the last link works.
+
+`add-member` and `set-password` still ask for a password on the command line.
 
 ## HTTPS
 

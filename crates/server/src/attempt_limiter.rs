@@ -16,6 +16,8 @@ pub enum Target {
     /// Every name without an account counts as one, so made-up names cannot fill the memory.
     UnknownMember,
     Pairing,
+    Invitation,
+    SignInCode,
 }
 
 /// Slows down whoever guesses a password or a code.

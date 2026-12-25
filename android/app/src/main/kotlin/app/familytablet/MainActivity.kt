@@ -1,18 +1,13 @@
 package app.familytablet
 
-import android.Manifest
-import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.app.KeyguardManager
-import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
-import android.provider.Settings
 import android.util.Log
 import android.view.View
 import android.webkit.ValueCallback
@@ -26,9 +21,14 @@ class MainActivity : PageActivity() {
     private val settings by lazy { SavedSettings(this) }
     private var chosenFiles: ValueCallback<Array<Uri>>? = null
     private var isRegistered = false
-    private var askedPermissions = false
+    private var memberName: String? = null
     private lateinit var addressForm: AddressForm
+    private lateinit var setup: SetupScreen
+    private lateinit var testRing: TestRingScreen
     private var linkQuestion: AlertDialog? = null
+
+    /** The link that the person accepted, until its server answers. */
+    private var acceptedLink: AppLink? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -36,7 +36,16 @@ class MainActivity : PageActivity() {
         avoidSystemBars()
         addressForm = AddressForm(this, BuildConfig.DEBUG) { server ->
             settings.server = server
-            showPage()
+            // The page that is still open can be that of another server.
+            isSignedIn = false
+            val code = acceptedLink?.takeIf { it.server == server }?.code
+            acceptedLink = null
+            if (code == null) showPage() else signIn(server, code)
+        }
+        setup = SetupScreen(this, settings, ::continueSetup)
+        testRing = TestRingScreen(this) {
+            settings.askedSettings += TEST_RING
+            continueSetup()
         }
         findViewById<View>(R.id.retry).setOnClickListener { showPage() }
         findViewById<View>(R.id.change_address).setOnClickListener { showOnly(R.id.address_form) }
@@ -56,7 +65,7 @@ class MainActivity : PageActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (isRegistered) askForNextSetting()
+        if (isRegistered) continueSetup()
     }
 
     override fun onStop() {
@@ -72,6 +81,7 @@ class MainActivity : PageActivity() {
 
     private fun showPage() {
         isSignedIn = false
+        isRegistered = false
         val server = settings.server ?: return showOnly(R.id.address_form)
         if (!isWebViewRecent) {
             findViewById<TextView>(R.id.failure_text).setText(R.string.web_view_too_old)
@@ -82,18 +92,23 @@ class MainActivity : PageActivity() {
     }
 
     /**
-     * The back-end's settings open the app with `familytablet:https://famille.example`. Any page can
-     * hold such a link, so the person says whether this is their family's server.
+     * The back-end opens the app with an `AppLink`. Any page can hold such a link, so the person says
+     * whether this is their family's server.
      */
     private fun followLink(intent: Intent) {
         if (intent.action != Intent.ACTION_VIEW) return
-        val server = ServerAddress.parse(intent.data?.schemeSpecificPart.orEmpty(), BuildConfig.DEBUG)
-        if (server == null || server == settings.server) return
+        val link = AppLink.parse(intent.dataString.orEmpty(), BuildConfig.DEBUG) ?: return
+        val server = link.server
         linkQuestion?.dismiss()
+        if (server == settings.server) {
+            link.code?.let { signIn(server, it) }
+            return
+        }
         linkQuestion = AlertDialog.Builder(this)
             .setTitle(R.string.link_title)
             .setMessage(getString(R.string.link_text, server.origin))
             .setPositiveButton(R.string.link_use) { _, _ ->
+                acceptedLink = link
                 showOnly(R.id.address_form)
                 addressForm.use(server)
             }
@@ -101,10 +116,66 @@ class MainActivity : PageActivity() {
             .show()
     }
 
+    /** Signs in with the code of a link. The app leaves another member's account only if told to. */
+    private fun signIn(server: ServerAddress, code: String) {
+        val client = ServerClient(server)
+        thread {
+            val result = runCatching {
+                val session = client.openSession(code)
+                val current = runCatching { client.member() }
+                    .onFailure { client.end(session) }
+                    .getOrThrow()
+                if (current == null) client.keep(session)
+                if (current?.id == session.member.id) client.end(session)
+                current to session
+            }
+            result.onFailure { Log.w("FamilyTablet", "the link does not sign in", it) }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                val (current, session) = result.getOrNull() ?: (null to null)
+                when {
+                    session == null -> {
+                        Toast.makeText(this, R.string.link_failed, Toast.LENGTH_LONG).show()
+                        if (!isSignedIn) showPage()
+                    }
+                    current == null -> showPage()
+                    current.id != session.member.id -> askToChangeAccount(client, current, session)
+                    !isSignedIn -> showPage()
+                }
+            }
+        }
+    }
+
+    private fun askToChangeAccount(
+        client: ServerClient,
+        current: ServerClient.Member,
+        session: ServerClient.NewSession,
+    ) {
+        if (!isSignedIn) showPage()
+        var isAccepted = false
+        linkQuestion?.dismiss()
+        linkQuestion = AlertDialog.Builder(this)
+            .setTitle(R.string.account_title)
+            .setMessage(getString(R.string.account_text, current.name, session.member.name))
+            .setPositiveButton(R.string.account_change) { _, _ ->
+                isAccepted = true
+                thread {
+                    client.keep(session)
+                    runOnUiThread { if (!isDestroyed) showPage() }
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .setOnDismissListener { if (!isAccepted) thread { client.end(session) } }
+            .show()
+    }
+
     private fun showOnly(shown: Int) {
-        for (view in listOf(R.id.page_holder, R.id.address_form, R.id.failure)) {
+        for (view in SCREENS) {
             findViewById<View>(view).visibility = if (view == shown) View.VISIBLE else View.GONE
         }
+        isPageShown = shown == R.id.page_holder
+        // Only the page starts the setup, which would hide these two when the app comes back.
+        if (shown == R.id.address_form || shown == R.id.failure) isRegistered = false
     }
 
     override fun onPageFailed() {
@@ -126,12 +197,15 @@ class MainActivity : PageActivity() {
         val server = settings.server ?: return
         thread {
             val result = runCatching { PhoneRegistration(applicationContext, server).register() }
+            val name = runCatching { ServerClient(server).member()?.name }.getOrNull()
             result.onFailure { Log.w("FamilyTablet", "the phone is not registered", it) }
             runOnUiThread {
-                if (isDestroyed) return@runOnUiThread
+                // Meanwhile, the person can open the form to change the address.
+                if (isDestroyed || !isPageShown || server != settings.server) return@runOnUiThread
                 isRegistered = result.getOrDefault(false)
+                memberName = name
                 if (isRegistered) {
-                    askForNextSetting()
+                    continueSetup()
                 } else if (result.isFailure) {
                     Toast.makeText(this, R.string.not_registered, Toast.LENGTH_LONG).show()
                 }
@@ -139,65 +213,20 @@ class MainActivity : PageActivity() {
         }
     }
 
-    /** Asks for what makes the phone ring in every case, one thing at a time. */
-    private fun askForNextSetting() {
-        val permissions = buildList {
-            add(Manifest.permission.RECORD_AUDIO)
-            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
-        }
-        val missing = permissions.filterNot(::isAllowed)
-        if (missing.isNotEmpty() && !askedPermissions) {
-            askedPermissions = true
-            return requestPermissions(missing.toTypedArray(), 0)
-        }
-        val manager = getSystemService(NotificationManager::class.java)
-        when {
-            !getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName) &&
-                isFirstTime("battery") -> askForBattery()
-            Build.VERSION.SDK_INT >= 34 && !manager.canUseFullScreenIntent() &&
-                isFirstTime("full-screen") -> askForFullScreen()
-            !packageManager.canRequestPackageInstalls() && isFirstTime("updates") -> askForUpdates()
-        }
-    }
-
-    private fun isFirstTime(setting: String): Boolean {
-        val asked = settings.askedSettings
-        settings.askedSettings = asked + setting
-        return setting !in asked
-    }
-
-    // The app is given to the family as a file: the rule of the Play Store does not apply.
-    @SuppressLint("BatteryLife")
-    private fun askForBattery() =
-        openSettings(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-
-    private fun askForFullScreen() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.full_screen_title)
-            .setMessage(R.string.full_screen_text)
-            .setPositiveButton(R.string.open_settings) { _, _ ->
-                openSettings("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT")
-            }
-            .setNegativeButton(R.string.later, null)
-            .show()
-    }
-
-    private fun askForUpdates() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.updates_title)
-            .setMessage(R.string.updates_text)
-            .setPositiveButton(R.string.open_settings) { _, _ ->
-                openSettings(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
-            }
-            .setNegativeButton(R.string.later, null)
-            .show()
-    }
-
-    private fun openSettings(action: String) {
-        try {
-            startActivity(Intent(action, Uri.fromParts("package", packageName, null)))
-        } catch (error: ActivityNotFoundException) {
-            Log.w("FamilyTablet", "this phone has no such setting", error)
+    /** Asks for what makes the phone ring in every case, tries it, then leaves the page alone. */
+    private fun continueSetup() {
+        val server = settings.server ?: return
+        val setupShown = SETUP_SHOWN in settings.askedSettings
+        if (setup.update(memberName)) {
+            if (!setupShown) settings.askedSettings += SETUP_SHOWN
+            showOnly(R.id.setup)
+        } else if (setupShown && TEST_RING !in settings.askedSettings) {
+            // The screen comes to the front again after the ring: it must not ask for another.
+            if (findViewById<View>(R.id.test_ring).visibility == View.VISIBLE) return
+            showOnly(R.id.test_ring)
+            testRing.start(server)
+        } else if (!isPageShown) {
+            showOnly(R.id.page_holder)
         }
     }
 
@@ -232,6 +261,12 @@ class MainActivity : PageActivity() {
 
     companion object {
         private const val CHOOSE_FILES = 1
+        private val SCREENS =
+            listOf(R.id.page_holder, R.id.address_form, R.id.failure, R.id.setup, R.id.test_ring)
+
+        /** Among the saved settings that the app asked for, these two say how far the setup is. */
+        private const val SETUP_SHOWN = "setup"
+        private const val TEST_RING = "test-ring"
 
         @Volatile
         private var isStarted = false
@@ -239,8 +274,11 @@ class MainActivity : PageActivity() {
         @Volatile
         private var isSignedIn = false
 
+        @Volatile
+        private var isPageShown = false
+
         /** The page in front rings by itself, so the phone must not. */
-        fun isRingingByItself(context: Context) = isSignedIn && isInFront(context)
+        fun isRingingByItself(context: Context) = isSignedIn && isPageShown && isInFront(context)
 
         /** On a phone that locks, Android does not always stop the screen that was in front. */
         fun isInFront(context: Context): Boolean {

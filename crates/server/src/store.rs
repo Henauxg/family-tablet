@@ -3,9 +3,9 @@ use std::path::Path;
 use family_tablet_model::{
     CallEnding, Caption, CaptionTooLong, Contact, ContactDraft, ContactId, ContactName,
     ContactNameError, DisplayPeriod, DisplayPeriodError, Event, EventDraft, EventId, EventText,
-    EventTextError, FaceVersion, MAX_CONTACTS, Member, MemberId, NightCalls, PastCall, Photo,
-    PhotoId, PhotoInterval, PhotoIntervalError, Tablet, TabletId, TabletName, TabletNameError,
-    TabletReport, TabletSettings,
+    EventTextError, FaceVersion, Invitation, InvitedContact, MAX_CONTACTS, Member, MemberId,
+    NightCalls, PastCall, Photo, PhotoId, PhotoInterval, PhotoIntervalError, Tablet, TabletId,
+    TabletName, TabletNameError, TabletReport, TabletSettings, Welcome,
 };
 use jiff::{SignedDuration, Timestamp, civil};
 use jiff_sqlx::{Date, DateTime, ToSqlx};
@@ -28,6 +28,14 @@ pub struct StoredMember {
     pub id: MemberId,
     pub name: String,
     pub password_hash: String,
+}
+
+/// What an invitation makes of someone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InvitedAs {
+    Member,
+    /// A member that the tablet can also call.
+    Contact,
 }
 
 /// A tablet, with its last report.
@@ -194,8 +202,8 @@ impl Store {
         Ok(())
     }
 
-    /// Removes the member and the contacts that call them. It returns the files of these contacts'
-    /// faces, or `None` when there is no such member.
+    /// Removes the member, their invitation and the contacts that call them. It returns the files of
+    /// these contacts' faces, or `None` when there is neither a member nor an invitation.
     pub async fn remove_member(&self, name: &str) -> Result<Option<Vec<String>>, StoreError> {
         let mut transaction = self.pool.begin().await?;
         let faces = sqlx::query_scalar!(
@@ -208,8 +216,200 @@ impl Store {
         let deletion = sqlx::query!("DELETE FROM members WHERE name = $1", name)
             .execute(&mut *transaction)
             .await?;
+        let cancellation = sqlx::query!("DELETE FROM invitations WHERE name = $1", name)
+            .execute(&mut *transaction)
+            .await?;
         transaction.commit().await?;
-        Ok((deletion.rows_affected() > 0).then(|| faces.into_iter().flatten().collect()))
+        let is_known = deletion.rows_affected() + cancellation.rows_affected() > 0;
+        Ok(is_known.then(|| faces.into_iter().flatten().collect()))
+    }
+
+    /// Makes `code` the only one that invites `name`.
+    pub async fn set_invitation(
+        &self,
+        name: &str,
+        code: &SecretHash,
+        invited_as: InvitedAs,
+        expires_at: Timestamp,
+    ) -> Result<(), StoreError> {
+        let (code, expires_at) = (code.as_bytes(), expires_at.as_second());
+        let adds_contact = invited_as == InvitedAs::Contact;
+        sqlx::query!(
+            "INSERT OR REPLACE INTO invitations (name, code_hash, adds_contact, expires_at_seconds)
+             VALUES ($1, $2, $3, $4)",
+            name,
+            code,
+            adds_contact,
+            expires_at
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn invitation(
+        &self,
+        code: &SecretHash,
+        now: Timestamp,
+    ) -> Result<Option<Invitation>, StoreError> {
+        let (code, now) = (code.as_bytes(), now.as_second());
+        let name = sqlx::query_scalar!(
+            "SELECT name FROM invitations WHERE code_hash = $1 AND expires_at_seconds > $2",
+            code,
+            now
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(name.map(|name| Invitation { name }))
+    }
+
+    /// Uses up the invitation, gives its member this password, and opens a session. The member's
+    /// other sessions end. It returns `None` when the code is not valid.
+    pub async fn accept_invitation(
+        &self,
+        code: &SecretHash,
+        password_hash: &str,
+        session: &SecretHash,
+        now: Timestamp,
+        session_expires_at: Timestamp,
+    ) -> Result<Option<Welcome>, StoreError> {
+        let (code, now) = (code.as_bytes(), now.as_second());
+        let (session, session_expires_at) = (session.as_bytes(), session_expires_at.as_second());
+        let mut transaction = self.pool.begin().await?;
+        let invitation = sqlx::query!(
+            r#"DELETE FROM invitations WHERE code_hash = $1 AND expires_at_seconds > $2
+               RETURNING name, adds_contact AS "adds_contact: bool""#,
+            code,
+            now
+        )
+        .fetch_optional(&mut *transaction)
+        .await?;
+        let Some(invitation) = invitation else {
+            return Ok(None);
+        };
+        let member = sqlx::query!(
+            "INSERT INTO members (name, password_hash) VALUES ($1, $2)
+             ON CONFLICT (name) DO UPDATE SET password_hash = excluded.password_hash
+             RETURNING id, name",
+            invitation.name,
+            password_hash
+        )
+        .fetch_one(&mut *transaction)
+        .await?;
+        let member = Member {
+            id: MemberId::new(u32::try_from(member.id)?),
+            name: member.name,
+        };
+        let member_id = member.id.get();
+        sqlx::query!("DELETE FROM sessions WHERE member_id = $1", member_id)
+            .execute(&mut *transaction)
+            .await?;
+        sqlx::query!(
+            "INSERT INTO sessions (token_hash, member_id, expires_at_seconds) VALUES ($1, $2, $3)",
+            session,
+            member_id,
+            session_expires_at
+        )
+        .execute(&mut *transaction)
+        .await?;
+        let contact = if invitation.adds_contact {
+            let name = ContactName::try_new(&member.name)?;
+            let (name, max) = (name.as_str(), i64::try_from(MAX_CONTACTS)?);
+            sqlx::query!(
+                "INSERT INTO contacts (name, member_id)
+                 SELECT $1, $2 WHERE (SELECT COUNT(*) FROM contacts) < $3
+                     AND NOT EXISTS (SELECT 1 FROM contacts WHERE member_id = $2)",
+                name,
+                member_id,
+                max
+            )
+            .execute(&mut *transaction)
+            .await?;
+            let contacts = sqlx::query_scalar!(
+                "SELECT COUNT(*) FROM contacts WHERE member_id = $1",
+                member_id
+            );
+            if contacts.fetch_one(&mut *transaction).await? > 0 {
+                InvitedContact::OnTablet
+            } else {
+                InvitedContact::NoPlaceLeft
+            }
+        } else {
+            InvitedContact::NotAsked
+        };
+        transaction.commit().await?;
+        Ok(Some(Welcome { member, contact }))
+    }
+
+    /// Makes `code` the only one that opens the phone app as the member of `session`.
+    pub async fn set_sign_in_code(
+        &self,
+        session: &SecretHash,
+        code: &SecretHash,
+        expires_at: Timestamp,
+    ) -> Result<(), StoreError> {
+        let (session, code) = (session.as_bytes(), code.as_bytes());
+        let expires_at = expires_at.as_second();
+        sqlx::query!(
+            "INSERT INTO sign_in_codes (session_token_hash, code_hash, expires_at_seconds)
+             VALUES ($1, $2, $3)
+             ON CONFLICT (session_token_hash) DO UPDATE SET
+                 code_hash = excluded.code_hash,
+                 expires_at_seconds = excluded.expires_at_seconds",
+            session,
+            code,
+            expires_at
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    /// Uses up the code, and opens another session for its member. It returns `None` when the code
+    /// is not valid.
+    pub async fn use_sign_in_code(
+        &self,
+        code: &SecretHash,
+        session: &SecretHash,
+        now: Timestamp,
+        session_expires_at: Timestamp,
+    ) -> Result<Option<Member>, StoreError> {
+        let (code, session, now) = (code.as_bytes(), session.as_bytes(), now.as_second());
+        let session_expires_at = session_expires_at.as_second();
+        let mut transaction = self.pool.begin().await?;
+        let origin = sqlx::query_scalar!(
+            "DELETE FROM sign_in_codes WHERE code_hash = $1 AND expires_at_seconds > $2
+             RETURNING session_token_hash",
+            code,
+            now
+        )
+        .fetch_optional(&mut *transaction)
+        .await?;
+        let member = sqlx::query!(
+            "SELECT members.id, members.name
+             FROM sessions JOIN members ON members.id = sessions.member_id
+             WHERE token_hash = $1 AND expires_at_seconds > $2",
+            origin,
+            now
+        )
+        .fetch_optional(&mut *transaction)
+        .await?;
+        let Some(member) = member else {
+            return Ok(None);
+        };
+        sqlx::query!(
+            "INSERT INTO sessions (token_hash, member_id, expires_at_seconds) VALUES ($1, $2, $3)",
+            session,
+            member.id,
+            session_expires_at
+        )
+        .execute(&mut *transaction)
+        .await?;
+        transaction.commit().await?;
+        Ok(Some(Member {
+            id: MemberId::new(u32::try_from(member.id)?),
+            name: member.name,
+        }))
     }
 
     pub async fn add_session(
@@ -311,6 +511,19 @@ impl Store {
             now
         );
         Ok(tokens.fetch_all(&self.pool).await?)
+    }
+
+    /// Where Firebase reaches the phone of this session.
+    pub async fn installation_id(
+        &self,
+        session: &SecretHash,
+    ) -> Result<Option<String>, StoreError> {
+        let session = session.as_bytes();
+        let id = sqlx::query_scalar!(
+            "SELECT installation_id FROM phones WHERE session_token_hash = $1",
+            session
+        );
+        Ok(id.fetch_optional(&self.pool).await?)
     }
 
     pub async fn remove_phone(&self, installation_id: &str) -> Result<(), StoreError> {

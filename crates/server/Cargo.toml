@@ -13,7 +13,7 @@ axum-extra.workspace = true
 family_tablet_model.workspace = true
 getrandom.workspace = true
 image.workspace = true
-jiff.workspace = true
+jiff = { workspace = true, features = ["tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
 jiff-sqlx.workspace = true
 jsonwebtoken.workspace = true
 reqwest.workspace = true

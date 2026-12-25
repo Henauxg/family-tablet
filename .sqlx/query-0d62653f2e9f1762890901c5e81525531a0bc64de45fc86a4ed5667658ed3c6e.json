@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM sign_in_codes WHERE code_hash = $1 AND expires_at_seconds > $2\n             RETURNING session_token_hash",
+  "describe": {
+    "columns": [
+      {
+        "name": "session_token_hash",
+        "ordinal": 0,
+        "type_info": "Blob",
+        "origin": {
+          "Table": {
+            "table": "sign_in_codes",
+            "name": "session_token_hash"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "0d62653f2e9f1762890901c5e81525531a0bc64de45fc86a4ed5667658ed3c6e"
+}

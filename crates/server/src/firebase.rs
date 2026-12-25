@@ -46,18 +46,19 @@ struct Access {
 
 /// What a phone is told. Google reads it, so it names nobody.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct PhoneMessage {
-    pub kind: MessageKind,
-    /// The numbers are texts, the only values that Firebase takes.
-    pub call: String,
-    pub tablet: String,
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum PhoneMessage {
+    Ring(RingingCall),
+    Stop(RingingCall),
+    /// Rings without a call.
+    Test,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum MessageKind {
-    Ring,
-    Stop,
+/// The numbers are texts, the only values that Firebase takes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RingingCall {
+    pub call: String,
+    pub tablet: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -259,11 +260,10 @@ mod tests {
     #[tokio::test]
     async fn a_message_is_urgent_and_names_nobody() {
         let mut fake = FakeFirebase::start().await;
-        let message = PhoneMessage {
-            kind: MessageKind::Ring,
+        let message = PhoneMessage::Ring(RingingCall {
             call: "7".to_owned(),
             tablet: "1".to_owned(),
-        };
+        });
         let sent = fake.firebase.send("phone", &message, LIFETIME).await;
         assert_eq!(sent.unwrap(), Delivery::Sent);
         let expected = json!({ "message": {

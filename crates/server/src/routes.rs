@@ -2,6 +2,7 @@ mod calls;
 mod contacts;
 mod events;
 mod feed;
+mod invitations;
 mod live;
 mod members;
 mod pages;

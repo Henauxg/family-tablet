@@ -2,17 +2,6 @@
 
 What the project may do one day. Nothing here is planned: it is written down so that the research is not lost.
 
-## Invite a family member with a link
-
-Today, someone makes the account on the server's command line, sends the name and the password, and links the account to a contact. Instead, a button on the contact would give a link to send. The person opens it, chooses a password, and gets the Android app from the same page. Nobody else then knows the password, and nobody needs the command line.
-
-What to keep in mind:
-
-- No page can create an account today, and this would be the first. The link works once, for a few days, and a member can cancel it. The server keeps only its hash, as for the sessions.
-- It gives access to all that a member can do. The page says so to the one who invites.
-- The same link could give a new password to a member who forgot theirs.
-- The person still signs in twice: in the browser, then in the app.
-
 ## Call real phones, with Twilio
 
 The tablet calls the back-end's pages, so a contact needs an account and an internet connection. Through [Twilio](https://www.twilio.com), the tablet could also ring any phone: that of a contact with no account, or of one whose pages do not answer within about 20 seconds.

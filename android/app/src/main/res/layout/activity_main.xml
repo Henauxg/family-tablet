@@ -13,6 +13,14 @@
         android:id="@+id/address_form"
         layout="@layout/address_form" />
 
+    <include
+        android:id="@+id/setup"
+        layout="@layout/setup" />
+
+    <include
+        android:id="@+id/test_ring"
+        layout="@layout/test_ring" />
+
     <LinearLayout
         android:id="@+id/failure"
         android:layout_width="match_parent"

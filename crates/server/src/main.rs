@@ -13,6 +13,7 @@ mod password;
 mod phones;
 mod photo_conversion;
 mod photo_folder;
+mod public_address;
 mod relay;
 mod routes;
 mod same_origin;

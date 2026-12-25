@@ -42,6 +42,11 @@ pages:
 tunnel:
     cloudflared tunnel --url http://localhost:3000
 
+# Print a link that gives a family member an account, or a new password: `just invite Paul --contact`.
+[group('accounts')]
+invite name *options:
+    cargo run -p family_tablet_server -- invite "{{ name }}" {{ options }}
+
 # Create an account for a family member.
 [group('accounts')]
 add-member name:

@@ -2,8 +2,8 @@
 
 use family_tablet_model::{
     CallId, Caption, Contact, ContactDraft, ContactId, Credentials, Event, EventDraft, EventId,
-    Member, PairingCode, PhoneApp, Photo, PhotoId, Tablet, TabletId, TabletName, TabletSettings,
-    paths,
+    Invitation, InvitationAnswer, InvitationCode, Member, PairingCode, PhoneApp, Photo, PhotoId,
+    SignInCode, Tablet, TabletId, TabletName, TabletSettings, Welcome, paths,
 };
 use gloo_net::http::{Request, RequestBuilder, Response};
 use js_sys::Uint8Array;
@@ -38,6 +38,19 @@ pub async fn sign_in(credentials: &Credentials) -> Result<Member, ApiError> {
 
 pub async fn sign_out() -> Result<(), ApiError> {
     send(Request::delete(paths::SESSION)).await.map(drop)
+}
+
+/// A dead link gives `ApiError::SignedOut`, here and in `accept_invitation`.
+pub async fn invitation(code: String) -> Result<Invitation, ApiError> {
+    read(send_json(Request::post(paths::INVITATION), &InvitationCode { code }).await?).await
+}
+
+pub async fn accept_invitation(answer: &InvitationAnswer) -> Result<Welcome, ApiError> {
+    read(send_json(Request::post(paths::INVITATION_PASSWORD), answer).await?).await
+}
+
+pub async fn create_sign_in_code() -> Result<SignInCode, ApiError> {
+    read(send(Request::post(paths::SIGN_IN_CODE)).await?).await
 }
 
 pub async fn events() -> Result<Vec<Event>, ApiError> {

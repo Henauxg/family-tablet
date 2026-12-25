@@ -8,8 +8,8 @@ use tower_http::set_header::SetResponseHeaderLayer;
 
 use crate::app::App;
 use crate::routes::{
-    calls, contacts, events, live, members, pages, phone_app, phones, photos, session, settings,
-    tablet, tablets,
+    calls, contacts, events, invitations, live, members, pages, phone_app, phones, photos, session,
+    settings, tablet, tablets,
 };
 use crate::{same_origin, security_headers};
 
@@ -25,6 +25,16 @@ pub fn router(app: App, web_folder: &Path) -> Router {
             routing::get(session::show)
                 .post(session::sign_in)
                 .delete(session::sign_out),
+        )
+        .route(paths::SIGN_IN_CODE, routing::post(session::create_code))
+        .route(
+            paths::SIGN_IN_WITH_CODE,
+            routing::post(session::sign_in_with_code),
+        )
+        .route(paths::INVITATION, routing::post(invitations::show))
+        .route(
+            paths::INVITATION_PASSWORD,
+            routing::post(invitations::accept),
         )
         .route(paths::EVENTS, routing::get(events::list).post(events::add))
         .route(
@@ -74,6 +84,7 @@ pub fn router(app: App, web_folder: &Path) -> Router {
             paths::PHONES,
             routing::get(phones::options).post(phones::register),
         )
+        .route(paths::TEST_RING, routing::post(phones::test_ring))
         .route(paths::PHONE_APP, routing::get(phone_app::show))
         .route(paths::PHONE_APP_FILE, routing::get(phone_app::file))
         .route(
@@ -109,12 +120,13 @@ mod tests {
     use axum::http::{Method, Request, Response, StatusCode};
     use family_tablet_model::{
         AddressKind, CallEnding, CallMessage, CallRoute, CallSignal, CallUpdate, Contact,
-        ContactId, Event, FirebaseOptions, IncomingCall, LiveTablet, MAX_CONTACTS, Member,
-        NightCalls, PairingCode, PastCall, PhoneApp, Photo, RouteReport, RouteTransport, Tablet,
-        TabletReport, TabletState, TabletStatus,
+        ContactId, Event, FirebaseOptions, IncomingCall, Invitation, InvitedContact, LiveTablet,
+        MAX_CONTACTS, Member, NightCalls, PairingCode, PastCall, PhoneApp, Photo, RouteReport,
+        RouteTransport, SignInCode, Tablet, TabletReport, TabletState, TabletStatus, Welcome,
     };
     use futures_util::{SinkExt, StreamExt};
     use image::{ImageFormat, RgbImage};
+    use jiff::{SignedDuration, Timestamp};
     use serde_json::Value;
     use std::io::Cursor;
     use std::time::Duration;
@@ -132,10 +144,14 @@ mod tests {
     use crate::fake_firebase::{FakeFirebase, REMOVED_PHONE};
     use crate::password;
     use crate::photo_folder::PhotoFolder;
-    use crate::store::Store;
+    use crate::secret::SecretHash;
+    use crate::store::{InvitedAs, Store};
 
     const PASSWORD: &str = "four random words here";
     const SIGN_IN: &str = r#"{"name":"marie","password":"four random words here"}"#;
+    const NEW_PASSWORD: &str = "Tambour-Cerise-Nuage-Lilas-Pont-47";
+    const CODE: &str = "7K3MQXWP94TDH2RV";
+    const TYPED_CODE: &str = r#"{"code":"7k3m-qxwp-94td-h2rv"}"#;
     const EVENT: &str = r#"{"text":"Bonjour","day":"2999-12-22","display":{"appears_at":"2999-12-22T12:00:00","disappears_at":"2999-12-22T17:00:00"}}"#;
     const CONTACT: &str = r#"{"name":"Marie","member":1}"#;
     const SETTINGS: &str = r#"{"photo_interval":60,"night_calls":"Hidden"}"#;
@@ -147,6 +163,7 @@ mod tests {
 
     struct Server {
         router: Router,
+        store: Store,
         folder: TempDir,
     }
 
@@ -166,7 +183,7 @@ mod tests {
                 .await
                 .unwrap();
             let app = App::try_new(
-                store,
+                store.clone(),
                 photo_folder,
                 folder.path().join("app.apk"),
                 Transport::HttpsOnly,
@@ -175,6 +192,7 @@ mod tests {
             .unwrap();
             Self {
                 router: router(app, folder.path()),
+                store,
                 folder,
             }
         }
@@ -236,6 +254,33 @@ mod tests {
                     .send(Method::POST, paths::SESSION, "", OWN_ORIGIN, SIGN_IN)
                     .await,
             )
+        }
+
+        /// Invites someone with this code, until `lifetime` from now.
+        async fn invite(
+            &self,
+            name: &str,
+            code: &str,
+            invited_as: InvitedAs,
+            lifetime: SignedDuration,
+        ) {
+            let expires_at = Timestamp::now() + lifetime;
+            self.store
+                .set_invitation(name, &SecretHash::of(code), invited_as, expires_at)
+                .await
+                .unwrap();
+        }
+
+        async fn accept(&self, code: &str) -> Response<Body> {
+            let body = format!(r#"{{"code":"{code}","password":"{NEW_PASSWORD}"}}"#);
+            self.send(
+                Method::POST,
+                paths::INVITATION_PASSWORD,
+                "",
+                OWN_ORIGIN,
+                body,
+            )
+            .await
         }
 
         /// Asks for a code and connects a tablet with it.
@@ -347,6 +392,14 @@ mod tests {
         let server = Server::start().await;
         let requests = [
             (Method::GET, paths::SESSION.to_owned(), ""),
+            (Method::POST, paths::SIGN_IN_CODE.to_owned(), ""),
+            (
+                Method::POST,
+                paths::SIGN_IN_WITH_CODE.to_owned(),
+                TYPED_CODE,
+            ),
+            (Method::POST, paths::INVITATION.to_owned(), TYPED_CODE),
+            (Method::POST, paths::TEST_RING.to_owned(), ""),
             (Method::GET, paths::EVENTS.to_owned(), ""),
             (Method::POST, paths::EVENTS.to_owned(), EVENT),
             (Method::PUT, format!("{}/1", paths::EVENTS), EVENT),
@@ -432,6 +485,151 @@ mod tests {
             .status(Method::POST, paths::SESSION, "", SIGN_IN)
             .await;
         assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    }
+
+    #[tokio::test]
+    async fn an_invitation_makes_an_account_once() {
+        let server = Server::start().await;
+        let hour = SignedDuration::from_hours(1);
+        server.invite("Paul", CODE, InvitedAs::Contact, hour).await;
+        for _ in 0..2 {
+            let answer = server
+                .send(Method::POST, paths::INVITATION, "", OWN_ORIGIN, TYPED_CODE)
+                .await;
+            let invitation: Invitation = read(answer).await;
+            assert_eq!(invitation.name, "Paul", "looking does not use it up");
+        }
+        let weak = r#"{"code":"7K3MQXWP94TDH2RV","password":"four random words here"}"#;
+        let status = server
+            .status(Method::POST, paths::INVITATION_PASSWORD, "", weak)
+            .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+        let answer = server.accept(CODE).await;
+        let paul = cookie(&answer);
+        let welcome: Welcome = read(answer).await;
+        assert_eq!(welcome.member.name, "Paul");
+        assert_eq!(welcome.contact, InvitedContact::OnTablet);
+        let contacts: Vec<Contact> = server.json(paths::CONTACTS, &paul).await;
+        let contact = contacts.first().unwrap();
+        assert_eq!(contact.draft.member, welcome.member.id);
+        assert_eq!(contact.draft.name.as_str(), "Paul");
+
+        assert_eq!(server.accept(CODE).await.status(), StatusCode::UNAUTHORIZED);
+        let sign_in = format!(r#"{{"name":"paul","password":"{NEW_PASSWORD}"}}"#);
+        let status = server
+            .status(Method::POST, paths::SESSION, "", &sign_in)
+            .await;
+        assert_eq!(status, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn an_invitation_that_is_old_replaced_or_cancelled_gives_nothing() {
+        let server = Server::start().await;
+        let hour = SignedDuration::from_hours(1);
+        server.invite("Paul", CODE, InvitedAs::Member, -hour).await;
+        assert_eq!(server.accept(CODE).await.status(), StatusCode::UNAUTHORIZED);
+
+        server.invite("Paul", CODE, InvitedAs::Member, hour).await;
+        server
+            .invite("paul", "NEWER", InvitedAs::Member, hour)
+            .await;
+        assert_eq!(server.accept(CODE).await.status(), StatusCode::UNAUTHORIZED);
+
+        assert!(server.store.remove_member("Paul").await.unwrap().is_some());
+        let status = server.accept("NEWER").await.status();
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert!(server.store.remove_member("Paul").await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn guessing_an_invitation_is_stopped() {
+        let server = Server::start().await;
+        let hour = SignedDuration::from_hours(1);
+        server.invite("Paul", CODE, InvitedAs::Member, hour).await;
+        for _ in 0..10 {
+            let status = server.accept("GUESS").await.status();
+            assert_eq!(status, StatusCode::UNAUTHORIZED);
+        }
+        let status = server.accept(CODE).await.status();
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    }
+
+    #[tokio::test]
+    async fn an_invitation_changes_the_password_of_a_member() {
+        let server = Server::start().await;
+        let old_session = server.sign_in().await;
+        server
+            .status(Method::POST, paths::CONTACTS, &old_session, CONTACT)
+            .await;
+        let hour = SignedDuration::from_hours(1);
+        server.invite("Marie", CODE, InvitedAs::Contact, hour).await;
+        let still_open = server.sign_in().await;
+
+        let answer = server.accept(CODE).await;
+        let new_session = cookie(&answer);
+        let welcome: Welcome = read(answer).await;
+        assert_eq!(welcome.contact, InvitedContact::OnTablet);
+        let contacts: Vec<Contact> = server.json(paths::CONTACTS, &new_session).await;
+        assert_eq!(contacts.len(), 1, "the contact is not there twice");
+        for ended in [old_session, still_open] {
+            let status = server.status(Method::GET, paths::SESSION, &ended, "").await;
+            assert_eq!(status, StatusCode::UNAUTHORIZED);
+        }
+        let status = server
+            .status(Method::POST, paths::SESSION, "", SIGN_IN)
+            .await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "the old password is gone");
+    }
+
+    #[tokio::test]
+    async fn an_invitation_works_when_the_last_place_is_taken() {
+        let server = Server::start().await;
+        let member = server.sign_in().await;
+        let hour = SignedDuration::from_hours(1);
+        server.invite("Paul", CODE, InvitedAs::Contact, hour).await;
+        for _ in 0..MAX_CONTACTS {
+            server
+                .status(Method::POST, paths::CONTACTS, &member, CONTACT)
+                .await;
+        }
+        let welcome: Welcome = read(server.accept(CODE).await).await;
+        assert_eq!(welcome.contact, InvitedContact::NoPlaceLeft);
+    }
+
+    #[tokio::test]
+    async fn a_code_opens_the_app_once_in_a_session_of_its_own() {
+        let server = Server::start().await;
+        let browser = server.sign_in().await;
+        let create = async || {
+            let answer = server
+                .send(Method::POST, paths::SIGN_IN_CODE, &browser, OWN_ORIGIN, "")
+                .await;
+            let code: SignInCode = read(answer).await;
+            serde_json::to_string(&code).unwrap()
+        };
+        let give = async |code: String| {
+            server
+                .send(Method::POST, paths::SIGN_IN_WITH_CODE, "", OWN_ORIGIN, code)
+                .await
+        };
+        let replaced = create().await;
+        let code = create().await;
+        assert_eq!(give(replaced).await.status(), StatusCode::UNAUTHORIZED);
+        let answer = give(code.clone()).await;
+        let app = cookie(&answer);
+        let member: Member = read(answer).await;
+        assert_eq!(member.name, "Marie");
+        assert_ne!(app, browser);
+        assert_eq!(give(code).await.status(), StatusCode::UNAUTHORIZED);
+
+        let unused = create().await;
+        server
+            .status(Method::DELETE, paths::SESSION, &browser, "")
+            .await;
+        assert_eq!(give(unused).await.status(), StatusCode::UNAUTHORIZED);
+        let status = server.status(Method::GET, paths::SESSION, &app, "").await;
+        assert_eq!(status, StatusCode::OK, "the app stays signed in");
     }
 
     #[tokio::test]
@@ -767,11 +965,34 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn only_a_session_with_a_phone_asks_for_a_test_ring() {
+        let server = Server::start_with(OutsideServices {
+            relay: None,
+            firebase: Some(FakeFirebase::start().await.firebase),
+        })
+        .await;
+        let member = server.sign_in().await;
+        let ask = async || {
+            server
+                .status(Method::POST, paths::TEST_RING, &member, "")
+                .await
+        };
+        assert_eq!(ask().await, StatusCode::NOT_FOUND);
+        let phone = r#"{"installation_id":"phone"}"#;
+        server
+            .status(Method::POST, paths::PHONES, &member, phone)
+            .await;
+        assert_eq!(ask().await, StatusCode::NO_CONTENT);
+    }
+
+    #[tokio::test]
     async fn a_phone_needs_a_firebase_project_and_an_id() {
         let server = Server::start().await;
         let member = server.sign_in().await;
         let status = async |method, body| server.status(method, paths::PHONES, &member, body).await;
         assert_eq!(status(Method::GET, "").await, StatusCode::NOT_FOUND);
+        let test = server.status(Method::POST, paths::TEST_RING, &member, "");
+        assert_eq!(test.await, StatusCode::NOT_FOUND);
         let empty = status(Method::POST, r#"{"installation_id":""}"#).await;
         assert_eq!(empty, StatusCode::UNPROCESSABLE_ENTITY);
     }

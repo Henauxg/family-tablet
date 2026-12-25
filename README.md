@@ -48,12 +48,13 @@ You need Rust and [just](https://just.systems). Run `just` to list the commands.
 
 ```sh
 just setup
-just add-member <name>
+just add-member <name>   # asks for a password of 20 characters
 just run
 ```
 
 - The back-end is at http://localhost:3000, and the tablet page is at http://localhost:3000/tablette.
 - To connect a tablet, open the tablet page on it, or [the tablet app](docs/tablet.md), and type the code shown in the back-end under "Réglages".
+- `just invite <name>` prints a link that lets someone choose their own password. Add `--contact` to let the tablet call them. It needs `FAMILY_TABLET_PUBLIC_URL`: see [docs/hosting.md](docs/hosting.md#invite-the-family).
 - `just set-password <name>` and `just remove-member <name>` also manage accounts.
 - http://localhost:3000/tablette?demo shows made-up data and needs no connected tablet. Add `&heure=14:05` to change the time of day, or `&reponse=non` to simulate unanswered calls.
 
@@ -62,6 +63,7 @@ To change a setting, copy `.env.example` to `.env` and edit it. `just` reads the
 | variable | default | for |
 | --- | --- | --- |
 | `FAMILY_TABLET_ADDRESS` | `127.0.0.1:3000` | where the server listens |
+| `FAMILY_TABLET_PUBLIC_URL` | none | the address that the family opens, such as `https://famille.example`, for the invitations |
 | `FAMILY_TABLET_DATA_FOLDER` | `data` | the database and the photos (back up this folder) |
 | `FAMILY_TABLET_WEB_FOLDER` | `target/dx` | the built pages |
 | `FAMILY_TABLET_ALLOW_HTTP` | `false` | `true` lets other devices sign in without HTTPS (only for tests at home) |

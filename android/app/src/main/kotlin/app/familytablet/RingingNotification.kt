@@ -41,6 +41,27 @@ class RingingNotification(private val context: Context) {
         manager.notify(TAG, call.id, notification)
     }
 
+    /** Rings as a call does, without one. */
+    fun showTest() {
+        val screen = PendingIntent.getActivity(context, 0, CallActivity.testIntent(context), FLAGS)
+        val notification = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_call)
+            .setContentTitle(context.getString(R.string.test_ring_title))
+            .setContentText(context.getString(R.string.test_ring_works))
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(screen)
+            .setFullScreenIntent(screen, true)
+            .setAutoCancel(true)
+            .setTimeoutAfter(RingingCalls.RINGING_MILLISECONDS)
+            .build()
+        notification.flags = notification.flags or Notification.FLAG_INSISTENT
+        manager.notify(TEST_TAG, 0, notification)
+    }
+
+    fun cancelTest() = manager.cancel(TEST_TAG, 0)
+
     fun cancel(id: Int) = manager.cancel(TAG, id)
 
     fun cancelAll() = manager.activeNotifications.filter { it.tag == TAG }.forEach { cancel(it.id) }
@@ -51,6 +72,7 @@ class RingingNotification(private val context: Context) {
     companion object {
         private const val CHANNEL = "ringing"
         private const val TAG = "call"
+        private const val TEST_TAG = "test"
         private const val FLAGS = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
         fun createChannel(context: Context) {

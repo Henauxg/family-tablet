@@ -14,7 +14,7 @@ import android.widget.TextView
 
 /** A call from a tablet: it rings, then it is answered or declined. */
 class CallActivity : PageActivity() {
-    enum class Action { RING, ANSWER }
+    enum class Action { RING, ANSWER, TEST }
 
     private var call: IncomingCall? = null
     private var isRinging = false
@@ -43,6 +43,10 @@ class CallActivity : PageActivity() {
     }
 
     private fun follow(intent: Intent) {
+        if (intent.action == Action.TEST.name) {
+            if (call == null) showTest()
+            return
+        }
         val wanted = intent.call()
         if (wanted == null) {
             // The notification of the ongoing call leads here.
@@ -59,7 +63,18 @@ class CallActivity : PageActivity() {
         }
     }
 
+    /** Without a call, there is nothing to answer: the person stops the ringing. */
+    private fun showTest() {
+        isRinging = true
+        findViewById<TextView>(R.id.caller).setText(R.string.test_ring_title)
+        findViewById<TextView>(R.id.status).setText(R.string.test_ring_works)
+        findViewById<View>(R.id.answer).visibility = View.GONE
+        findViewById<TextView>(R.id.decline).setText(R.string.test_ring_stop)
+        handler.postDelayed(giveUp, RingingCalls.RINGING_MILLISECONDS)
+    }
+
     private fun ring(ringing: IncomingCall) {
+        RingingNotification(this).cancelTest()
         call = ringing
         isRinging = true
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -95,6 +110,7 @@ class CallActivity : PageActivity() {
 
     private fun declineOrClose() {
         val ringing = call
+        if (ringing == null) RingingNotification(this).cancelTest()
         if (isRinging && ringing != null) sendBroadcast(DeclineReceiver.intent(this, ringing.id))
         finishAndRemoveTask()
     }
@@ -132,6 +148,10 @@ class CallActivity : PageActivity() {
             val id = data?.schemeSpecificPart?.toIntOrNull() ?: return null
             return IncomingCall(id, getIntExtra(TABLET, 0))
         }
+
+        fun testIntent(context: Context): Intent = Intent(context, CallActivity::class.java)
+            .setAction(Action.TEST.name)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         /** Someone answered elsewhere, or the call is over. */
         fun stopRinging(id: Int) {

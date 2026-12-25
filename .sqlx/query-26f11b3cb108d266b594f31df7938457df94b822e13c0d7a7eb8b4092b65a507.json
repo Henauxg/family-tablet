@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT OR REPLACE INTO invitations (name, code_hash, adds_contact, expires_at_seconds)\n             VALUES ($1, $2, $3, $4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "26f11b3cb108d266b594f31df7938457df94b822e13c0d7a7eb8b4092b65a507"
+}

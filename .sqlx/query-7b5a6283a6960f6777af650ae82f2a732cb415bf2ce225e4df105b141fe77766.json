@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT installation_id FROM phones WHERE session_token_hash = $1",
+  "describe": {
+    "columns": [
+      {
+        "name": "installation_id",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "phones",
+            "name": "installation_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "7b5a6283a6960f6777af650ae82f2a732cb415bf2ce225e4df105b141fe77766"
+}

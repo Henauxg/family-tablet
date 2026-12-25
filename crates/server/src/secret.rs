@@ -6,7 +6,8 @@ use sha2::{Digest, Sha256};
 
 /// Without I, O, 0 and 1, which look alike.
 const CODE_LETTERS: &[u8; 32] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const CODE_LENGTH: usize = 8;
+const PAIRING_CODE_LENGTH: usize = 8;
+const INVITATION_CODE_LENGTH: usize = 16;
 const TOKEN_BYTES: usize = 32;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,8 +40,17 @@ pub fn hexadecimal(bytes: &[u8]) -> String {
 }
 
 /// A code short enough to type on the tablet.
-pub fn random_code() -> Result<String, getrandom::Error> {
-    let mut bytes = [0; CODE_LENGTH];
+pub fn random_pairing_code() -> Result<String, getrandom::Error> {
+    random_code::<PAIRING_CODE_LENGTH>()
+}
+
+/// A code for a link that works for hours.
+pub fn random_invitation_code() -> Result<String, getrandom::Error> {
+    random_code::<INVITATION_CODE_LENGTH>()
+}
+
+fn random_code<const LENGTH: usize>() -> Result<String, getrandom::Error> {
+    let mut bytes = [0; LENGTH];
     getrandom::fill(&mut bytes)?;
     let letters = bytes
         .iter()
@@ -48,7 +58,7 @@ pub fn random_code() -> Result<String, getrandom::Error> {
     Ok(letters.copied().map(char::from).collect())
 }
 
-/// The code as `random_code` writes it, however it was typed.
+/// The code as the functions above write it, however it was typed.
 pub fn normalized_code(typed: &str) -> String {
     typed
         .chars()
@@ -66,7 +76,8 @@ mod tests {
         let token = random_token().unwrap();
         assert_eq!(token.len(), 64);
         assert_ne!(token, random_token().unwrap());
-        assert_eq!(random_code().unwrap().len(), CODE_LENGTH);
+        assert_eq!(random_pairing_code().unwrap().len(), 8);
+        assert_eq!(random_invitation_code().unwrap().len(), 16);
     }
 
     #[test]

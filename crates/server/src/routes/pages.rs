@@ -29,12 +29,14 @@ pub fn router(web_folder: &Path) -> Router {
             header::CACHE_CONTROL,
             asset_caching,
         ));
+    let admin_page = ServeFile::new(admin.join("index.html"));
     let tablet_page = Router::new().route_service(
         paths::TABLET_PAGE,
         ServeFile::new(tablet.join("index.html")),
     );
     Router::new()
-        .route_service(ADMIN_PAGE, ServeFile::new(admin.join("index.html")))
+        .route_service(ADMIN_PAGE, admin_page.clone())
+        .route_service(paths::INVITATION_PAGE, admin_page)
         .merge(security_headers::add_to_tablet_page(tablet_page))
         .nest(ASSETS, assets)
         .layer(SetResponseHeaderLayer::if_not_present(
@@ -83,6 +85,7 @@ mod tests {
         let router = router(folder.path());
         for (path, status, caching) in [
             (ADMIN_PAGE, StatusCode::OK, REVALIDATE),
+            (paths::INVITATION_PAGE, StatusCode::OK, REVALIDATE),
             (paths::TABLET_PAGE, StatusCode::OK, REVALIDATE),
             ("/assets/admin.js", StatusCode::OK, KEEP),
             ("/assets/tablet.js", StatusCode::OK, KEEP),

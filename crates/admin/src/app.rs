@@ -7,6 +7,7 @@ use crate::call_page::{self, CallPage};
 use crate::contacts_page::ContactsPage;
 use crate::events_page::EventsPage;
 use crate::home_page::HomePage;
+use crate::invitation_page::{self, InvitationPage};
 use crate::page::Page;
 use crate::phone_app::{self, AppMessage};
 use crate::photos_page::PhotosPage;
@@ -48,6 +49,13 @@ pub fn App() -> Element {
         }
     });
     let wanted_call = use_hook(call_page::wanted_call);
+    let wanted_invitation = use_hook(invitation_page::wanted_invitation);
+    if let Some(wanted) = wanted_invitation {
+        return rsx! {
+            document::Stylesheet { href: STYLE }
+            InvitationPage { wanted }
+        };
+    }
 
     rsx! {
         document::Stylesheet { href: STYLE }

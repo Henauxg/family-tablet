@@ -38,7 +38,7 @@ APP = "app.familytablet.tablet"
 SCREEN = f"{APP}/.TabletActivity"
 OWNER = f"{APP}/.AdminReceiver"
 WORD = "famille"
-MEMBER, PASSWORD = "Marie", "four random words here"
+MEMBER, PASSWORD = "Marie", "Four random words 47"
 
 ANDROID = "android-36"
 IMAGE = "google_apis_tablet"

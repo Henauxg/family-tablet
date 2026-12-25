@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM invitations WHERE code_hash = $1 AND expires_at_seconds > $2\n               RETURNING name, adds_contact AS \"adds_contact: bool\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "name",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "invitations",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "adds_contact: bool",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "invitations",
+            "name": "adds_contact"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "bb3c9d10c307fb7845d674aa65766bb083ee83cd03a2662e199fee3c7a467671"
+}

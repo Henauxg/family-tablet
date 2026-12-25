@@ -1,20 +1,6 @@
-use anyhow::ensure;
 use argon2::Argon2;
 use argon2::password_hash::phc::PasswordHash;
 use argon2::password_hash::{Error, PasswordHasher, PasswordVerifier};
-
-const MIN_CHARACTERS: usize = 12;
-/// Keeps a request from hashing a huge text.
-pub const MAX_BYTES: usize = 256;
-
-pub fn check_strength(password: &str) -> anyhow::Result<()> {
-    ensure!(
-        password.chars().count() >= MIN_CHARACTERS,
-        "the password needs at least {MIN_CHARACTERS} characters, such as four random words"
-    );
-    ensure!(password.len() <= MAX_BYTES, "the password is too long");
-    Ok(())
-}
 
 /// Hashes with Argon2id and a random salt. It is slow on purpose.
 pub fn hash(password: &str) -> Result<String, Error> {
@@ -41,11 +27,5 @@ mod tests {
         assert!(verify("four random words here", &hash));
         assert!(!verify("four random words Here", &hash));
         assert!(!verify("four random words here", "not a hash"));
-    }
-
-    #[test]
-    fn a_short_password_is_refused() {
-        assert!(check_strength("elevenchars").is_err());
-        assert!(check_strength("twelve chars").is_ok());
     }
 }

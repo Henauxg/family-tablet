@@ -26,7 +26,7 @@ pub async fn create_code(
     State(app): State<App>,
     _member: SignedInMember,
 ) -> Result<Json<PairingCode>, ApiError> {
-    let code = secret::random_code()?;
+    let code = secret::random_pairing_code()?;
     app.store
         .set_pairing_code(&SecretHash::of(&code), Timestamp::now() + CODE_LIFETIME)
         .await?;

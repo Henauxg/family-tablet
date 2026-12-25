@@ -5,7 +5,7 @@ use axum::http::request::Parts;
 use axum_extra::extract::CookieJar;
 use axum_extra::extract::cookie::{Cookie, SameSite};
 use family_tablet_model::{Member, MemberId, TabletId};
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use time::Duration;
 
 use crate::api_error::ApiError;
@@ -49,12 +49,16 @@ impl CookieKind {
         }
     }
 
-    pub fn lifetime_days(self) -> i64 {
+    fn lifetime_days(self) -> i64 {
         match self {
             Self::Member => 90,
             // The longest that browsers keep one. Each visit renews it.
             Self::Phone | Self::Tablet => 400,
         }
+    }
+
+    pub fn expires_at(self, now: Timestamp) -> Timestamp {
+        now + SignedDuration::from_hours(24 * self.lifetime_days())
     }
 
     pub fn cookie(self, token: String, transport: Transport) -> Cookie<'static> {

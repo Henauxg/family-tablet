@@ -5,7 +5,15 @@ use crate::contact::{ContactId, FaceVersion};
 use crate::photo::PhotoId;
 
 pub const TABLET_PAGE: &str = "/tablette";
+/// The code of the invitation comes after a `#`.
+pub const INVITATION_PAGE: &str = "/invitation";
 pub const SESSION: &str = "/api/session";
+/// Gives a member a code that opens the Android app.
+pub const SIGN_IN_CODE: &str = "/api/session/code";
+/// Where the Android app gives this code.
+pub const SIGN_IN_WITH_CODE: &str = "/api/session/from-code";
+pub const INVITATION: &str = "/api/invitation";
+pub const INVITATION_PASSWORD: &str = "/api/invitation/password";
 pub const EVENTS: &str = "/api/events";
 pub const CONTACTS: &str = "/api/contacts";
 pub const PHOTOS: &str = "/api/photos";
@@ -21,6 +29,7 @@ pub const TABLET_CALLS: &str = "/api/tablet/calls";
 pub const MEMBERS: &str = "/api/members";
 /// The family's Android app.
 pub const PHONES: &str = "/api/phones";
+pub const TEST_RING: &str = "/api/phones/test-ring";
 /// Which version of the Android app the server has, and its file.
 pub const PHONE_APP: &str = "/api/phone-app";
 pub const PHONE_APP_FILE: &str = "/api/phone-app/file";

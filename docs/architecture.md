@@ -39,10 +39,12 @@ A message is about a day, and an hour that matters is in its text. The tablet sh
 
 The server holds family messages and photos. Everything but the empty pages needs access:
 
-- **Family members** each have an account, made on the server's command line: no page creates one. Passwords have at least 12 characters and are hashed with Argon2id.
+- **Family members** each have an account. Only the server's command line invites someone or makes an account. A new password has at least 20 characters, with an uppercase letter, a lowercase letter, a digit and a sign or a space. The pages and the server share these rules, and the server always checks them. Passwords are hashed with Argon2id.
+- **An invitation** is a link that works once, for 6 hours, until the password is chosen. A new one for the same person replaces it, and removing the person cancels it. Its code has 16 random letters and digits, after the `#` of the address: the browser does not send that part, so no server's log has it. The page sends the code to the server in the body of its requests. The answer is the same for a wrong, an old and a used code.
+- **The phone app** opens from the browser with a code of its own, which works once, for 5 minutes, and ends with the browser's session. Any page can hold such a link, so the app asks before it uses another server or leaves an account for another.
 - **A tablet** is connected with a code that a member asks for. The code works once, within 10 minutes. The tablet reads its state and the photos, reports what it shows, calls the contacts, and can do nothing else. A member can remove it at any time.
 - **Sessions** are random tokens in cookies that scripts cannot read and that only HTTPS carries. The database keeps only the tokens' hashes. A session lasts 90 days, or 400 on a phone with the app. A new password ends them all.
-- **Guessing** a password or a code stops after 10 attempts in 15 minutes. Someone who guesses can so keep a member from signing in for that time, but not end a session already open.
+- **Guessing** a password or any of these codes stops after 10 attempts in 15 minutes. Someone who guesses can so keep a member from signing in for that time, but not end a session already open.
 - **Other sites** cannot act through a member's browser: changes and sockets must come from the server's own pages.
 - **A photo** is decoded and written again as a new JPEG, so the file on the server holds no place, no date and nothing hidden. Only members and connected tablets can load it.
 - **A locked phone** that rings shows the call and nothing else of the back-end.
@@ -50,6 +52,14 @@ The server holds family messages and photos. Everything but the empty pages need
 
 The tablet's browser keeps the last known messages and the photos unencrypted, for outages. They are erased when the tablet learns that it was removed, the photos only over HTTPS.
 The server speaks plain HTTP: a reverse proxy in front of it must provide HTTPS and pass the `Host` header on unchanged.
+
+## Invitations
+
+The person opens the link, chooses a password, and is signed in. The page proposes a password: five words out of 7,776 and two digits, drawn in the browser, which is about 71 bits. The list of words is public, and the strength is in the draw. For a member who forgot theirs, the same link changes the password. The old one works until then, and the other sessions end with it.
+
+On an Android phone, the page then gives the app and opens it, already signed in. The app asks for its permissions one at a time, and rings once as a trial: the server sends this ring through Firebase, as for a call, 10 seconds after the app asks. An iPhone or a computer has no app, so the page says that calls ring only while it is open.
+
+The link starts with the server's public address, a setting that nothing else needs.
 
 ## The tablet's screen is a web page
 

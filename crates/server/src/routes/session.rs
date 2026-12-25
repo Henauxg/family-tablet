@@ -2,7 +2,7 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum_extra::extract::CookieJar;
-use family_tablet_model::{Credentials, Member};
+use family_tablet_model::{Credentials, Member, NewPassword, SignInCode};
 use jiff::{SignedDuration, Timestamp};
 use tokio::task;
 
@@ -12,6 +12,9 @@ use crate::app::App;
 use crate::attempt_limiter::Target;
 use crate::secret::SecretHash;
 use crate::{password, secret};
+
+/// Long enough to go from the browser to the app.
+const CODE_LIFETIME: SignedDuration = SignedDuration::from_mins(5);
 
 pub async fn show(member: SignedInMember) -> Json<Member> {
     Json(Member {
@@ -42,7 +45,7 @@ pub async fn sign_in(
 
     let token = secret::random_token()?;
     let now = Timestamp::now();
-    let expires_at = now + SignedDuration::from_hours(24 * CookieKind::Member.lifetime_days());
+    let expires_at = CookieKind::Member.expires_at(now);
     app.store
         .add_session(member.id, &SecretHash::of(&token), now, expires_at)
         .await?;
@@ -66,8 +69,49 @@ pub async fn sign_out(
     Ok((jar.add(cookie), StatusCode::NO_CONTENT))
 }
 
+/// Gives a code that opens a session of its own in the Android app.
+pub async fn create_code(
+    State(app): State<App>,
+    member: SignedInMember,
+) -> Result<Json<SignInCode>, ApiError> {
+    let code = secret::random_token()?;
+    app.store
+        .set_sign_in_code(
+            &member.session,
+            &SecretHash::of(&code),
+            Timestamp::now() + CODE_LIFETIME,
+        )
+        .await?;
+    Ok(Json(SignInCode { code }))
+}
+
+pub async fn sign_in_with_code(
+    State(app): State<App>,
+    jar: CookieJar,
+    Json(given): Json<SignInCode>,
+) -> Result<(CookieJar, Json<Member>), ApiError> {
+    if !app.limiter.try_attempt(Target::SignInCode).await {
+        return Err(ApiError::TooManyAttempts);
+    }
+    let token = secret::random_token()?;
+    let now = Timestamp::now();
+    let member = app
+        .store
+        .use_sign_in_code(
+            &SecretHash::of(&given.code),
+            &SecretHash::of(&token),
+            now,
+            CookieKind::Member.expires_at(now),
+        )
+        .await?
+        .ok_or(ApiError::Unauthorized)?;
+    app.limiter.clear(Target::SignInCode).await;
+    let cookie = CookieKind::Member.cookie(token, app.transport);
+    Ok((jar.add(cookie), Json(member)))
+}
+
 async fn check_password(app: &App, password: String, hash: String) -> Result<bool, ApiError> {
-    if password.len() > password::MAX_BYTES {
+    if password.len() > NewPassword::MAX_BYTES {
         return Ok(false);
     }
     let _permit = app

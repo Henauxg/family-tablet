@@ -5,6 +5,8 @@ mod call_route;
 mod calls;
 mod contact;
 mod event;
+mod invitation;
+mod password;
 mod past_call;
 pub mod paths;
 mod phone;
@@ -23,6 +25,10 @@ pub use contact::{
 pub use event::{
     DisplayPeriod, DisplayPeriodError, Event, EventDraft, EventId, EventText, EventTextError,
 };
+pub use invitation::{
+    Invitation, InvitationAnswer, InvitationCode, InvitedContact, SignInCode, Welcome,
+};
+pub use password::{NewPassword, NewPasswordError, PasswordRule};
 pub use past_call::{CallEnding, PastCall};
 pub use phone::{FirebaseOptions, PhoneApp, PhoneRegistration};
 pub use photo::{Caption, CaptionTooLong, Photo, PhotoId};

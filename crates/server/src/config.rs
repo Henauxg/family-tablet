@@ -4,10 +4,13 @@ use std::{env, fs};
 
 use anyhow::{Context, bail};
 
+use crate::public_address::PublicAddress;
 use crate::relay::RelayKey;
 
 const ADDRESS: &str = "FAMILY_TABLET_ADDRESS";
 const DEFAULT_ADDRESS: &str = "127.0.0.1:3000";
+/// The address that the family opens. Only an invitation needs it.
+pub const PUBLIC_URL: &str = "FAMILY_TABLET_PUBLIC_URL";
 const DATA_FOLDER: &str = "FAMILY_TABLET_DATA_FOLDER";
 const DEFAULT_DATA_FOLDER: &str = "data";
 /// The folder `dx build` writes to: it holds the tablet's page and the back-end's.
@@ -26,6 +29,7 @@ const FIREBASE_APP_FILE: &str = "FAMILY_TABLET_FIREBASE_APP_FILE";
 
 pub struct Config {
     pub address: SocketAddr,
+    pub public_address: Option<PublicAddress>,
     pub data_folder: PathBuf,
     pub web_folder: PathBuf,
     pub phone_app_file: PathBuf,
@@ -58,6 +62,12 @@ impl Config {
         };
         Ok(Self {
             address,
+            public_address: value(PUBLIC_URL)
+                .map(|text| {
+                    PublicAddress::parse(&text, transport)
+                        .with_context(|| format!("`{PUBLIC_URL}` is not right: `{text}`"))
+                })
+                .transpose()?,
             data_folder: path(DATA_FOLDER, DEFAULT_DATA_FOLDER),
             web_folder: path(WEB_FOLDER, DEFAULT_WEB_FOLDER),
             phone_app_file: path(PHONE_APP_FILE, DEFAULT_PHONE_APP_FILE),
@@ -78,12 +88,17 @@ impl Config {
 
 /// Two variables that go together, or neither of them.
 fn both(first: &str, second: &str) -> anyhow::Result<Option<(String, String)>> {
-    let value = |name| env::var(name).ok().filter(|value| !value.trim().is_empty());
     match (value(first), value(second)) {
         (Some(first), Some(second)) => Ok(Some((first, second))),
         (None, None) => Ok(None),
         _ => bail!("`{first}` and `{second}` go together: one of them is missing"),
     }
+}
+
+fn value(variable: &str) -> Option<String> {
+    env::var(variable)
+        .ok()
+        .filter(|value| !value.trim().is_empty())
 }
 
 fn read(file: &str) -> anyhow::Result<String> {

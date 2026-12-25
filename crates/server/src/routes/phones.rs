@@ -1,11 +1,13 @@
 //! The family's Android app.
 
+use std::time::Duration;
+
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum_extra::extract::CookieJar;
 use family_tablet_model::{FirebaseOptions, PhoneRegistration};
-use jiff::{SignedDuration, Timestamp};
+use jiff::Timestamp;
 
 use crate::access::{CookieKind, SignedInMember};
 use crate::api_error::ApiError;
@@ -13,6 +15,8 @@ use crate::app::App;
 
 /// Several times the length of Firebase's IDs.
 const MAX_ID_BYTES: usize = 4096;
+/// The time to lock the phone, as the app says.
+const TEST_RING_DELAY: Duration = Duration::from_secs(10);
 
 pub async fn options(
     State(app): State<App>,
@@ -34,11 +38,24 @@ pub async fn register(
     {
         return Err(ApiError::Invalid);
     }
-    let expires_at =
-        Timestamp::now() + SignedDuration::from_hours(24 * CookieKind::Phone.lifetime_days());
+    let expires_at = CookieKind::Phone.expires_at(Timestamp::now());
     app.store
         .add_phone(&member.session, &registration.installation_id, expires_at)
         .await?;
     let cookie = CookieKind::Phone.cookie(member.token, app.transport);
     Ok((jar.add(cookie), StatusCode::NO_CONTENT))
+}
+
+/// Rings on this phone in a moment, so that its owner knows that a call will.
+pub async fn test_ring(
+    State(app): State<App>,
+    member: SignedInMember,
+) -> Result<StatusCode, ApiError> {
+    let installation_id = app.store.installation_id(&member.session).await?;
+    let installation_id = installation_id.ok_or(ApiError::NotFound)?;
+    if app.phones.test(installation_id, TEST_RING_DELAY) {
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Err(ApiError::NotFound)
+    }
 }

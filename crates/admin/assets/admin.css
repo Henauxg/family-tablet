@@ -174,6 +174,40 @@ form > .sentence:has(+ .hint) { margin-bottom: .2rem; }
 .sign-in .problem { margin: 0 0 .9rem; }
 .sign-in button { width: 100%; }
 
+/* The guide that starts from an invitation. */
+.guide { display: flex; flex-direction: column; gap: 1rem; width: min(100%, 27rem); min-height: 100dvh; margin: 0 auto; padding: 1.25rem 1rem 2rem; }
+.guide .brand { padding: 0; color: var(--soft); font-size: 1rem; }
+.guide form { display: grid; gap: 1rem; }
+.guide .card { display: grid; gap: .75rem; margin: 0; }
+.guide .card > * { margin: 0; }
+.guide form > .problem { margin: 0; }
+.guide h2 { font-size: 1rem; }
+.guide button, .guide .link-button { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 3rem; padding: .5rem 1rem; border: 1.5px solid var(--line); border-radius: .7rem; background: #fff; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.guide .primary { border-color: var(--accent); background: var(--accent); color: #fff; }
+.guide .primary:hover { background: #0a4a50; }
+.guide button:disabled { opacity: .45; cursor: default; }
+.guide button.plain { border-color: transparent; background: none; color: var(--accent); text-decoration: underline; }
+.steps { display: flex; gap: .4rem; }
+.steps span { flex: 1; height: .3rem; border-radius: 99px; background: #c9d4d6; }
+.steps .on { background: var(--accent); }
+.proposed { padding: .95rem .6rem; border-radius: .75rem; background: var(--tint); font: 700 1.3rem/1.35 ui-monospace, Consolas, monospace; text-align: center; overflow-wrap: anywhere; }
+.rules { display: grid; gap: .3rem; padding: 0; list-style: none; color: var(--soft); font-size: .95rem; }
+.rules li::before { content: "○"; display: inline-block; width: 1.5rem; }
+.rules .met { color: var(--good); font-weight: 600; }
+.rules .met::before { content: "✓"; }
+.rules small { font-size: inherit; }
+/* In the page for a password manager or a screen reader, and not on the screen. */
+.for-manager, .for-reader { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.how { counter-reset: how; padding: 1rem; list-style: none; }
+.how > li { counter-increment: how; display: grid; grid-template-columns: 1.9rem minmax(0, 1fr); gap: .6rem; }
+.how > li::before { content: counter(how); display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--tint); color: var(--accent); font-weight: 700; }
+.how > li > * { grid-column: 2; }
+.drawn { padding: .75rem .9rem; border-radius: .9rem; background: #eceef4; color: #222; font-size: .85rem; }
+.drawn p { margin-top: .4rem; }
+.drawn span { margin-left: .6rem; padding: 0 .3rem; border-radius: .3rem; outline: 3px solid var(--focus); outline-offset: 2px; color: #3b5ba9; font-weight: 700; }
+.drawn .switched-on::before { content: "⬤ "; }
+.drawn .answer { text-align: right; }
+
 /* Home: the last calls. */
 .history { margin-top: 1.75rem; }
 .history ul { margin: 0; padding: .35rem 1.1rem; list-style: none; }

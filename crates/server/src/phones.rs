@@ -7,7 +7,7 @@ use tokio::sync::oneshot;
 use tokio::task::JoinSet;
 use tokio::time;
 
-use crate::firebase::{Delivery, Firebase, MessageKind, PhoneMessage};
+use crate::firebase::{Delivery, Firebase, PhoneMessage, RingingCall};
 use crate::store::Store;
 
 /// As long as a call rings. Later, the message is of no use.
@@ -43,18 +43,30 @@ impl Phones {
         if let Some(firebase) = self.firebase.clone() {
             let store = self.store.clone();
             tokio::spawn(async move {
-                let message = |kind| PhoneMessage {
-                    kind,
+                let call = RingingCall {
                     call: call.get().to_string(),
                     tablet: tablet.get().to_string(),
                 };
-                send_to_all(&store, &firebase, member, message(MessageKind::Ring)).await;
+                send_to_all(&store, &firebase, member, PhoneMessage::Ring(call.clone())).await;
                 // It says nothing: it only ends when the call no longer rings.
                 let _ = stopped.await;
-                send_to_all(&store, &firebase, member, message(MessageKind::Stop)).await;
+                send_to_all(&store, &firebase, member, PhoneMessage::Stop(call)).await;
             });
         }
         RingingPhones { _stop: stop }
+    }
+
+    /// Rings on one phone after `delay`, without a call. It returns `false` when no phone can ring.
+    pub fn test(&self, installation_id: String, delay: Duration) -> bool {
+        let Some(firebase) = self.firebase.clone() else {
+            return false;
+        };
+        let store = self.store.clone();
+        tokio::spawn(async move {
+            time::sleep(delay).await;
+            send(store, firebase, installation_id, PhoneMessage::Test).await;
+        });
+        true
     }
 }
 
@@ -94,7 +106,31 @@ async fn send(store: Store, firebase: Arc<Firebase>, id: String, message: PhoneM
                 }
                 return;
             }
-            Err(error) => tracing::warn!("a phone is not told of a call ({attempt}): {error:#}"),
+            Err(error) => tracing::warn!("a phone is not told to ring ({attempt}): {error:#}"),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fake_firebase::FakeFirebase;
+    use tempfile::TempDir;
+
+    #[tokio::test]
+    async fn a_test_rings_on_the_phone_that_asked() {
+        let folder = TempDir::new().unwrap();
+        let store = Store::open(&folder.path().join("test.db")).await.unwrap();
+        let mut fake = FakeFirebase::start().await;
+        let phones = Phones::new(store.clone(), Some(Arc::new(fake.firebase)));
+        assert!(phones.test("phone".to_owned(), Duration::ZERO));
+        let message = fake.messages.recv().await.unwrap();
+        assert_eq!(message.pointer("/message/fid").unwrap(), "phone");
+        assert_eq!(
+            message.pointer("/message/data").unwrap(),
+            &serde_json::json!({ "kind": "test" })
+        );
+
+        assert!(!Phones::new(store, None).test("phone".to_owned(), Duration::ZERO));
     }
 }
