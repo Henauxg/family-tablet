@@ -4,6 +4,7 @@ use wasm_bindgen::closure::Closure;
 use wasm_bindgen::{JsCast, JsValue};
 
 use crate::api::{self, ApiError};
+use crate::app::APP_NAME;
 use crate::icon::{Icon, Shape};
 use crate::invitation_password::InvitationPassword;
 use crate::welcome_page::WelcomePage;
@@ -93,7 +94,7 @@ pub fn GuideBrand() -> Element {
     rsx! {
         p { class: "brand",
             Icon { shape: Shape::Tablet }
-            "Tablette de la famille"
+            {APP_NAME}
         }
     }
 }

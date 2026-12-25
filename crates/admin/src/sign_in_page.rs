@@ -2,7 +2,7 @@ use dioxus::prelude::*;
 use family_tablet_model::Credentials;
 
 use crate::api::{self, ApiError};
-use crate::app::Session;
+use crate::app::{APP_NAME, Session};
 use crate::icon::{Icon, Shape};
 
 #[component]
@@ -35,7 +35,7 @@ pub fn SignInPage() -> Element {
             form { class: "card", onsubmit: sign_in,
                 p { class: "brand",
                     Icon { shape: Shape::Tablet }
-                    "Tablette de la famille"
+                    {APP_NAME}
                 }
                 h1 { "Se connecter" }
                 label { r#for: "name", "Prénom" }

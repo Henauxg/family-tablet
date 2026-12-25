@@ -49,7 +49,7 @@ This needs a computer with `adb`, from the Android SDK, and a USB cable.
    ```
 
    If Android answers that there are already some accounts, look under **Settings > Accounts** and remove them all. Just after a start, it can say so without any account: wait a minute, and try again.
-5. Open the app, named "Tablette". Type the server's address when it asks, then the code that the back-end gives under **Réglages**.
+5. Open the app, named "Family Screen". Type the server's address when it asks, then the code that the back-end gives under **Réglages**.
 6. Restart the tablet: the page must come back by itself. Swipe up from the bottom of the screen: nothing must come over the page. Then place a call, and turn the camera on from the back-end.
 7. Take [the way out](#the-way-out), open Android's settings, add a Google account so that the Play Store updates Android System WebView, and turn USB debugging off.
 
@@ -57,7 +57,7 @@ This needs a computer with `adb`, from the Android SDK, and a USB cable.
 
 - Set the tablet's screen lock to **None** in Android's settings.
 - Open the app, and accept the microphone and the camera with **While using the app**. Android also explains once how to leave a full screen: touch its button.
-- Take [the way out](#the-way-out), and choose "Tablette" as the home app. It then starts with the tablet.
+- Take [the way out](#the-way-out), and choose "Family Screen" as the home app. It then starts with the tablet.
 - A swipe can still show the notifications and the other apps.
 
 ## The way out

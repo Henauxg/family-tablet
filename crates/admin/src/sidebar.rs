@@ -1,5 +1,6 @@
 use dioxus::prelude::*;
 
+use crate::app::APP_NAME;
 use crate::icon::{Icon, Shape};
 use crate::page::Page;
 
@@ -20,7 +21,7 @@ pub fn Sidebar(
         header { class: "sidebar",
             p { class: "brand",
                 Icon { shape: Shape::Tablet }
-                "Tablette de la famille"
+                {APP_NAME}
             }
             nav { "aria-label": "Pages",
                 for page in Page::ALL {

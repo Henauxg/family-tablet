@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Tablette</string>
+    <string name="app_name">Family Screen</string>
 
     <string name="waiting_title">La tablette se connecte…</string>
     <string name="waiting_text">Il n’y a rien à faire. L’heure et les messages reviennent tout seuls.</string>
@@ -12,7 +12,7 @@
     <string name="family_word">famille</string>
     <string name="android_settings">Ouvrir les réglages d’Android</string>
     <string name="allow_microphone_and_camera">Autoriser le micro et la caméra</string>
-    <string name="choose_home">Choisir « Tablette » comme écran d’accueil</string>
+    <string name="choose_home">Choisir « Family Screen » comme écran d’accueil</string>
     <string name="change_address">Changer l’adresse du serveur</string>
     <string name="remove_lock">Enlever le verrouillage</string>
     <string name="remove_lock_text">N’importe qui pourra quitter cet écran. Pour verrouiller à nouveau, il faut un ordinateur et une tablette sans compte Google.</string>

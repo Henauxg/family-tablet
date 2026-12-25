@@ -16,6 +16,8 @@ use crate::settings_page::SettingsPage;
 use crate::sidebar::Sidebar;
 use crate::sign_in_page::SignInPage;
 
+/// The title in `Dioxus.toml` is the same.
+pub const APP_NAME: &str = "Family Desk";
 const STYLE: Asset = asset!("/assets/admin.css");
 
 #[derive(Debug, Clone, PartialEq, Eq)]

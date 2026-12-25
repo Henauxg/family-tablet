@@ -9,7 +9,7 @@ The family manages the tablet from a website, the **back-end**, where they can:
 - manage the contacts
 - see the tablet's screen live, and the calls it made
 
-There is also an **Android app** for the family's phones. It opens the back-end and rings when the tablet calls. Another app keeps the tablet on its page.
+There are also two **Android apps**. **Family Desk**, for the family's phones, opens the back-end and rings when the tablet calls. **Family Screen** keeps the tablet on its page.
 
 More documentation:
 

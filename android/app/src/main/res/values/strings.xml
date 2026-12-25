@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Tablette de la famille</string>
+    <string name="app_name">Family Desk</string>
 
     <string name="no_server">Retournez sur la page de votre invitation, puis touchez « Ouvrir l’application ».</string>
     <string name="type_address">Saisir l’adresse du serveur</string>

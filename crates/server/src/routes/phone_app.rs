@@ -19,7 +19,7 @@ use crate::store::CodeCarrier;
 use crate::{apk, secret};
 
 const CONTENT_TYPE: &str = "application/vnd.android.package-archive";
-const DISPOSITION: &str = "attachment; filename=\"tablette-de-la-famille.apk\"";
+const DISPOSITION: &str = "attachment; filename=\"family-desk.apk\"";
 
 /// The entry of the app's file that holds the server's note: see `InstallerNote.kt`.
 const NOTE: u32 = 0x6661_6d69;

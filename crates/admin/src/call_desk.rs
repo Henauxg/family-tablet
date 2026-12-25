@@ -2,13 +2,12 @@ use dioxus::prelude::*;
 use family_tablet_model::{IncomingCall, paths};
 
 use crate::answered_card::AnsweredCard;
-use crate::app::{Session, note_error};
+use crate::app::{APP_NAME, Session, note_error};
 use crate::feed::use_feed;
 use crate::tablet_title::tablet_title;
 use crate::{api, phone_app};
 
 const RING: Asset = asset!("/assets/ring.wav");
-const PAGE_TITLE: &str = "Tablette de la famille";
 
 /// Rings when a tablet calls the member, whichever page is shown, and holds the call.
 #[component]
@@ -36,7 +35,7 @@ pub fn CallDesk() -> Element {
         let calls = ringing.read();
         let caller = calls.first().filter(|_| answered.read().is_none());
         set_page_title(&caller.map_or_else(
-            || PAGE_TITLE.to_owned(),
+            || APP_NAME.to_owned(),
             |call| {
                 let title = tablet_title(call.tablet, call.tablet_name.as_ref());
                 format!("☎ {title} appelle")
