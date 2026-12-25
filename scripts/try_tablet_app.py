@@ -24,10 +24,12 @@ import sys
 import threading
 import time
 import urllib.request
-import xml.etree.ElementTree as ElementTree
-from collections.abc import Callable, Iterator
+import xml.etree.ElementTree as ET
+from collections.abc import Callable, Generator, Mapping, Sequence
+from dataclasses import dataclass
+from enum import Enum
 from pathlib import Path
-from typing import IO, Any, TypeVar
+from typing import IO, NewType, TypeVar
 
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / "target" / "try-tablet-app"
@@ -50,45 +52,104 @@ LEAST_MEMORY_MB = 300
 TABLET_PORT = 3519
 TABLET_ADDRESS = f"http://localhost:{TABLET_PORT}"
 
-HOME, BACK, VOLUME_UP, VOLUME_DOWN, POWER = 3, 4, 24, 25, 26
-DELETE, END_OF_LINE, ENTER, MUTE, APP_SWITCHER, ASSISTANT = 67, 123, 66, 164, 187, 219
 # Music, and calls.
 CALL_STREAMS = (3, 0)
 
+# In a WebSocket message, these sizes say that the real one follows, in two or in eight bytes.
+SIZE_IN_TWO_BYTES, SIZE_IN_EIGHT_BYTES = 126, 127
+
+# The time limit of the commands that answer at once.
+SECONDS = 60
+
+Serial = NewType("Serial", str)
+CallId = NewType("CallId", int)
 T = TypeVar("T")
 
 
-class Stop(Exception):
+class TrialError(Exception):
     """The trial cannot go on. The message says why."""
+
+
+class Navigation(Enum):
+    """What is at the bottom of the screen, as Android names it."""
+
+    BUTTONS = "threebutton"
+    GESTURES = "gestural"
+
+
+class Key(Enum):
+    """The numbers are Android's."""
+
+    HOME = 3
+    BACK = 4
+    VOLUME_UP = 24
+    VOLUME_DOWN = 25
+    POWER = 26
+    ENTER = 66
+    DELETE = 67
+    END_OF_LINE = 123
+    MUTE = 164
+    APP_SWITCHER = 187
+    ASSISTANT = 219
+
+
+@dataclass(frozen=True)
+class Size:
+    width: int
+    height: int
+
+
+@dataclass(frozen=True)
+class Pixel:
+    x: int
+    y: int
+
+
+@dataclass(frozen=True)
+class Place:
+    """A position in parts of the screen's width and height."""
+
+    x: float
+    y: float
 
 
 def wait_for(what: str, get: Callable[[], T], seconds: float = 60) -> T:
     """The first answer of `get` that is true. A slow tablet can fail to answer at all."""
     end = time.monotonic() + seconds
-    problem = ""
     while True:
+        problem = None
         try:
-            if answer := get():
+            answer = get()
+        except (TrialError, OSError, ValueError, http.client.HTTPException) as error:
+            problem = error
+        else:
+            if answer:
                 return answer
-            problem = ""
-        except (Stop, OSError, ValueError, http.client.HTTPException) as error:
-            problem = f" ({error})"
         if time.monotonic() > end:
-            raise Stop(f"not after {seconds:.0f} s: {what}{problem}")
+            about = f": {what}" if what else ""
+            reason = f" ({problem})" if problem is not None else ""
+            raise TrialError(f"not after {seconds:.0f} s{about}{reason}") from problem
         time.sleep(0.5)
 
 
-def happens(get: Callable[[], object], seconds: float) -> bool:
+def failure_of(get: Callable[[], object], seconds: float) -> TrialError | None:
+    """Why `get` has no true answer in time, or nothing when it has one."""
     try:
-        return bool(wait_for("", get, seconds))
-    except Stop:
-        return False
+        wait_for("", get, seconds)
+    except TrialError as error:
+        return error
+    return None
+
+
+def happens(get: Callable[[], object], seconds: float) -> bool:
+    """A tablet that does not answer counts as a no."""
+    return failure_of(get, seconds) is None
 
 
 def free_port() -> int:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
+        return int(probe.getsockname()[1])
 
 
 def free_memory_mb() -> int | None:
@@ -110,29 +171,43 @@ def free_memory_mb() -> int | None:
             ]
 
         status = Status(length=ctypes.sizeof(Status))
-        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status))
+        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+            return None
         # Windows refuses memory once all of it is reserved, even when some is not in use.
-        return min(status.available, status.available_reserved) >> 20
-    with contextlib.suppress(OSError):
-        found = re.search(r"MemAvailable:\s+(\d+) kB", Path("/proc/meminfo").read_text())
-        return int(found[1]) >> 10 if found else None
-    return None
+        return int(min(status.available, status.available_reserved)) >> 20
+    try:
+        about = Path("/proc/meminfo").read_text(encoding="utf-8")
+    except OSError:
+        return None
+    found = re.search(r"MemAvailable:\s+(\d+) kB", about)
+    return int(found[1]) >> 10 if found else None
 
 
-def start(command: list[str | Path], log: IO[bytes], **options: Any) -> subprocess.Popen[bytes]:
+def start(
+    command: Sequence[str | Path],
+    log: IO[bytes],
+    *,
+    environment: Mapping[str, str] | None = None,
+    folder: Path | None = None,
+) -> subprocess.Popen[bytes]:
     """Starts a program that `stop` can end with the programs it started itself."""
-    if sys.platform == "win32":
-        options["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
-    else:
-        options["start_new_session"] = True
     return subprocess.Popen(
-        command, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, **options
+        command,
+        stdin=subprocess.DEVNULL,
+        stdout=log,
+        stderr=subprocess.STDOUT,
+        env=environment,
+        cwd=folder,
+        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0,
+        start_new_session=sys.platform != "win32",
     )
 
 
 def stop(program: subprocess.Popen[bytes]) -> None:
+    """Has no time limit: a trial does not end while its programs run."""
     if sys.platform == "win32":
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(program.pid)], capture_output=True)
+        command = ["taskkill", "/T", "/F", "/PID", str(program.pid)]
+        subprocess.run(command, capture_output=True, check=False)
     else:
         with contextlib.suppress(ProcessLookupError):
             os.killpg(program.pid, signal.SIGKILL)
@@ -141,32 +216,91 @@ def stop(program: subprocess.Popen[bytes]) -> None:
 
 def remove_folder(folder: Path) -> None:
     """Windows keeps a file for a moment after its program ends."""
+    problem = None
     for _ in range(20):
-        shutil.rmtree(folder, ignore_errors=True)
+        try:
+            shutil.rmtree(folder)
+        except OSError as error:
+            problem = error
         if not folder.exists():
             return
         time.sleep(0.5)
-    raise Stop(f"cannot remove {folder}: does an earlier trial still run?")
+    raise TrialError(
+        f"cannot remove {folder}: does an earlier trial still run? ({problem})"
+    ) from problem
 
 
-def ask_page(port: int, address_part: str, script: str) -> Any:
+def run_briefly(
+    command: Sequence[str | Path],
+    *,
+    typed: bytes = b"",
+    environment: Mapping[str, str] | None = None,
+) -> str:
+    """What a command that ends at once prints."""
+    done = subprocess.run(
+        command,
+        input=typed,
+        env=environment,
+        cwd=ROOT,
+        capture_output=True,
+        check=False,
+        timeout=SECONDS,
+    )
+    if done.returncode != 0:
+        problem = done.stderr.decode(errors="replace").strip()
+        raise TrialError(f"`{' '.join(map(str, command))}` failed: {problem}")
+    return done.stdout.decode(errors="replace")
+
+
+def read_json(text: str | bytes) -> object:
+    try:
+        return json.loads(text)
+    except ValueError as error:
+        raise TrialError(f"an answer is not JSON: {error}") from error
+
+
+def ask_page(port: int, address_part: str, script: str) -> object:
     """Runs a script in a page of the browser, or web view, that is debugged at the port."""
-    with urllib.request.urlopen(f"http://127.0.0.1:{port}/json", timeout=8) as answer:
-        targets = json.load(answer)
-    pages = [t for t in targets if t["type"] == "page" and address_part in t["url"]]
-    if not pages:
-        raise Stop("the page is not open")
-    path = "/" + pages[0]["webSocketDebuggerUrl"].split("/", 3)[3]
+    path = page_socket(port, address_part)
     question = {"expression": script, "returnByValue": True, "awaitPromise": True}
     message = {"id": 1, "method": "Runtime.evaluate", "params": question}
-    with socket.create_connection(("127.0.0.1", port), timeout=8) as connection:
-        with connection.makefile("rb") as answers:
-            open_socket(connection, answers, f"127.0.0.1:{port}", path)
-            send_text(connection, json.dumps(message))
-            result = json.loads(read_text(answers))
-    if "error" in result or "exceptionDetails" in result["result"]:
-        raise Stop(f"the page refused `{script}`: {result}")
-    return result["result"]["result"].get("value")
+    with (
+        socket.create_connection(("127.0.0.1", port), timeout=8) as connection,
+        connection.makefile("rb") as answers,
+    ):
+        open_socket(connection, answers, f"127.0.0.1:{port}", path)
+        send_text(connection, json.dumps(message))
+        text = read_text(answers)
+    match read_json(text):
+        case {"result": {"result": dict(found)} as result} if "exceptionDetails" not in result:
+            return found.get("value")
+        case refusal:
+            raise TrialError(f"the page refused `{script}`: {refusal}")
+
+
+def page_socket(port: int, address_part: str) -> str:
+    """The path that debugs the first page with this in its address."""
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}/json", timeout=8) as answer:
+        targets = read_json(answer.read())
+    if not isinstance(targets, list):
+        raise TrialError("the browser gives no list of pages")
+    for target in targets:
+        match target:
+            case {"type": "page", "url": str(url), "webSocketDebuggerUrl": str(address)} if (
+                address_part in url
+            ):
+                return path_of(address)
+            case _:
+                pass
+    raise TrialError("the page is not open")
+
+
+def path_of(address: str) -> str:
+    match address.split("/", 3):
+        case [_, _, _, path]:
+            return f"/{path}"
+        case _:
+            raise TrialError("the address that debugs the page has no path")
 
 
 def open_socket(connection: socket.socket, answers: IO[bytes], host: str, path: str) -> None:
@@ -181,7 +315,7 @@ def open_socket(connection: socket.socket, answers: IO[bytes], host: str, path: 
     ]
     connection.sendall(("\r\n".join(lines) + "\r\n\r\n").encode())
     if b" 101 " not in answers.readline():
-        raise Stop("the page refuses to be debugged")
+        raise TrialError("the page refuses to be debugged")
     while answers.readline().strip():
         pass
 
@@ -189,7 +323,7 @@ def open_socket(connection: socket.socket, answers: IO[bytes], host: str, path: 
 def send_text(connection: socket.socket, text: str) -> None:
     data = text.encode()
     size = len(data)
-    length = bytes([0x80 | size]) if size < 126 else b"\xfe" + struct.pack(">H", size)
+    length = bytes([0x80 | size]) if size < SIZE_IN_TWO_BYTES else b"\xfe" + struct.pack(">H", size)
     # An all-zero mask, which leaves the text as it is: the rules only ask for one.
     connection.sendall(b"\x81" + length + bytes(4) + data)
 
@@ -198,9 +332,9 @@ def read_text(answers: IO[bytes]) -> bytes:
     text = b""
     while True:
         first, size = read_exactly(answers, 2)
-        if size == 126:
+        if size == SIZE_IN_TWO_BYTES:
             (size,) = struct.unpack(">H", read_exactly(answers, 2))
-        elif size == 127:
+        elif size == SIZE_IN_EIGHT_BYTES:
             (size,) = struct.unpack(">Q", read_exactly(answers, 8))
         text += read_exactly(answers, size)
         if first & 0x80:
@@ -210,7 +344,7 @@ def read_text(answers: IO[bytes]) -> bytes:
 def read_exactly(answers: IO[bytes], size: int) -> bytes:
     data = answers.read(size)
     if len(data) < size:
-        raise Stop("the page closed the connection")
+        raise TrialError("the page closed the connection")
     return data
 
 
@@ -234,18 +368,12 @@ class Server:
         }
 
     @contextlib.contextmanager
-    def running(self) -> Iterator[None]:
+    def running(self) -> Generator[None]:
         remove_folder(WORK / "data")
-        subprocess.run(
-            [self.program, "add-member", MEMBER],
-            input=PASSWORD.encode() + b"\n",
-            env=self.environment,
-            cwd=ROOT,
-            capture_output=True,
-            check=True,
-        )
+        add_member = (self.program, "add-member", MEMBER)
+        run_briefly(add_member, typed=PASSWORD.encode() + b"\n", environment=self.environment)
         with self.log_file.open("wb") as log:
-            program = start([self.program], log, env=self.environment, cwd=ROOT)
+            program = start([self.program], log, environment=self.environment, folder=ROOT)
             try:
                 wait_for("the server answers", lambda: self.ask("GET", "/health"))
                 self.sign_in()
@@ -257,48 +385,60 @@ class Server:
     def sign_in(self) -> None:
         self.ask("POST", "/api/session", {"name": MEMBER, "password": PASSWORD})
 
-    def ask(self, method: str, path: str, content: object = None) -> str:
+    def ask(self, method: str, path: str, content: object = None) -> bytes:
         """Asks as the back-end's page does."""
         headers = {"Host": self.host, "Origin": f"http://{self.host}", "Cookie": self.cookie}
         data = None
         if content is not None:
             headers["Content-Type"] = "application/json"
             data = json.dumps(content).encode()
-        address = f"http://127.0.0.1:{self.port}{path}"
-        request = urllib.request.Request(address, data, headers, method=method)
-        with urllib.request.urlopen(request, timeout=10) as answer:
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}{path}", data, headers, method=method
+        )
+        with urllib.request.urlopen(request, timeout=10) as answer:  # ruff: ignore[suspicious-url-open-usage] it asks this computer
             if cookie := answer.headers["Set-Cookie"]:
                 self.cookie = cookie.split(";")[0]
-            return answer.read().decode()
+            return bytes(answer.read())
 
-    def last_call(self) -> int:
-        calls = re.findall(r"a call rings.*?\bcall=(\d+)", self.log_file.read_text("utf-8"))
-        return int(calls[-1]) if calls else 0
+    def new_code(self) -> str:
+        """What connects a tablet."""
+        match read_json(self.ask("POST", "/api/tablets/code")):
+            case {"code": str(code)}:
+                return code
+            case _:
+                raise TrialError("the server gives no code")
+
+    def last_call(self) -> CallId:
+        """The highest so far, or 0 before the first one."""
+        calls = re.findall(
+            r"a call rings.*?\bcall=(\d+)", self.log_file.read_text(encoding="utf-8")
+        )
+        return CallId(int(calls[-1]) if calls else 0)
 
 
 class Browser:
     """The back-end in a browser without a window, with a false camera and a false microphone."""
 
-    def __init__(self, program: str, server: Server) -> None:
+    def __init__(self, program: Path, server: Server) -> None:
         self.program = program
         self.server = server
         self.port = free_port()
 
     @staticmethod
-    def find() -> str | None:
+    def find() -> Path | None:
         for name in ("google-chrome", "chromium", "chromium-browser", "microsoft-edge", "chrome"):
-            if program := shutil.which(name):
-                return program
-        folders = [os.environ.get(n) for n in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA")]
-        for folder in filter(None, folders):
+            if (found := shutil.which(name)) is not None:
+                return Path(found)
+        places = ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA")
+        for folder in filter(None, (os.environ.get(place, "") for place in places)):
             for name in ("Google/Chrome/Application/chrome", "Microsoft/Edge/Application/msedge"):
                 program = Path(folder) / f"{name}.exe"
                 if program.exists():
-                    return str(program)
+                    return program
         return None
 
     @contextlib.contextmanager
-    def running(self) -> Iterator[None]:
+    def running(self) -> Generator[None]:
         remove_folder(WORK / "browser")
         command = [
             self.program,
@@ -329,7 +469,7 @@ class Browser:
             finally:
                 stop(program)
 
-    def ask(self, script: str) -> Any:
+    def ask(self, script: str) -> object:
         return ask_page(self.port, self.server.host, script)
 
     def press(self, button: str) -> None:
@@ -341,63 +481,69 @@ class Browser:
         wait_for(f"the back-end's button « {button} »", lambda: self.ask(script))
 
 
+@dataclass(frozen=True)
 class View:
-    def __init__(self, node: ElementTree.Element) -> None:
-        self.text = node.get("text", "")
-        left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds", "")))
-        self.center = ((left + right) // 2, (top + bottom) // 2)
+    text: str
+    center: Pixel
+
+
+def view_from(node: ET.Element) -> View:
+    left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds", "")))
+    return View(node.get("text", ""), Pixel((left + right) // 2, (top + bottom) // 2))
 
 
 class Device:
     """A tablet that `adb` reaches."""
 
-    def __init__(self, adb: str, serial: str, adb_port: int | None) -> None:
-        self.command = [adb, *(["-P", str(adb_port)] if adb_port else []), "-s", serial]
+    def __init__(self, adb: Path, serial: Serial, adb_port: int | None) -> None:
+        port = () if adb_port is None else ("-P", str(adb_port))
+        self.command: tuple[str | Path, ...] = (adb, *port, "-s", serial)
         self.page_port = free_port()
 
     def adb(self, *arguments: str | Path, seconds: float = 90) -> str:
         command = [*self.command, *map(str, arguments)]
         try:
             done = subprocess.run(
-                command, capture_output=True, timeout=seconds, stdin=subprocess.DEVNULL
+                command,
+                capture_output=True,
+                check=False,
+                timeout=seconds,
+                stdin=subprocess.DEVNULL,
             )
-        except subprocess.TimeoutExpired:
-            raise Stop(f"the tablet does not answer: adb {arguments[0]}") from None
+        except subprocess.TimeoutExpired as error:
+            raise TrialError(f"the tablet does not answer: adb {arguments[0]}") from error
         return (done.stdout + done.stderr).decode(errors="replace").strip()
 
     def shell(self, command: str) -> str:
         return self.adb("shell", command)
 
-    def press(self, *keys: int) -> None:
-        self.shell("input keyevent " + " ".join(map(str, keys)))
+    def press(self, *keys: Key) -> None:
+        self.shell("input keyevent " + " ".join(str(key.value) for key in keys))
 
-    def tap(self, x: int, y: int) -> None:
-        self.shell(f"input tap {x} {y}")
+    def tap(self, position: Pixel) -> None:
+        self.shell(f"input tap {position.x} {position.y}")
 
-    def swipe(
-        self, start: tuple[float, float], end: tuple[float, float], milliseconds: int
-    ) -> None:
-        """Positions are parts of the screen's width and height."""
-        width, height = self.size()
-        points = [start[0] * width, start[1] * height, end[0] * width, end[1] * height]
+    def swipe(self, start: Place, end: Place, milliseconds: int) -> None:
+        size = self.size()
+        points = [start.x * size.width, start.y * size.height]
+        points += [end.x * size.width, end.y * size.height]
         self.shell("input swipe " + " ".join(str(int(p)) for p in points) + f" {milliseconds}")
 
-    def size(self) -> tuple[int, int]:
+    def size(self) -> Size:
         found = re.search(r"\bcur=(\d+)x(\d+)", self.shell("dumpsys window displays"))
         if not found:
-            raise Stop("the tablet does not give the size of its screen")
-        return int(found[1]), int(found[2])
+            raise TrialError("the tablet does not give the size of its screen")
+        return Size(int(found[1]), int(found[2]))
 
-    def navigate_with(self, way: str) -> None:
-        """The buttons at the bottom of the screen, or the gestures: `threebutton`, `gestural`."""
-        overlay = f"com.android.internal.systemui.navbar.{way}"
+    def navigate_with(self, way: Navigation) -> None:
+        overlay = f"com.android.internal.systemui.navbar.{way.value}"
         self.shell(f"cmd overlay enable-exclusive --category {overlay}")
 
     # What Android says.
 
     def front(self) -> str:
         found = re.search(r"topResumedActivity=.*?\{\S+ \S+ (\S+/\S+)", self.activities())
-        return found[1] if found else ""
+        return str(found[1]) if found else ""
 
     def is_locked(self) -> bool:
         return "mLockTaskModeState=LOCKED" in self.activities()
@@ -430,7 +576,7 @@ class Device:
         answer = self.shell(f"cmd audio {question}")
         found = re.search(r"-> (\d+)", answer)
         if not found:
-            raise Stop(f"no volume: {answer}")
+            raise TrialError(f"no volume: {answer}")
         return int(found[1])
 
     # The app's own screens.
@@ -439,31 +585,32 @@ class Device:
         screen = self.shell(f"dumpsys activity {SCREEN}")
         found = re.search(rf"\{{[0-9a-f]+ ([VGI])[^}}]*:id/{view}[ }}]", screen)
         if not found:
-            raise Stop(f"the app has no `{view}`")
-        return found[1] == "V"
+            raise TrialError(f"the app has no `{view}`")
+        return str(found[1]) == "V"
 
     def view(self, name: str) -> View:
         """What the screen shows under this id, by Android's list of what can be touched."""
         views = self.views()
         if "aerr_wait" in views:
             # Android asks whether to wait for a slow program, over everything else.
-            self.tap(*views["aerr_wait"].center)
+            self.tap(views["aerr_wait"].center)
             views = self.views()
         if name not in views:
-            raise Stop("it is not on the screen")
+            raise TrialError("it is not on the screen")
         return views[name]
 
     def views(self) -> dict[str, View]:
         file = "/data/local/tmp/family-tablet-views.xml"
         text = self.shell(f"rm -f {file}; uiautomator dump {file} >/dev/null 2>&1; cat {file}")
         try:
-            nodes = ElementTree.fromstring(text).iter("node")
-        except ElementTree.ParseError:
-            raise Stop("Android does not list what the screen shows") from None
-        return {node.get("resource-id", "").rpartition("/")[2]: View(node) for node in nodes}
+            screen = ET.fromstring(text)  # ruff: ignore[suspicious-xml-element-tree-usage] Android's own text
+        except ET.ParseError as error:
+            raise TrialError("Android does not list what the screen shows") from error
+        nodes = screen.iter("node")
+        return {node.get("resource-id", "").rpartition("/")[2]: view_from(node) for node in nodes}
 
     def touch(self, name: str) -> None:
-        self.tap(*wait_for(f"`{name}` shows", lambda: self.view(name).center))
+        self.tap(wait_for(f"`{name}` shows", lambda: self.view(name).center))
         time.sleep(0.5)
 
     def type_in(self, name: str, text: str) -> None:
@@ -476,18 +623,18 @@ class Device:
     def type(self, text: str, is_typed: Callable[[], bool]) -> None:
         """A slow tablet can type a letter twice: it then types everything again."""
         for _ in range(5):
-            self.press(END_OF_LINE, *[DELETE] * 40)
+            self.press(Key.END_OF_LINE, *[Key.DELETE] * 40)
             self.shell("input text " + shlex.quote(text))
             if happens(is_typed, 5):
                 return
-        raise Stop(f"the tablet does not type `{text}`")
+        raise TrialError(f"the tablet does not type `{text}`")
 
     # The page.
 
-    def page(self, script: str) -> Any:
+    def page(self, script: str) -> object:
         process = self.shell(f"pidof {APP}").split()
         if not process:
-            raise Stop("the app does not run")
+            raise TrialError("the app does not run")
         page = f"localabstract:webview_devtools_remote_{process[0]}"
         self.adb("forward", f"tcp:{self.page_port}", page)
         return ask_page(self.page_port, "/tablette", script)
@@ -499,7 +646,11 @@ class Device:
             f"(document.querySelector({json.dumps(selector)}).getBoundingClientRect())"
             ".map(position => Math.round(position * devicePixelRatio))"
         )
-        self.tap(*self.page(script))
+        match self.page(script):
+            case [int(x), int(y)]:
+                self.tap(Pixel(x, y))
+            case other:
+                raise TrialError(f"no position of `{selector}`: {other}")
 
     # The way to the server.
 
@@ -532,13 +683,23 @@ class Device:
         wait_for("the app starts again", lambda: self.shell(f"pidof {APP}") not in ("", old))
 
     def save(self, name: str) -> None:
-        with contextlib.suppress(subprocess.TimeoutExpired):
-            command = [*self.command, "exec-out", "screencap", "-p"]
-            picture = subprocess.run(command, capture_output=True, timeout=30).stdout
-            (FAILURES / f"{name}.png").write_bytes(picture)
-        with contextlib.suppress(Stop):
+        command = [*self.command, "exec-out", "screencap", "-p"]
+        try:
+            picture = subprocess.run(command, capture_output=True, check=False, timeout=30)
+        except subprocess.TimeoutExpired as error:
+            print(f"no picture: {error}", file=sys.stderr)
+        else:
+            if picture.returncode == 0:
+                (FAILURES / f"{name}.png").write_bytes(picture.stdout)
+            else:
+                problem = picture.stderr.decode(errors="replace").strip()
+                print(f"no picture: {problem}", file=sys.stderr)
+        try:
             log = self.adb("logcat", "-d", "-b", "main,system,events,crash", "-v", "time")
-            (FAILURES / f"{name}.log").write_text(log, "utf-8")
+        except TrialError as error:
+            print(f"no log: {error}", file=sys.stderr)
+        else:
+            (FAILURES / f"{name}.log").write_text(log, encoding="utf-8")
 
 
 def shows_bar(windows: str) -> bool:
@@ -568,39 +729,83 @@ class Emulator(Device):
 
 def sdk() -> Path:
     for name in ("ANDROID_HOME", "ANDROID_SDK_ROOT"):
-        if folder := os.environ.get(name):
+        if folder := os.environ.get(name, ""):
             return Path(folder)
-    raise Stop("ANDROID_HOME does not say where the Android SDK is: see .env.example")
+    raise TrialError("ANDROID_HOME does not say where the Android SDK is: see .env.example")
 
 
-def tool(folder: str, name: str) -> str:
+def tool(folder: str, name: str) -> Path:
     program = sdk() / folder / (name + (".exe" if os.name == "nt" else ""))
     if not program.exists():
-        raise Stop(f"the Android SDK has no {folder}: install it with `sdkmanager {folder}`")
-    return str(program)
+        raise TrialError(f"the Android SDK has no {folder}: install it with `sdkmanager {folder}`")
+    return program
 
 
 @contextlib.contextmanager
-def emulator() -> Iterator[Device]:
+def emulator() -> Generator[Device]:
     """A new tablet with Android 16, which leaves nothing behind."""
     adb, program = tool("platform-tools", "adb"), tool("emulator", "emulator")
     processor = "arm64-v8a" if platform.machine().lower() in ("arm64", "aarch64") else "x86_64"
     image = f"system-images/{ANDROID}/{IMAGE}/{processor}/"
     if not (sdk() / image).exists():
         package = f"system-images;{ANDROID};{IMAGE};{processor}"
-        raise Stop(f'the emulator needs an Android: `sdkmanager "{package}"`')
+        raise TrialError(f'the emulator needs an Android: `sdkmanager "{package}"`')
     memory = free_memory_mb()
     if memory is not None and memory < NEEDED_MEMORY_MB:
-        raise Stop(
+        raise TrialError(
             f"{memory} MB of memory are free, and the emulator needs {NEEDED_MEMORY_MB}: "
             "close some programs first"
         )
 
     machines = WORK / "avd"
     remove_folder(machines)
+    write_machine(machines, processor, image)
+    port, adb_port = emulator_port(), free_port()
+    environment = os.environ | {
+        "ANDROID_AVD_HOME": str(machines),
+        "ANDROID_SDK_ROOT": str(sdk()),
+        # Its own, so that nothing here touches the devices of another program.
+        "ANDROID_ADB_SERVER_PORT": str(adb_port),
+    }
+    options = ("-no-window", "-no-snapshot", "-no-boot-anim", "-no-metrics", "-no-audio")
+    command = [program, "-avd", "tablet", "-port", str(port), *options]
+    command += ["-gpu", "swiftshader_indirect"]
+    own_adb = (adb, "-P", str(adb_port))
+    try:
+        run_briefly([*own_adb, "start-server"])
+        done = threading.Event()
+        with (WORK / "emulator.log").open("wb") as log:
+            running = start(command, log, environment=environment)
+            guard = threading.Thread(target=guard_memory, args=(running, done))
+            guard.start()
+            try:
+                device = Emulator(adb, Serial(f"emulator-{port}"), adb_port)
+                print("Android starts…", flush=True)
+                device.wait_for_start()
+                yield device
+            finally:
+                done.set()
+                guard.join()
+                stop(running)
+    finally:
+        # A start that took too long can leave a server too.
+        command = [*own_adb, "kill-server"]
+        try:
+            subprocess.run(command, capture_output=True, check=False, timeout=SECONDS)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            print(error, file=sys.stderr)
+        try:
+            remove_folder(machines)
+        except TrialError as error:
+            # Raised here, it would hide what stopped the trial.
+            print(error, file=sys.stderr)
+
+
+def write_machine(machines: Path, processor: str, image: str) -> None:
+    """What the emulator reads about the tablet."""
     machine = machines / "tablet.avd"
     machine.mkdir(parents=True)
-    (machines / "tablet.ini").write_text(f"path={machine}\ntarget={ANDROID}\n", "utf-8")
+    (machines / "tablet.ini").write_text(f"path={machine}\ntarget={ANDROID}\n", encoding="utf-8")
     settings = {
         "abi.type": processor,
         "hw.cpu.arch": processor.replace("arm64-v8a", "arm64"),
@@ -617,46 +822,17 @@ def emulator() -> Iterator[Device]:
         "tag.id": IMAGE,
     }
     lines = [f"{name}={value}\n" for name, value in settings.items()]
-    (machine / "config.ini").write_text("".join(lines), "utf-8")
-
-    port, adb_port = emulator_port(), free_port()
-    environment = os.environ | {
-        "ANDROID_AVD_HOME": str(machines),
-        "ANDROID_SDK_ROOT": str(sdk()),
-        # Its own, so that nothing here touches the devices of another program.
-        "ANDROID_ADB_SERVER_PORT": str(adb_port),
-    }
-    options = "-no-window -no-snapshot -no-boot-anim -no-metrics -no-audio"
-    options += " -gpu swiftshader_indirect"
-    command = [program, "-avd", "tablet", "-port", str(port), *options.split()]
-    subprocess.run([adb, "-P", str(adb_port), "start-server"], capture_output=True)
-    done = threading.Event()
-    with (WORK / "emulator.log").open("wb") as log:
-        running = start(command, log, env=environment)
-        guard = threading.Thread(target=guard_memory, args=(running, done))
-        guard.start()
-        try:
-            device = Emulator(adb, f"emulator-{port}", adb_port)
-            print("Android starts…", flush=True)
-            device.wait_for_start()
-            yield device
-        finally:
-            done.set()
-            guard.join()
-            stop(running)
-            subprocess.run([adb, "-P", str(adb_port), "kill-server"], capture_output=True)
-            remove_folder(machines)
+    (machine / "config.ini").write_text("".join(lines), encoding="utf-8")
 
 
 def emulator_port() -> int:
     """An even one, with the next one free too. Another adb looks for emulators below 5586."""
     for port in range(5600, 5680, 2):
-        with socket.socket() as first, socket.socket() as second:
-            with contextlib.suppress(OSError):
-                first.bind(("127.0.0.1", port))
-                second.bind(("127.0.0.1", port + 1))
-                return port
-    raise Stop("no port is free for the emulator")
+        with socket.socket() as first, socket.socket() as second, contextlib.suppress(OSError):
+            first.bind(("127.0.0.1", port))
+            second.bind(("127.0.0.1", port + 1))
+            return port
+    raise TrialError("no port is free for the emulator")
 
 
 def guard_memory(program: subprocess.Popen[bytes], done: threading.Event) -> None:
@@ -671,18 +847,15 @@ def guard_memory(program: subprocess.Popen[bytes], done: threading.Event) -> Non
 
 
 @contextlib.contextmanager
-def plugged_tablet(serial: str) -> Iterator[Device]:
+def plugged_tablet(serial: Serial | None) -> Generator[Device]:
+    """Without a serial, the only tablet that is plugged in."""
     adb = tool("platform-tools", "adb")
-    if not serial:
-        listed = subprocess.run([adb, "devices"], capture_output=True, text=True).stdout
-        serials = re.findall(r"^(\S+)\tdevice$", listed, re.MULTILINE)
-        if len(serials) != 1:
-            raise Stop(f"{len(serials)} devices are plugged in: name one with `--device <serial>`")
-        (serial,) = serials
-    device = PluggedTablet(adb, serial, None)
+    device = PluggedTablet(adb, only_serial(adb) if serial is None else serial, None)
     device.wait_for_start()
     if device.shell(f"pm path {APP}"):
-        raise Stop("the tablet already has the app: a trial would remove it, with its settings")
+        raise TrialError(
+            "the tablet already has the app: a trial would remove it, with its settings"
+        )
     has_gestures = device.shell("settings get secure navigation_mode").strip() == "2"
     try:
         yield device
@@ -690,14 +863,26 @@ def plugged_tablet(serial: str) -> Iterator[Device]:
         cleaning: list[Callable[[], object]] = [
             lambda: device.shell(f"dpm remove-active-admin {OWNER}"),
             lambda: device.adb("uninstall", APP),
-            lambda: has_gestures and device.navigate_with("gestural"),
+            lambda: has_gestures and device.navigate_with(Navigation.GESTURES),
             device.disconnect,
             lambda: device.adb("forward", "--remove", f"tcp:{device.page_port}"),
         ]
         for clean in cleaning:
             # One without an answer does not stop the others.
-            with contextlib.suppress(Stop):
+            try:
                 clean()
+            except (TrialError, OSError) as error:
+                print(error, file=sys.stderr)
+
+
+def only_serial(adb: Path) -> Serial:
+    listed = run_briefly([adb, "devices"])
+    serials = re.findall(r"^(\S+)\tdevice\r?$", listed, re.MULTILINE)
+    if len(serials) != 1:
+        raise TrialError(
+            f"{len(serials)} devices are plugged in: name one with `--device <serial>`"
+        )
+    return Serial(str(serials[0]))
 
 
 class Trial:
@@ -706,7 +891,7 @@ class Trial:
         self.server = server
         self.failures = 0
 
-    def check(self, what: str, is_right: bool, detail: object = "") -> None:
+    def check(self, what: str, *, is_right: bool, detail: object = "") -> None:
         if is_right:
             print(f"  ok     {what}", flush=True)
             return
@@ -716,22 +901,31 @@ class Trial:
         self.device.save(name)
 
     def check_soon(self, what: str, get: Callable[[], object], seconds: float = 20) -> None:
-        is_right = happens(get, seconds)
-        front = "" if is_right else self.device.front()
-        self.check(what, is_right, f"not after {seconds:.0f} s, with {front} in front")
+        failure = failure_of(get, seconds)
+        front = "" if failure is None else self.device.front()
+        self.check(what, is_right=failure is None, detail=f"{failure}, with {front} in front")
 
     def check_kept(self, what: str) -> None:
         """The app is in front, with nothing over it and the page that `mark_page` saw."""
-        kept = happens(self.device.is_kept, 10)
-        same = kept and happens(lambda: self.device.page("window.isSame === true"), 10)
-        front = f"{self.device.front()} is in front, maybe under something else"
-        self.check(what, same, "another page" if kept else front)
+
+        def is_same() -> bool:
+            if self.device.page("window.isSame === true") is True:
+                return True
+            raise TrialError("another page")
+
+        failure = failure_of(self.device.is_kept, 10)
+        place = "in front, maybe under something else"
+        if failure is None:
+            failure = failure_of(is_same, 10)
+            place = "in front"
+        detail = f"{failure}, with {self.device.front()} {place}"
+        self.check(what, is_right=failure is None, detail=detail)
 
     def mark_page(self) -> None:
         wait_for("the page shows", self.has_contact)
         self.device.page("void (window.isSame = true)")
 
-    def run(self, names: list[str]) -> None:
+    def run(self, names: Sequence[str]) -> None:
         steps = {name: step for name, step in STEPS.items() if not names or name in names}
         # Until the first restart, the home button opens a second screen of the app.
         always = {"setup": Trial.set_up, "restart": Trial.try_restart}
@@ -740,10 +934,10 @@ class Trial:
             began = time.monotonic()
             try:
                 step(self)
-            except (Stop, OSError, http.client.HTTPException) as error:
-                self.check(f"the step {name} ends", False, error)
+            except (TrialError, OSError, http.client.HTTPException) as error:
+                self.check(f"the step {name} ends", is_right=False, detail=error)
                 if name in always:
-                    raise Stop(f"the other steps need the {name}") from None
+                    raise TrialError(f"the other steps need the {name}") from error
             print(f"  {time.monotonic() - began:.0f} s", flush=True)
 
     # The steps.
@@ -752,9 +946,9 @@ class Trial:
         """As docs/tablet.md says."""
         device = self.device
         answer = device.adb("install", "-t", "-g", APK, seconds=300)
-        self.check("the app installs", "Success" in answer, answer)
+        self.check("the app installs", is_right="Success" in answer, detail=answer)
         device.shell("settings put secure immersive_mode_confirmations confirmed")
-        device.navigate_with("threebutton")
+        device.navigate_with(Navigation.BUTTONS)
 
         def lock() -> bool:
             # Just after a start, Android can say that there are accounts.
@@ -768,11 +962,11 @@ class Trial:
         wait_for("the address form closes", self.save_address)
         has_form = "!!document.querySelector('#code')"
         wait_for("the pairing form shows", lambda: device.page(has_form), 120)
-        code = json.loads(self.server.ask("POST", "/api/tablets/code"))["code"]
+        code = self.server.new_code()
         typed = "document.querySelector('#code').value.replace(/\\W/g, '')"
         device.touch_page("#code")
         device.type(code, lambda: device.page(typed) == re.sub(r"\W", "", code))
-        device.press(ENTER)
+        device.press(Key.ENTER)
         self.check_soon("the code connects the tablet", self.has_contact, 60)
         self.check_soon("the tablet is locked on the page", device.is_kept)
 
@@ -786,15 +980,21 @@ class Trial:
         device = self.device
         self.mark_page()
         gestures: dict[str, Callable[[], object]] = {
-            "the home button": lambda: device.press(HOME),
-            "the app switcher": lambda: device.press(APP_SWITCHER),
-            "the back button": lambda: device.press(BACK),
-            "the assistant": lambda: device.press(ASSISTANT),
-            "a swipe from the left edge": lambda: device.swipe((0.002, 0.5), (0.4, 0.5), 200),
-            "a swipe from the top": lambda: device.swipe((0.5, 0), (0.5, 0.9), 300),
-            "a swipe from the bottom": lambda: device.swipe((0.5, 0.999), (0.5, 0.2), 150),
-            "a slow swipe from the bottom": lambda: device.swipe((0.5, 0.999), (0.5, 0.4), 1500),
-            "a long touch": lambda: device.swipe((0.5, 0.4), (0.5, 0.4), 1500),
+            "the home button": lambda: device.press(Key.HOME),
+            "the app switcher": lambda: device.press(Key.APP_SWITCHER),
+            "the back button": lambda: device.press(Key.BACK),
+            "the assistant": lambda: device.press(Key.ASSISTANT),
+            "a swipe from the left edge": lambda: device.swipe(
+                Place(0.002, 0.5), Place(0.4, 0.5), 200
+            ),
+            "a swipe from the top": lambda: device.swipe(Place(0.5, 0), Place(0.5, 0.9), 300),
+            "a swipe from the bottom": lambda: device.swipe(
+                Place(0.5, 0.999), Place(0.5, 0.2), 150
+            ),
+            "a slow swipe from the bottom": lambda: device.swipe(
+                Place(0.5, 0.999), Place(0.5, 0.4), 1500
+            ),
+            "a long touch": lambda: device.swipe(Place(0.5, 0.4), Place(0.5, 0.4), 1500),
             "another app": lambda: device.shell("am start -a android.settings.SETTINGS"),
         }
         for name, act in gestures.items():
@@ -806,25 +1006,29 @@ class Trial:
         self.mark_page()
         self.check_volume_buttons()
         self.check_power_button()
-        self.device.shell("input keyevent --longpress 26")
+        self.device.shell(f"input keyevent --longpress {Key.POWER.value}")
         time.sleep(1.5)
         menu = self.device.shell("dumpsys window windows")
-        self.check("a long press on the power button opens no menu", "GlobalActions" not in menu)
+        self.check(
+            "a long press on the power button opens no menu", is_right="GlobalActions" not in menu
+        )
         self.check_awake("the screen is on after it")
-        self.device.shell(f"input keycombination -t 1500 {POWER} {VOLUME_UP}")
+        keys = f"{Key.POWER.value} {Key.VOLUME_UP.value}"
+        self.device.shell(f"input keycombination -t 1500 {keys}")
         time.sleep(1.5)
         self.check_awake("the screen is on after power and volume up")
         self.check_kept("no button leaves the page")
 
     def check_volume_buttons(self) -> None:
         volumes = self.device.volumes()
-        self.device.press(VOLUME_DOWN, VOLUME_DOWN, VOLUME_DOWN, MUTE, VOLUME_UP)
+        self.device.press(*[Key.VOLUME_DOWN] * 3, Key.MUTE, Key.VOLUME_UP)
         time.sleep(1)
         after = self.device.volumes()
-        self.check("the volume buttons do nothing", after == volumes, f"{volumes}, then {after}")
+        detail = f"{volumes}, then {after}"
+        self.check("the volume buttons do nothing", is_right=after == volumes, detail=detail)
 
     def check_power_button(self) -> None:
-        self.device.press(POWER)
+        self.device.press(Key.POWER)
         self.check_awake("the screen comes back after the power button")
         self.check_kept("the page is the same after the power button")
 
@@ -854,13 +1058,13 @@ class Trial:
         self.touch_corner(6)
         # The six touches are then too old to count.
         time.sleep(6)
-        self.check("six touches do nothing", not device.shows("family"))
+        self.check("six touches do nothing", is_right=not device.shows("family"))
         self.open_family_screen()
-        self.check("the choices wait for the word", not device.shows("family_choices"))
+        self.check("the choices wait for the word", is_right=not device.shows("family_choices"))
         device.type_in("family_word", "famile")
-        self.check("another word shows nothing", not device.shows("family_choices"))
+        self.check("another word shows nothing", is_right=not device.shows("family_choices"))
         device.touch("back_to_tablet")
-        self.check("the family's screen closes", not device.shows("family"))
+        self.check("the family's screen closes", is_right=not device.shows("family"))
         self.leave_and_come_back()
         self.check_kept("the page is the same after the way out")
 
@@ -876,8 +1080,8 @@ class Trial:
         self.check_soon("Android's settings open", is_outside)
         # Android's lock screen could come over them.
         time.sleep(4)
-        self.check("and they stay", is_outside(), device.front())
-        device.press(HOME)
+        self.check("and they stay", is_right=is_outside(), detail=device.front())
+        device.press(Key.HOME)
         self.check_soon("the home button locks the tablet again", device.is_kept)
 
     def try_address_form(self) -> None:
@@ -889,7 +1093,7 @@ class Trial:
         self.check_soon("the address form opens", lambda: device.shows("address_form"))
         device.touch_page(".contact")
         time.sleep(2)
-        self.check("a touch does not go through it", self.has_contact())
+        self.check("a touch does not go through it", is_right=self.has_contact())
         device.touch("cancel_address")
         self.check_soon("it closes", lambda: not device.shows("address_form"))
         self.check_kept("the page is the same after it")
@@ -901,7 +1105,8 @@ class Trial:
         wait_for("the volume is low", lambda: device.volumes() == [1, 1])
         self.call()
         volumes = device.volumes()
-        self.check("the call is at full volume", volumes == device.loudest(), volumes)
+        is_loudest = volumes == device.loudest()
+        self.check("the call is at full volume", is_right=is_loudest, detail=volumes)
         self.server.ask("DELETE", f"/api/calls/{self.server.last_call()}")
         nobody = "ne répond pas"
         self.check_soon("the tablet says that nobody answers", lambda: nobody in self.title())
@@ -909,7 +1114,7 @@ class Trial:
         self.check_soon("the button goes back to the page", self.has_contact)
 
         program = Browser.find()
-        if not program:
+        if program is None:
             print("  no Chrome or Edge here: nobody answers a call", flush=True)
             return
         browser = Browser(program, self.server)
@@ -918,7 +1123,8 @@ class Trial:
             browser.press("Répondre")
             self.check_soon("the call is answered", lambda: "Tu parles avec" in self.title(), 60)
             has_button = "!!document.querySelector('.call .end')"
-            self.check("the tablet has no button to hang up", not device.page(has_button))
+            is_hidden = not device.page(has_button)
+            self.check("the tablet has no button to hang up", is_right=is_hidden)
             self.allow_hang_up("Allowed")
             self.check_soon("the family can give it one", lambda: device.page(has_button))
             self.allow_hang_up("Hidden")
@@ -929,23 +1135,35 @@ class Trial:
             self.check_volume_buttons()
             self.check_power_button()
             now = "document.querySelector('.call-card video')?.currentTime"
-            before = browser.ask(now) or 0
-            self.check_soon("the picture still moves", lambda: (browser.ask(now) or 0) > before)
+
+            def seconds_shown() -> float:
+                match browser.ask(now):
+                    case int(seconds) | float(seconds):
+                        return seconds
+                    case _:
+                        return 0
+
+            before = wait_for("the picture shows", seconds_shown)
+            self.check_soon("the picture still moves", lambda: seconds_shown() > before)
             browser.press("Raccrocher")
             self.check_soon("the page comes back after the call", self.has_contact)
 
     def allow_hang_up(self, choice: str) -> None:
-        settings = json.loads(self.server.ask("GET", "/api/settings"))
-        self.server.ask("PUT", "/api/settings", settings | {"tablet_hang_up": choice})
+        match read_json(self.server.ask("GET", "/api/settings")):
+            case dict(settings):
+                self.server.ask("PUT", "/api/settings", {**settings, "tablet_hang_up": choice})
+            case _:
+                raise TrialError("the server gives no settings")
 
     def title(self) -> str:
-        return self.device.page("document.querySelector('h1')?.textContent ?? ''")
+        return str(self.device.page("document.querySelector('h1')?.textContent ?? ''"))
 
     def has_contact(self) -> bool:
-        return self.device.page("!!document.querySelector('.contact')")
+        return self.device.page("!!document.querySelector('.contact')") is True
 
     def reaches_server(self) -> bool:
-        return self.device.page("fetch('/api/tablet/state').then(answer => answer.ok, () => false)")
+        script = "fetch('/api/tablet/state').then(answer => answer.ok, () => false)"
+        return self.device.page(script) is True
 
     def call(self) -> None:
         before = self.server.last_call()
@@ -961,7 +1179,7 @@ class Trial:
                 self.send_header("Content-Length", "0")
                 self.end_headers()
 
-            def log_message(self, *_: object) -> None:
+            def log_message(self, format: str, *args: object) -> None:  # ruff: ignore[builtin-parameter-shadowing] the base class names it
                 pass
 
         device = self.device
@@ -984,9 +1202,10 @@ class Trial:
         self.check_soon("the kept page shows without the server", self.has_contact, 120)
         started = device.shell("logcat -d -b events | grep wm_create_activity")
         is_alone = "launcher" not in started.lower()
-        self.check("Android's own home screen never started", is_alone, started)
+        self.check("Android's own home screen never started", is_right=is_alone, detail=started)
         windows = device.shell("dumpsys window windows")
-        self.check("nothing covers the page", "ImmersiveModeConfirmation" not in windows)
+        is_clear = "ImmersiveModeConfirmation" not in windows
+        self.check("nothing covers the page", is_right=is_clear)
 
         self.server.ask("PUT", "/api/contacts/1", {"name": "Camille", "member": 1})
         device.connect(self.server.port)
@@ -998,7 +1217,7 @@ class Trial:
     def try_update(self) -> None:
         device = self.device
         answer = device.adb("install", "-t", "-r", APK, seconds=300)
-        self.check("the update installs", "Success" in answer, answer)
+        self.check("the update installs", is_right="Success" in answer, detail=answer)
         self.check_soon("the tablet is locked on the app after an update", device.is_kept, 60)
         self.check_soon("the tablet is still connected", self.reaches_server, 60)
 
@@ -1009,12 +1228,13 @@ class Trial:
         device.touch("remove_lock")
         device.touch("button1")
         self.check_soon("the tablet is an ordinary one again", lambda: not device.is_locked())
-        self.check("the app is no longer the owner", APP not in device.shell("dpm list-owners"))
+        owners = device.shell("dpm list-owners")
+        self.check("the app is no longer the owner", is_right=APP not in owners)
         answer = device.adb("uninstall", APP)
-        self.check("the app uninstalls", "Success" in answer, answer)
+        self.check("the app uninstalls", is_right="Success" in answer, detail=answer)
 
 
-STEPS: dict[str, Callable[[Trial], None]] = {
+STEPS: Mapping[str, Callable[[Trial], None]] = {
     "gestures": Trial.try_gestures,
     "buttons": Trial.try_buttons,
     "way-out": Trial.try_way_out,
@@ -1042,18 +1262,22 @@ def main() -> int:
         parser.error(f"no such step: {', '.join(sorted(unknown))}")
     # Otherwise a stopped trial would leave the emulator running.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+    return try_app(options.steps, options.device)
 
+
+def try_app(steps: Sequence[str], serial: str | None) -> int:
+    """The empty serial is that of the only tablet plugged in. Without any, an emulator starts."""
     WORK.mkdir(parents=True, exist_ok=True)
     remove_folder(FAILURES)
     FAILURES.mkdir()
     server = Server()
-    place = emulator() if options.device is None else plugged_tablet(options.device)
+    place = emulator() if serial is None else plugged_tablet(Serial(serial) if serial else None)
     began = time.monotonic()
     try:
         with server.running(), place as device:
             trial = Trial(device, server)
-            trial.run(options.steps)
-    except Stop as error:
+            trial.run(steps)
+    except (TrialError, subprocess.TimeoutExpired) as error:
         print(f"stopped: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:

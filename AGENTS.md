@@ -7,6 +7,7 @@ Read [README.md](README.md) for what the project does. [docs/architecture.md](do
 ## Rules
 
 - Rust code follows [docs/standards/rust/](docs/standards/rust/README.md). Every crate is application code.
+- Python code follows [docs/standards/python/](docs/standards/python/README.md).
 - Before committing, run `just fmt`, then `just check`.
 - After a change to a query or to `crates/server/migrations/`, run `just prepare-queries`, and commit `.sqlx/`.
 - After a change to `android/`, run `just check-phone-app`. After one to the tablet's app, also run `just try-tablet-app`, when the computer has the memory.

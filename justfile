@@ -1,7 +1,8 @@
 # `just` lists the recipes. The settings in `.env` reach every recipe: see `.env.example`.
-# `check`, `fmt`, `clippy`, `docs`, `test` and `update-standard` come from the shared file.
+# `clippy`, `docs`, `test`, `check-python` and `update-standard` come from the shared files.
 
 import 'docs/standards/just/rust.just'
+import 'docs/standards/just/python.just'
 
 set dotenv-load
 
@@ -90,6 +91,18 @@ tablet-app-to-try:
 [working-directory('android')]
 phone-app-key:
     {{ gradle }} createSigningKey
+
+# Run every check, except those of the Android apps.
+[group('develop')]
+check: check-rust check-python
+
+# Format the code.
+[group('develop')]
+fmt: fmt-rust fmt-python
+
+# Check a finished branch again once it holds the newer default branch.
+[group('develop')]
+check-merge: fmt-check clippy check-python
 
 # Test and lint both Android apps, after a change to one.
 [group('develop')]

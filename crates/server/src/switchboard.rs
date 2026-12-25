@@ -158,7 +158,10 @@ impl Switchboard {
         Some(taken)
     }
 
-    /// No code can panic while it holds the lock and leave the list half changed.
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "any list of calls is valid, and without it no tablet could call until the server restarts"
+    )]
     fn lock(&self) -> MutexGuard<'_, WaitingCalls> {
         self.calls.lock().unwrap_or_else(PoisonError::into_inner)
     }

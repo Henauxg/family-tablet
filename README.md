@@ -75,7 +75,7 @@ To put the server on the internet, run it behind a reverse proxy that provides H
 
 ## Develop
 
-Run `just fmt` and `just check` before committing. `just check` verifies the formatting, runs the lints and tests, and builds the code's documentation.
+Run `just fmt` and `just check` before committing. `just check` verifies the formatting, runs the lints and tests, and builds the code's documentation. It also checks the Python code, which needs Python 3.11 or later: the first time, it downloads its tools into `.python-tools`.
 
 SQL queries are checked against `.sqlx/` at compile time. After changing a query or a migration, run `just prepare-queries` and commit `.sqlx/`.
 
