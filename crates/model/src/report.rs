@@ -6,7 +6,7 @@ use crate::calls::CallCamera;
 use crate::contact::ContactCard;
 use crate::event::Event;
 use crate::photo::Photo;
-use crate::settings::NightCalls;
+use crate::settings::{NightCalls, TabletHangUp};
 use crate::tablet::{TabletId, TabletName};
 
 /// What a tablet has on its screen. The back-end draws the same screen from it.
@@ -18,6 +18,9 @@ pub struct TabletReport {
     pub photo: Option<Photo>,
     pub contacts: Vec<ContactCard>,
     pub night_calls: NightCalls,
+    /// Missing in the reports that the server kept before this setting.
+    #[serde(default)]
+    pub tablet_hang_up: TabletHangUp,
     pub call: Option<CallReport>,
 }
 
@@ -32,6 +35,8 @@ pub struct CallReport {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CallPhase {
     Ringing,
+    /// The two sides do not hear each other yet.
+    Answered,
     Talking,
     Unanswered,
     /// The call could not be placed.

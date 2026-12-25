@@ -115,6 +115,7 @@ fn LiveScreen(schedule: Schedule, line: Line, on_change: EventHandler<TabletRepo
         call.set(Some(Call::new(contact, now())));
         let task = spawn(async move {
             let on_event = |event| match event {
+                CallEvent::Answered => change(&|call, now| call.enter(CallPhase::Answered, now)),
                 CallEvent::Connected => change(&|call, now| call.enter(CallPhase::Talking, now)),
                 CallEvent::Camera(camera) => change(&|call, _| call.set_camera(camera)),
                 // The family sends none.

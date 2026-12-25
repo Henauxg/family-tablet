@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use family_tablet_model::{
-    Event, NightCalls, Photo, PhotoInterval, TabletReport, TabletState, paths,
+    Event, NightCalls, Photo, PhotoInterval, TabletHangUp, TabletReport, TabletState, paths,
 };
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
@@ -22,6 +22,7 @@ pub struct Schedule {
     pub photos: Vec<ScreenPhoto>,
     pub photo_interval: PhotoInterval,
     pub night_calls: NightCalls,
+    pub tablet_hang_up: TabletHangUp,
 }
 
 /// A photo and the address of its image.
@@ -56,6 +57,7 @@ impl Schedule {
             photos: state.photos.into_iter().map(ScreenPhoto::from).collect(),
             photo_interval: state.settings.photo_interval,
             night_calls: state.settings.night_calls,
+            tablet_hang_up: state.settings.tablet_hang_up,
         }
     }
 
@@ -72,6 +74,7 @@ impl Schedule {
                 .collect(),
             photo_interval: PhotoInterval::DEFAULT,
             night_calls: report.night_calls,
+            tablet_hang_up: report.tablet_hang_up,
         }
     }
 
@@ -96,6 +99,7 @@ impl Schedule {
                 .map(|contact| contact.card.clone())
                 .collect(),
             night_calls: self.night_calls,
+            tablet_hang_up: self.tablet_hang_up,
             call: call.map(Call::report),
         }
     }
@@ -212,7 +216,11 @@ mod tests {
     fn a_report_shows_the_same_screen() {
         use jiff::ToSpan;
 
-        let schedule = schedule();
+        let schedule = Schedule {
+            night_calls: NightCalls::Hidden,
+            tablet_hang_up: TabletHangUp::Allowed,
+            ..schedule()
+        };
         for minute in 0..24 * 60 {
             let now = at(0, 0) + minute.minutes();
             let report = schedule.report(now, None);

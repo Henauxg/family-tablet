@@ -5,7 +5,7 @@ use family_tablet_model::{
     ContactId, ContactName, ContactNameError, DisplayPeriod, DisplayPeriodError, Event, EventDraft,
     EventId, EventText, EventTextError, FaceVersion, FamilyPhone, Invitation, InvitedContact,
     MAX_CONTACTS, Member, MemberId, NightCalls, PastCall, PhoneId, Photo, PhotoId, PhotoInterval,
-    PhotoIntervalError, Tablet, TabletId, TabletName, TabletNameError, TabletReport,
+    PhotoIntervalError, Tablet, TabletHangUp, TabletId, TabletName, TabletNameError, TabletReport,
     TabletSettings, Welcome,
 };
 use jiff::{SignedDuration, Timestamp, civil};
@@ -1076,7 +1076,9 @@ impl Store {
 
     pub async fn settings(&self) -> Result<TabletSettings, StoreError> {
         let row = sqlx::query!(
-            r#"SELECT photo_interval_seconds, night_calls AS "night_calls: bool" FROM settings"#
+            r#"SELECT photo_interval_seconds, night_calls AS "night_calls: bool",
+                      tablet_hang_up AS "tablet_hang_up: bool"
+               FROM settings"#
         )
         .fetch_one(&self.pool)
         .await?;
@@ -1088,16 +1090,24 @@ impl Store {
             } else {
                 NightCalls::Hidden
             },
+            tablet_hang_up: if row.tablet_hang_up {
+                TabletHangUp::Allowed
+            } else {
+                TabletHangUp::Hidden
+            },
         })
     }
 
     pub async fn set_settings(&self, settings: TabletSettings) -> Result<(), StoreError> {
         let seconds = settings.photo_interval.seconds();
         let night_calls = settings.night_calls == NightCalls::Allowed;
+        let tablet_hang_up = settings.tablet_hang_up == TabletHangUp::Allowed;
         sqlx::query!(
-            "UPDATE settings SET photo_interval_seconds = $1, night_calls = $2",
+            "UPDATE settings
+             SET photo_interval_seconds = $1, night_calls = $2, tablet_hang_up = $3",
             seconds,
-            night_calls
+            night_calls,
+            tablet_hang_up
         )
         .execute(&self.pool)
         .await?;

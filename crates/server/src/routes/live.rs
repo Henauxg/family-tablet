@@ -60,7 +60,7 @@ fn status(last: Option<LastReport>, now: Timestamp) -> TabletStatus {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use family_tablet_model::{NightCalls, TabletReport};
+    use family_tablet_model::{NightCalls, TabletHangUp, TabletReport};
     use jiff::civil;
 
     #[test]
@@ -72,6 +72,7 @@ mod tests {
             photo: None,
             contacts: Vec::new(),
             night_calls: NightCalls::Allowed,
+            tablet_hang_up: TabletHangUp::Hidden,
             call: None,
         };
         let status_after = |seconds| {

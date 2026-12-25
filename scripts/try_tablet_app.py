@@ -917,6 +917,12 @@ class Trial:
             self.call()
             browser.press("Répondre")
             self.check_soon("the call is answered", lambda: "Tu parles avec" in self.title(), 60)
+            has_button = "!!document.querySelector('.call .end')"
+            self.check("the tablet has no button to hang up", not device.page(has_button))
+            self.allow_hang_up("Allowed")
+            self.check_soon("the family can give it one", lambda: device.page(has_button))
+            self.allow_hang_up("Hidden")
+            self.check_soon("and take it back", lambda: not device.page(has_button))
             browser.press("Voir la personne")
             width = "document.querySelector('.call-card video')?.videoWidth > 0"
             self.check_soon("the family sees the tablet's camera", lambda: browser.ask(width), 60)
@@ -927,6 +933,10 @@ class Trial:
             self.check_soon("the picture still moves", lambda: (browser.ask(now) or 0) > before)
             browser.press("Raccrocher")
             self.check_soon("the page comes back after the call", self.has_contact)
+
+    def allow_hang_up(self, choice: str) -> None:
+        settings = json.loads(self.server.ask("GET", "/api/settings"))
+        self.server.ask("PUT", "/api/settings", settings | {"tablet_hang_up": choice})
 
     def title(self) -> str:
         return self.device.page("document.querySelector('h1')?.textContent ?? ''")

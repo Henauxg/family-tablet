@@ -56,7 +56,7 @@ just run
 - To connect a tablet, open the tablet page on it, or [the tablet app](docs/tablet.md), and type the code shown in the back-end under "Réglages".
 - `just invite <name>` prints a link that lets someone choose their own password. Add `--contact` to let the tablet call them. It needs `FAMILY_TABLET_PUBLIC_URL`: see [docs/hosting.md](docs/hosting.md#invite-the-family).
 - `just set-password <name>` and `just remove-member <name>` also manage accounts.
-- http://localhost:3000/tablette?demo shows made-up data and needs no connected tablet. Add `&heure=14:05` to change the time of day, or `&reponse=non` to simulate unanswered calls.
+- http://localhost:3000/tablette?demo shows made-up data and needs no connected tablet. Add `&heure=14:05` to change the time of day, or `&reponse=non` to simulate unanswered calls. An answered one ends by itself after a minute and a half.
 
 To change a setting, copy `.env.example` to `.env` and edit it. `just` reads these variables from it:
 

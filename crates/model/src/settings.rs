@@ -8,6 +8,9 @@ use thiserror::Error;
 pub struct TabletSettings {
     pub photo_interval: PhotoInterval,
     pub night_calls: NightCalls,
+    /// Missing in the state that a tablet kept before this setting.
+    #[serde(default)]
+    pub tablet_hang_up: TabletHangUp,
 }
 
 impl Default for TabletSettings {
@@ -15,6 +18,7 @@ impl Default for TabletSettings {
         Self {
             photo_interval: PhotoInterval::DEFAULT,
             night_calls: NightCalls::Allowed,
+            tablet_hang_up: TabletHangUp::default(),
         }
     }
 }
@@ -23,6 +27,15 @@ impl Default for TabletSettings {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum NightCalls {
     Allowed,
+    Hidden,
+}
+
+/// Whether the tablet can end a call that the family answered.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TabletHangUp {
+    Allowed,
+    /// The screen has no button for it, so that a touch by mistake does not end the call.
+    #[default]
     Hidden,
 }
 

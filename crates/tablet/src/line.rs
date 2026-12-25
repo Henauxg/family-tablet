@@ -4,6 +4,8 @@ use gloo_timers::future::TimeoutFuture;
 use wasm_bindgen::JsValue;
 
 const SIMULATED_RINGING_MILLISECONDS: u32 = 7_000;
+const SIMULATED_CONNECTION_MILLISECONDS: u32 = 2_000;
+const SIMULATED_TALK_MILLISECONDS: u32 = 90_000;
 
 /// What carries the tablet's calls.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,8 +50,11 @@ async fn simulate(answer: Answer, mut on_event: impl FnMut(CallEvent)) -> Ending
     TimeoutFuture::new(SIMULATED_RINGING_MILLISECONDS).await;
     match answer {
         Answer::Yes => {
+            on_event(CallEvent::Answered);
+            TimeoutFuture::new(SIMULATED_CONNECTION_MILLISECONDS).await;
             on_event(CallEvent::Connected);
-            std::future::pending().await
+            TimeoutFuture::new(SIMULATED_TALK_MILLISECONDS).await;
+            Ending::HungUp
         }
         Answer::No => Ending::Unanswered,
     }

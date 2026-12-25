@@ -26,6 +26,7 @@ const ROUTE_CHECK_INTERVAL: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum CallEvent {
+    Answered,
     /// The two sides hear each other.
     Connected,
     /// Where the tablet's camera shows, once it is on.
@@ -92,6 +93,8 @@ async fn talk(
             Some(CallUpdate::Heartbeat | CallUpdate::Signal(_)) | None => {}
         }
     };
+
+    on_event(CallEvent::Answered);
 
     let (mut peer, events) = Peer::open(microphone, &servers)?;
     if side == Side::Tablet {

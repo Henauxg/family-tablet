@@ -131,8 +131,8 @@ mod tests {
         AddressKind, AppVersion, CallEnding, CallMessage, CallRoute, CallSignal, CallUpdate,
         Contact, ContactId, Event, FamilyPhone, FirebaseOptions, IncomingCall, Invitation,
         InvitedContact, LiveTablet, MAX_CONTACTS, Member, NightCalls, PairingCode, PastCall,
-        PhoneApp, Photo, RouteReport, RouteTransport, SignInCode, Tablet, TabletReport,
-        TabletState, TabletStatus, Welcome,
+        PhoneApp, Photo, RouteReport, RouteTransport, SignInCode, Tablet, TabletHangUp,
+        TabletReport, TabletState, TabletStatus, Welcome,
     };
     use futures_util::{SinkExt, StreamExt};
     use image::{ImageFormat, RgbImage};
@@ -1312,6 +1312,7 @@ mod tests {
         let (tablet, _) = server.pair(&member).await;
         let state: TabletState = server.json(paths::TABLET_STATE, &tablet).await;
         assert_eq!(state.settings.night_calls, NightCalls::Allowed);
+        assert_eq!(state.settings.tablet_hang_up, TabletHangUp::Hidden);
 
         let status = server
             .status(Method::PUT, paths::SETTINGS, &member, SETTINGS)
@@ -1320,6 +1321,15 @@ mod tests {
         let state: TabletState = server.json(paths::TABLET_STATE, &tablet).await;
         assert_eq!(state.settings.night_calls, NightCalls::Hidden);
         assert_eq!(state.settings.photo_interval.seconds(), 60);
+
+        assert_eq!(state.settings.tablet_hang_up, TabletHangUp::Hidden);
+
+        let allowed = SETTINGS.replace('}', r#","tablet_hang_up":"Allowed"}"#);
+        server
+            .status(Method::PUT, paths::SETTINGS, &member, &allowed)
+            .await;
+        let state: TabletState = server.json(paths::TABLET_STATE, &tablet).await;
+        assert_eq!(state.settings.tablet_hang_up, TabletHangUp::Allowed);
 
         let invalid = SETTINGS.replace("60", "0");
         let status = server

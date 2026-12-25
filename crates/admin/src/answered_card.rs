@@ -134,6 +134,8 @@ async fn talk(
     let ending = family_tablet_call::answer(call.id, microphone, camera_requests, |event| {
         let mut state = state.write();
         match event {
+            // This side did it.
+            CallEvent::Answered => {}
             CallEvent::Connected => state.phase = Phase::Talking,
             CallEvent::Camera(camera) => {
                 state.camera = match (camera, state.last_request) {

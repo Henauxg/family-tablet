@@ -93,7 +93,7 @@ Each contact has a family member's account. The tablet calls, and the family ans
 2. The account's phones and open back-end pages ring, for 45 seconds at most. The first one to answer gets the call, and the others stop.
 3. Through the server, the two pages exchange what WebRTC needs to connect. The sound then goes from one to the other, encrypted, and the server neither carries nor records it.
    When they cannot reach each other, it goes through the relay, still encrypted. The server gives both pages a password for it as the call is answered, which ends after 3 hours. It makes 40 a day at most, because the relay is billed past its free allowance.
-4. When either page closes its socket, the call ends.
+4. When either page closes its socket, the call ends. Once the family has answered, the tablet shows no button for it, so that a touch by mistake does not end the call. **Réglages** can give the button back, also during a call. The call also ends by itself when the connection is lost.
 
 The calls that ring are only in the server's memory: a restart ends them.
 

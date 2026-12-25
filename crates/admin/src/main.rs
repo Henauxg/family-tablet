@@ -37,6 +37,7 @@ mod photos_page;
 mod proposed_password;
 mod saved_events;
 mod saved_settings;
+mod setting_switch;
 mod settings_page;
 mod sidebar;
 mod sign_in_page;
