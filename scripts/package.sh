@@ -61,9 +61,10 @@ if [ -z "${CI:-}" ]; then
         file=$(native_path "$PWD/$app")
         (cd "$folder" && "$jar" -x -f "$file")
     done
-    home=$(native_path "$HOME")
+    # As a pattern, with both kinds of slash: `grep -F -i` crashes in Git Bash.
+    home=$(native_path "$HOME" | sed -e 's/[][\.*^$]/\\&/g' -e 's|/|[/\\]|g')
     found=0
-    grep -rqaiF -e "$home/" -e "${home//\//\\}\\" "$package_folder" "$opened" || found=$?
+    grep -rqai -e "${home}[/\\]" "$package_folder" "$opened" || found=$?
     [ "$found" != 0 ] || stop "the package contains the path of your home folder: build from a clone outside it"
     [ "$found" = 1 ] || stop "the package could not be searched for the path of your home folder"
 fi
