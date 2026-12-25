@@ -899,6 +899,7 @@ mod tests {
         assert_eq!(next_update(&mut caller).await, Some(CallUpdate::Unanswered));
         let mut late = server.connect(&path, &member).await;
         assert_eq!(next_update(&mut late).await, Some(CallUpdate::Unanswered));
+        wait_for_history(&mut history, 2).await;
 
         let mut caller = server.connect(&to_marie, &tablet).await;
         let call = wait_for_calls(&mut ringing, 1).await.unwrap();
@@ -906,6 +907,7 @@ mod tests {
         assert!(next_update(&mut answerer).await.is_some());
         caller.close(None).await.unwrap();
         assert_eq!(next_update(&mut answerer).await, None, "it is hung up");
+        wait_for_history(&mut history, 3).await;
 
         let caller = server.connect(&to_marie, &tablet).await;
         wait_for_calls(&mut ringing, 1).await;
