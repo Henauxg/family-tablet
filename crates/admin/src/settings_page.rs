@@ -3,6 +3,7 @@ use family_tablet_model::{NightCalls, TabletSettings};
 
 use crate::paired_tablets::PairedTablets;
 use crate::phone_app_download::PhoneAppDownload;
+use crate::phone_app_settings::PhoneAppSettings;
 use crate::saved_settings::{SaveOutcome, use_saved_settings};
 use crate::unlock_help::UnlockHelp;
 
@@ -40,6 +41,7 @@ pub fn SettingsPage(member_name: String, on_sign_out: EventHandler<()>) -> Eleme
             PairedTablets {}
             UnlockHelp {}
             PhoneAppDownload {}
+            PhoneAppSettings {}
             section { class: "setting",
                 div {
                     h2 { "{member_name}" }

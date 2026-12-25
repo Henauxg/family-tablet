@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
 import android.view.View
@@ -23,6 +25,12 @@ class MainActivity : PageActivity() {
     private var chosenFiles: ValueCallback<Array<Uri>>? = null
     private var isRegistered = false
     private var memberName: String? = null
+    private var isWaiting = false
+    private val handler = Handler(Looper.getMainLooper())
+    private val stopWaiting = Runnable {
+        setup.endCheck()
+        showOnly(R.id.page_holder)
+    }
     private lateinit var addressForm: AddressForm
     private lateinit var setup: SetupScreen
     private lateinit var testRing: TestRingScreen
@@ -41,7 +49,8 @@ class MainActivity : PageActivity() {
         super.onCreate(state)
         setContentView(R.layout.activity_main)
         avoidSystemBars()
-        addressForm = AddressForm(this, BuildConfig.DEBUG) { server ->
+        val showForm = { showOnly(R.id.address_form) }
+        addressForm = AddressForm(this, BuildConfig.DEBUG, onProblem = showForm) { server ->
             settings.server = server
             // The page that is still open can be that of another server.
             isSignedIn = false
@@ -49,9 +58,11 @@ class MainActivity : PageActivity() {
             acceptedLink = null
             if (link?.code == null) showPage() else signIn(link, link.code)
         }
-        setup = SetupScreen(this, settings, ::continueSetup)
+        setup = SetupScreen(this, settings, ::continueSetup, ::startTestRing)
         testRing = TestRingScreen(this) {
+            setup.endCheck()
             settings.askedSettings += TEST_RING
+            showOnly(R.id.page_holder)
             continueSetup()
         }
         findViewById<View>(R.id.retry).setOnClickListener { showPage() }
@@ -84,21 +95,33 @@ class MainActivity : PageActivity() {
 
     override fun onDestroy() {
         linkQuestion?.dismiss()
+        handler.removeCallbacks(stopWaiting)
         isSignedIn = false
         super.onDestroy()
     }
 
-    private fun showPage() {
+    private fun showPage(waitsForSetup: Boolean = false) {
         isSignedIn = false
         isRegistered = false
+        setup.endCheck()
         val server = settings.server ?: return showOnly(R.id.no_server)
         if (!isWebViewRecent) {
             findViewById<TextView>(R.id.failure_text).setText(R.string.web_view_too_old)
             return showOnly(R.id.failure)
         }
-        showOnly(R.id.page_holder)
+        if (waitsForSetup && isSetupLeft) waitForSetup() else showOnly(R.id.page_holder)
         openPage(server, "/")
     }
+
+    /** Hides the page, so that the setup does not interrupt someone who already uses it. */
+    private fun waitForSetup() {
+        showOnly(R.id.connecting)
+        isWaiting = true
+        handler.postDelayed(stopWaiting, LONGEST_WAIT_MILLISECONDS)
+    }
+
+    private val isSetupLeft
+        get() = setup.isNeeded || settings.askedSettings.let { SETUP_SHOWN in it && TEST_RING !in it }
 
     private fun link(intent: Intent): AppLink? {
         if (intent.action != Intent.ACTION_VIEW) return null
@@ -121,7 +144,7 @@ class MainActivity : PageActivity() {
             .setMessage(getString(R.string.link_text, server.origin))
             .setPositiveButton(R.string.link_use) { _, _ ->
                 acceptedLink = link
-                showOnly(R.id.address_form)
+                showOnly(R.id.connecting)
                 addressForm.use(server)
             }
             .setNegativeButton(R.string.cancel, null)
@@ -151,7 +174,7 @@ class MainActivity : PageActivity() {
                         Toast.makeText(this, failure, Toast.LENGTH_LONG).show()
                         if (!isSignedIn) showPage()
                     }
-                    current == null -> showPage()
+                    current == null -> showPage(waitsForSetup = true)
                     current.id != session.member.id -> askToChangeAccount(client, current, session)
                     !isSignedIn -> showPage()
                 }
@@ -183,6 +206,8 @@ class MainActivity : PageActivity() {
     }
 
     private fun showOnly(shown: Int) {
+        isWaiting = false
+        handler.removeCallbacks(stopWaiting)
         for (view in SCREENS) {
             findViewById<View>(view).visibility = if (view == shown) View.VISIBLE else View.GONE
         }
@@ -200,9 +225,19 @@ class MainActivity : PageActivity() {
         when (message) {
             "signed-in" -> {
                 isSignedIn = true
+                if (isSetupLeft && isPageShown) waitForSetup()
                 register()
             }
             "call-ended" -> onCallOver()
+            "check-ringing" -> {
+                setup.startCheck()
+                if (isRegistered) {
+                    continueSetup()
+                } else {
+                    waitForSetup()
+                    register()
+                }
+            }
         }
     }
 
@@ -214,13 +249,20 @@ class MainActivity : PageActivity() {
             result.onFailure { Log.w("FamilyTablet", "the phone is not registered", it) }
             runOnUiThread {
                 // Meanwhile, the person can open the form to change the address.
-                if (isDestroyed || !isPageShown || server != settings.server) return@runOnUiThread
-                isRegistered = result.getOrDefault(false)
+                val isPageOpen = isPageShown || isWaiting
+                if (isDestroyed || !isPageOpen || server != settings.server) return@runOnUiThread
                 memberName = name
-                if (isRegistered) {
+                if (result.getOrDefault(false)) {
+                    // After a long wait, the person uses the page: the setup comes the next time.
+                    if (isPageShown && isSetupLeft) return@runOnUiThread
+                    isRegistered = true
                     continueSetup()
-                } else if (result.isFailure) {
-                    Toast.makeText(this, R.string.not_registered, Toast.LENGTH_LONG).show()
+                } else {
+                    if (result.isFailure || setup.isChecking) {
+                        Toast.makeText(this, R.string.not_registered, Toast.LENGTH_LONG).show()
+                    }
+                    setup.endCheck()
+                    showOnly(R.id.page_holder)
                 }
             }
         }
@@ -228,19 +270,23 @@ class MainActivity : PageActivity() {
 
     /** Asks for what makes the phone ring in every case, tries it, then leaves the page alone. */
     private fun continueSetup() {
-        val server = settings.server ?: return
+        // The screen comes to the front again after the ring: it must not ask for another.
+        if (findViewById<View>(R.id.test_ring).visibility == View.VISIBLE) return
         val setupShown = SETUP_SHOWN in settings.askedSettings
         if (setup.update(memberName)) {
             if (!setupShown) settings.askedSettings += SETUP_SHOWN
             showOnly(R.id.setup)
         } else if (setupShown && TEST_RING !in settings.askedSettings) {
-            // The screen comes to the front again after the ring: it must not ask for another.
-            if (findViewById<View>(R.id.test_ring).visibility == View.VISIBLE) return
-            showOnly(R.id.test_ring)
-            testRing.start(server)
+            startTestRing()
         } else if (!isPageShown) {
             showOnly(R.id.page_holder)
         }
+    }
+
+    private fun startTestRing() {
+        val server = settings.server ?: return
+        showOnly(R.id.test_ring)
+        testRing.start(server)
     }
 
     override fun chooseFiles(
@@ -276,9 +322,10 @@ class MainActivity : PageActivity() {
         private const val CHOOSE_FILES = 1
         private val SCREENS =
             listOf(
-                R.id.page_holder, R.id.no_server, R.id.address_form, R.id.failure, R.id.setup,
-                R.id.test_ring,
+                R.id.page_holder, R.id.no_server, R.id.address_form, R.id.failure, R.id.connecting,
+                R.id.setup, R.id.test_ring,
             )
+        private const val LONGEST_WAIT_MILLISECONDS = 15_000L
 
         /** Among the saved settings that the app asked for, these two say how far the setup is. */
         private const val SETUP_SHOWN = "setup"

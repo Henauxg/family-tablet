@@ -43,6 +43,8 @@ class RingingNotification(private val context: Context) {
 
     /** Rings as a call does, without one. */
     fun showTest() {
+        // Android lights the screen for a new notification only.
+        cancelTest()
         val screen = PendingIntent.getActivity(context, 0, CallActivity.testIntent(context), FLAGS)
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_call)

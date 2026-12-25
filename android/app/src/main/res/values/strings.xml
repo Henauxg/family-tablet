@@ -23,6 +23,8 @@
     <string name="setup_title_with_name">Presque fini, %s</string>
     <string name="setup_step">Étape 3 sur 3</string>
     <string name="setup_text">Pour les appels, l’application a besoin de :</string>
+    <string name="check_title">Sonnerie du téléphone</string>
+    <string name="check_ring">Faire un appel d’essai</string>
     <string name="allowed">Autorisé</string>
     <string name="allowed_mark" translatable="false">✓</string>
     <string name="notifications_title">Notifications</string>

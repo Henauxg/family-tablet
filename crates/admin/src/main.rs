@@ -26,6 +26,7 @@ mod page;
 mod paired_tablets;
 mod phone_app;
 mod phone_app_download;
+mod phone_app_settings;
 mod photo_interval_choice;
 mod photo_picker;
 mod photo_tile;

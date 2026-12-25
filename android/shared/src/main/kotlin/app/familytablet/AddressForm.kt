@@ -12,6 +12,7 @@ class AddressForm(
     private val screen: Activity,
     private val allowsHttp: Boolean,
     private val onCancel: (() -> Unit)? = null,
+    private val onProblem: () -> Unit = {},
     private val onServer: (ServerAddress) -> Unit,
 ) {
     private val button = screen.findViewById<View>(R.id.save_address)
@@ -54,5 +55,6 @@ class AddressForm(
     private fun explain(text: Int) {
         problem.setText(text)
         problem.visibility = View.VISIBLE
+        onProblem()
     }
 }

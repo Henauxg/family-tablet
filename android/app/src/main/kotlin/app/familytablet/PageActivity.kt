@@ -50,6 +50,8 @@ abstract class PageActivity : Activity() {
         page.setBackgroundColor(Color.TRANSPARENT)
         page.settings.javaScriptEnabled = true
         page.settings.allowFileAccess = false
+        // The page shows the version: see `phone_app.rs`.
+        page.settings.userAgentString += " FamilyTablet/${BuildConfig.VERSION_NAME}"
         // The page rings before anyone touches it.
         page.settings.mediaPlaybackRequiresUserGesture = false
         page.webViewClient = Client()

@@ -16,6 +16,7 @@
         android:padding="20dp">
 
         <LinearLayout
+            android:id="@+id/setup_steps"
             android:layout_width="match_parent"
             android:layout_height="5dp"
             android:layout_marginBottom="16dp"
@@ -80,7 +81,6 @@
 
         <Button
             android:id="@+id/setup_later"
-            style="@style/PlainButton"
-            android:text="@string/later" />
+            style="@style/PlainButton" />
     </LinearLayout>
 </ScrollView>

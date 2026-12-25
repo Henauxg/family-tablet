@@ -44,6 +44,33 @@
         android:id="@+id/address_form"
         layout="@layout/address_form" />
 
+    <LinearLayout
+        android:id="@+id/connecting"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/back"
+        android:clickable="true"
+        android:focusable="false"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="28dp"
+        android:visibility="gone">
+
+        <ProgressBar
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:indeterminateTint="@color/accent" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:gravity="center"
+            android:text="@string/connecting"
+            android:textColor="@color/ink"
+            android:textSize="21sp" />
+    </LinearLayout>
+
     <include
         android:id="@+id/setup"
         layout="@layout/setup" />

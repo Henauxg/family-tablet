@@ -68,7 +68,7 @@ The second makes `android/app/build/outputs/apk/release/app-release.apk`. The se
 
 1. Open [the invitation](hosting.md#invite-the-family) on the phone, and choose a password. The page then gives the app. With an account already, sign in to the back-end in the phone's browser instead, and open **Réglages**.
 2. Download the app and open the file: Android asks to allow apps from this source, once. Then touch **Ouvrir**. The app shows the server's address: check it, and touch **Continuer**. It is then signed in. After 30 minutes, the app still knows the address, and asks for the name and the password. If it does not know the address, go back to the page and touch **Ouvrir l'application**.
-3. Accept each question: notifications, the microphone, running without battery restrictions, and installing its own updates. On some phones, the app also asks for full-screen notifications, which show the call on a locked phone. At the end, lock the phone: it rings once, as a trial.
+3. Accept each question: notifications, the microphone, running without battery restrictions, and installing its own updates. On some phones, the app also asks for full-screen notifications, which show the call on a locked phone. At the end, lock the phone: it rings once, as a trial. To see these permissions and try the ringing again, open **Réglages** in the app and touch **Vérifier la sonnerie**. The version of the app is there too.
 4. On a Samsung phone, also open **Settings > Battery > Background usage limits**, and add the app to the apps that never sleep.
 5. Lock the phone, and call from the tablet.
 

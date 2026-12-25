@@ -12,36 +12,73 @@ class SetupScreen(
     private val screen: Activity,
     private val settings: SavedSettings,
     private val onNext: () -> Unit,
+    private val onTestRing: () -> Unit,
 ) {
     private val rows = screen.findViewById<ViewGroup>(R.id.setup_rows)
 
-    /** The next thing to ask for. Each one is asked for once. */
+    /** What a check asked for, or `null` outside a check. */
+    private var checked: Set<String>? = null
+
+    val isChecking get() = checked != null
+
+    /** The next thing to ask for. Each one is asked for once, and once more in a check. */
     private val next
         get() = PhoneSetting.entries.firstOrNull {
-            it.exists && !it.isAllowed(screen) && it.key !in settings.askedSettings
+            it.exists && !it.isAllowed(screen) && it.key !in (checked ?: settings.askedSettings)
         }
 
-    /** Returns `false` when there is nothing left to ask for. */
+    /** Whether `update` has something to show. */
+    val isNeeded get() = isChecking || next != null
+
+    /** Shows what is allowed, and asks again for the rest. */
+    fun startCheck() {
+        checked = emptySet()
+    }
+
+    fun endCheck() {
+        checked?.let { settings.askedSettings += it }
+        checked = null
+    }
+
+    /** Returns `false` when there is nothing left to ask for, or to show. */
     fun update(name: String?): Boolean {
-        val wanted = next ?: return false
-        screen.findViewById<TextView>(R.id.setup_title).text =
-            if (name == null) {
-                screen.getString(R.string.setup_title)
-            } else {
-                screen.getString(R.string.setup_title_with_name, name)
-            }
+        val wanted = next
+        if (wanted == null && !isChecking) return false
+        screen.findViewById<View>(R.id.setup_steps).visibility = if (isChecking) View.GONE else View.VISIBLE
+        screen.findViewById<TextView>(R.id.setup_title).text = when {
+            isChecking -> screen.getString(R.string.check_title)
+            name == null -> screen.getString(R.string.setup_title)
+            else -> screen.getString(R.string.setup_title_with_name, name)
+        }
         showRows()
         val allow = screen.findViewById<Button>(R.id.setup_allow)
-        allow.setText(wanted.allow)
-        allow.setOnClickListener {
-            settings.askedSettings += wanted.key
-            if (!wanted.ask(screen)) onNext()
-        }
-        screen.findViewById<View>(R.id.setup_later).setOnClickListener {
-            settings.askedSettings += wanted.key
-            onNext()
+        val later = screen.findViewById<Button>(R.id.setup_later)
+        if (wanted == null) {
+            allow.setText(R.string.check_ring)
+            allow.setOnClickListener { onTestRing() }
+            later.setText(R.string.close)
+            later.setOnClickListener {
+                endCheck()
+                onNext()
+            }
+        } else {
+            allow.setText(wanted.allow)
+            allow.setOnClickListener {
+                markAsked(wanted)
+                if (!wanted.ask(screen)) onNext()
+            }
+            later.setText(R.string.later)
+            later.setOnClickListener {
+                markAsked(wanted)
+                onNext()
+            }
         }
         return true
+    }
+
+    private fun markAsked(setting: PhoneSetting) {
+        val asked = checked
+        if (asked == null) settings.askedSettings += setting.key else checked = asked + setting.key
     }
 
     private fun showRows() {
