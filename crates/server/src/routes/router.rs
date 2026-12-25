@@ -84,6 +84,7 @@ pub fn router(app: App, web_folder: &Path) -> Router {
             paths::PHONES,
             routing::get(phones::options).post(phones::register),
         )
+        .route(paths::PHONE_LIST, routing::get(phones::list))
         .route(paths::TEST_RING, routing::post(phones::test_ring))
         .route(paths::PHONE_APP, routing::get(phone_app::show))
         .route(paths::PHONE_APP_FILE, routing::get(phone_app::file))
@@ -123,10 +124,11 @@ mod tests {
     use axum::body::{self, Body};
     use axum::http::{Method, Request, Response, StatusCode};
     use family_tablet_model::{
-        AddressKind, CallEnding, CallMessage, CallRoute, CallSignal, CallUpdate, Contact,
-        ContactId, Event, FirebaseOptions, IncomingCall, Invitation, InvitedContact, LiveTablet,
-        MAX_CONTACTS, Member, NightCalls, PairingCode, PastCall, PhoneApp, Photo, RouteReport,
-        RouteTransport, SignInCode, Tablet, TabletReport, TabletState, TabletStatus, Welcome,
+        AddressKind, AppVersion, CallEnding, CallMessage, CallRoute, CallSignal, CallUpdate,
+        Contact, ContactId, Event, FamilyPhone, FirebaseOptions, IncomingCall, Invitation,
+        InvitedContact, LiveTablet, MAX_CONTACTS, Member, NightCalls, PairingCode, PastCall,
+        PhoneApp, Photo, RouteReport, RouteTransport, SignInCode, Tablet, TabletReport,
+        TabletState, TabletStatus, Welcome,
     };
     use futures_util::{SinkExt, StreamExt};
     use image::{ImageFormat, RgbImage};
@@ -177,6 +179,13 @@ mod tests {
         }
 
         async fn start_with(services: OutsideServices) -> Self {
+            Self::start_for_apps_since(None, services).await
+        }
+
+        async fn start_for_apps_since(
+            oldest: Option<AppVersion>,
+            services: OutsideServices,
+        ) -> Self {
             let folder = TempDir::new().unwrap();
             let store = Store::open(&folder.path().join("test.db")).await.unwrap();
             store
@@ -186,7 +195,7 @@ mod tests {
             let photo_folder = PhotoFolder::open(&folder.path().join("photos"))
                 .await
                 .unwrap();
-            let app = App::try_new(
+            let mut app = App::try_new(
                 store.clone(),
                 photo_folder,
                 folder.path().join("app.apk"),
@@ -194,6 +203,7 @@ mod tests {
                 services,
             )
             .unwrap();
+            app.oldest_phone_app = oldest;
             Self {
                 router: router(app, folder.path()),
                 store,
@@ -225,6 +235,33 @@ mod tests {
             self.send(method, path, cookie, OWN_ORIGIN, body.to_owned())
                 .await
                 .status()
+        }
+
+        /// What an app in this version gets.
+        async fn app_status(
+            &self,
+            method: Method,
+            path: &str,
+            cookie: &str,
+            version: &str,
+        ) -> StatusCode {
+            let request = Request::builder()
+                .method(method)
+                .uri(path)
+                .header(header::HOST, "tablet.example")
+                .header(header::ORIGIN, OWN_ORIGIN)
+                .header(header::COOKIE, cookie)
+                .header(header::USER_AGENT, format!("FamilyTablet/{version}"))
+                .body(Body::empty())
+                .unwrap();
+            self.router.clone().oneshot(request).await.unwrap().status()
+        }
+
+        /// Makes the calls ring on the phone of this session.
+        async fn register(&self, session: &str, installation_id: &str) {
+            let body = format!(r#"{{"installation_id":"{installation_id}"}}"#);
+            let status = self.status(Method::POST, paths::PHONES, session, &body);
+            assert_eq!(status.await, StatusCode::NO_CONTENT);
         }
 
         async fn json<T: serde::de::DeserializeOwned>(&self, path: &str, cookie: &str) -> T {
@@ -412,6 +449,7 @@ mod tests {
             ),
             (Method::POST, paths::INVITATION.to_owned(), TYPED_CODE),
             (Method::POST, paths::TEST_RING.to_owned(), ""),
+            (Method::GET, paths::PHONE_LIST.to_owned(), ""),
             (Method::GET, paths::EVENTS.to_owned(), ""),
             (Method::POST, paths::EVENTS.to_owned(), EVENT),
             (Method::PUT, format!("{}/1", paths::EVENTS), EVENT),
@@ -1013,6 +1051,93 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn the_family_sees_the_version_of_each_phone() {
+        let server = Server::start().await;
+        let browser = server.sign_in().await;
+        let phones =
+            async || -> Vec<FamilyPhone> { server.json(paths::PHONE_LIST, &browser).await };
+        let session = async |phone: &str, version| {
+            server
+                .app_status(Method::GET, paths::SESSION, phone, version)
+                .await
+        };
+        let phone = server.sign_in().await;
+        // The app speaks to the server before the phone can ring.
+        session(&phone, "0.2.2").await;
+        assert_eq!(phones().await, []);
+        server.register(&phone, "phone").await;
+        let listed = phones().await;
+        let [listed] = listed.as_slice() else {
+            panic!("one phone rings: {listed:?}");
+        };
+        assert_eq!(listed.owner, "Marie");
+        assert_eq!(listed.app_version, Some(AppVersion::new(0, 2, 2)));
+        let last_contact = listed.last_contact.unwrap();
+        assert!(Timestamp::now() - last_contact < SignedDuration::from_secs(10));
+
+        server.status(Method::GET, paths::SESSION, &phone, "").await;
+        let version = phones().await.first().unwrap().app_version;
+        assert_eq!(version, Some(AppVersion::new(0, 2, 2)), "it stays known");
+        session(&phone, "0.3.0").await;
+        let version = phones().await.first().unwrap().app_version;
+        assert_eq!(version, Some(AppVersion::new(0, 3, 0)));
+
+        let old_phone = server.sign_in().await;
+        server.register(&old_phone, "old phone").await;
+        let contact = async || {
+            let phones = phones().await;
+            let phone = phones.iter().find(|phone| phone.app_version.is_none());
+            phone.unwrap().last_contact
+        };
+        assert_eq!(contact().await, None);
+        server
+            .status(Method::GET, paths::PHONE_APP, &old_phone, "")
+            .await;
+        assert!(contact().await.is_some(), "the daily check is a contact");
+    }
+
+    #[tokio::test]
+    async fn an_app_that_is_too_old_can_only_update_and_sign_out() {
+        let oldest = Some(AppVersion::new(0, 3, 0));
+        let server = Server::start_for_apps_since(oldest, OutsideServices::default()).await;
+        std::fs::write(server.folder.path().join("app.apk"), "abc").unwrap();
+        let phone = server.sign_in().await;
+        let status =
+            async |method, path, version| server.app_status(method, path, &phone, version).await;
+        let refused = StatusCode::UPGRADE_REQUIRED;
+        for path in [paths::SESSION, paths::EVENTS, paths::PHOTOS, paths::TABLETS] {
+            assert_eq!(status(Method::GET, path, "0.2.9").await, refused, "{path}");
+        }
+        for path in [paths::PHONE_APP, paths::PHONE_APP_FILE] {
+            assert_eq!(status(Method::GET, path, "0.2.9").await, StatusCode::OK);
+        }
+        for version in ["0.3.0", "0.3.1", "1.0.0"] {
+            let answer = status(Method::GET, paths::SESSION, version).await;
+            assert_eq!(answer, StatusCode::OK, "{version}");
+        }
+        let sign_out = status(Method::DELETE, paths::SESSION, "0.2.9").await;
+        assert_eq!(sign_out, StatusCode::NO_CONTENT);
+    }
+
+    #[tokio::test]
+    async fn only_a_phone_app_can_be_too_old() {
+        let oldest = Some(AppVersion::new(0, 3, 0));
+        let server = Server::start_for_apps_since(oldest, OutsideServices::default()).await;
+        let browser = server.sign_in().await;
+        let session = async |cookie| server.status(Method::GET, paths::SESSION, cookie, "").await;
+        assert_eq!(session(&browser).await, StatusCode::OK);
+
+        let (tablet, _) = server.pair(&browser).await;
+        let status = server.app_status(Method::GET, paths::TABLET_STATE, &tablet, "0.2.2");
+        assert_eq!(status.await, StatusCode::OK);
+
+        let old_phone = server.sign_in().await;
+        server.register(&old_phone, "old phone").await;
+        let status = session(&old_phone).await;
+        assert_eq!(status, StatusCode::UPGRADE_REQUIRED, "it gives no version");
+    }
+
+    #[tokio::test]
     async fn the_phones_get_the_app_once_it_is_built() {
         let server = Server::start().await;
         let member = server.sign_in().await;
@@ -1114,6 +1239,28 @@ mod tests {
             let tablets: Vec<Tablet> = server.json(paths::TABLETS, &member).await;
             let tablet = tablets.first().unwrap();
             assert_eq!(tablet.name.as_ref().map(|name| name.as_str()), name);
+        }
+    }
+
+    #[tokio::test]
+    async fn the_family_sees_the_version_of_a_tablets_app() {
+        let server = Server::start().await;
+        let member = server.sign_in().await;
+        let (tablet, _) = server.pair(&member).await;
+        let version = async || {
+            let tablets: Vec<Tablet> = server.json(paths::TABLETS, &member).await;
+            tablets.first().unwrap().app_version
+        };
+        server
+            .status(Method::GET, paths::TABLET_STATE, &tablet, "")
+            .await;
+        assert_eq!(version().await, None, "a browser has none");
+        for patch in [2, 3] {
+            let sent = format!("0.2.{patch}");
+            server
+                .app_status(Method::GET, paths::TABLET_STATE, &tablet, &sent)
+                .await;
+            assert_eq!(version().await, Some(AppVersion::new(0, 2, patch)));
         }
     }
 

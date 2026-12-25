@@ -34,6 +34,7 @@ class MainActivity : PageActivity() {
     private lateinit var addressForm: AddressForm
     private lateinit var setup: SetupScreen
     private lateinit var testRing: TestRingScreen
+    private lateinit var updateNeeded: UpdateNeededScreen
     private var linkQuestion: AlertDialog? = null
 
     /** The link in the app's own file, from the page that gave the app. */
@@ -65,6 +66,7 @@ class MainActivity : PageActivity() {
             showOnly(R.id.page_holder)
             continueSetup()
         }
+        updateNeeded = UpdateNeededScreen(this)
         findViewById<View>(R.id.retry).setOnClickListener { showPage() }
         findViewById<View>(R.id.change_address).setOnClickListener { showOnly(R.id.address_form) }
         findViewById<View>(R.id.type_address).setOnClickListener { showOnly(R.id.address_form) }
@@ -86,6 +88,7 @@ class MainActivity : PageActivity() {
     override fun onResume() {
         super.onResume()
         if (isRegistered) continueSetup()
+        updateNeeded.resume()
     }
 
     override fun onStop() {
@@ -212,8 +215,8 @@ class MainActivity : PageActivity() {
             findViewById<View>(view).visibility = if (view == shown) View.VISIBLE else View.GONE
         }
         isPageShown = shown == R.id.page_holder
-        // Only the page starts the setup, which would hide these two when the app comes back.
-        if (shown == R.id.address_form || shown == R.id.failure) isRegistered = false
+        // Only the page starts the setup, which would hide these when the app comes back.
+        if (shown in SCREENS_WITHOUT_SETUP) isRegistered = false
     }
 
     override fun onPageFailed() {
@@ -229,6 +232,12 @@ class MainActivity : PageActivity() {
                 register()
             }
             "call-ended" -> onCallOver()
+            "update-needed" -> {
+                isSignedIn = false
+                closePage()
+                setup.endCheck()
+                showOnly(R.id.update_needed)
+            }
             "check-ringing" -> {
                 setup.startCheck()
                 if (isRegistered) {
@@ -323,8 +332,10 @@ class MainActivity : PageActivity() {
         private val SCREENS =
             listOf(
                 R.id.page_holder, R.id.no_server, R.id.address_form, R.id.failure, R.id.connecting,
-                R.id.setup, R.id.test_ring,
+                R.id.setup, R.id.test_ring, R.id.update_needed,
             )
+        private val SCREENS_WITHOUT_SETUP =
+            setOf(R.id.address_form, R.id.failure, R.id.update_needed)
         private const val LONGEST_WAIT_MILLISECONDS = 15_000L
 
         /** Among the saved settings that the app asked for, these two say how far the setup is. */

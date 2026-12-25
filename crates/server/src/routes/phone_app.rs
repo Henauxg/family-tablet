@@ -10,7 +10,7 @@ use family_tablet_model::PhoneApp;
 use sha2::{Digest, Sha256};
 use tokio::fs;
 
-use crate::access::SignedInMember;
+use crate::access::{MemberInAnyApp, SignedInMember};
 use crate::api_error::ApiError;
 use crate::app::App;
 use crate::config::Transport;
@@ -26,7 +26,7 @@ const NOTE: u32 = 0x6661_6d69;
 
 pub async fn show(
     State(app): State<App>,
-    _member: SignedInMember,
+    _member: MemberInAnyApp,
 ) -> Result<Json<PhoneApp>, ApiError> {
     let file = read(&app).await?;
     Ok(Json(PhoneApp {
@@ -37,7 +37,7 @@ pub async fn show(
 /// For an update: the app checks the hash of the whole file.
 pub async fn file(
     State(app): State<App>,
-    _member: SignedInMember,
+    _member: MemberInAnyApp,
 ) -> Result<impl IntoResponse, ApiError> {
     Ok(download(read(&app).await?))
 }

@@ -3,6 +3,7 @@
 mod answered_card;
 mod api;
 mod app;
+mod app_too_old_page;
 mod call_desk;
 mod call_history;
 mod call_page;
@@ -14,6 +15,7 @@ mod event_fields;
 mod event_form;
 mod event_list;
 mod events_page;
+mod family_phones;
 mod feed;
 mod home_page;
 mod icon;

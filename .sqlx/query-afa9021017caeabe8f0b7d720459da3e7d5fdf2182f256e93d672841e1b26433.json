@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE sessions\n             SET app_version = COALESCE($1, app_version), last_contact_seconds = $2\n             WHERE token_hash = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "afa9021017caeabe8f0b7d720459da3e7d5fdf2182f256e93d672841e1b26433"
+}

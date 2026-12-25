@@ -43,6 +43,12 @@
     <string name="updates_reason">pour qu’elles arrivent toutes seules</string>
     <string name="updates_allow">Autoriser les mises à jour</string>
 
+    <string name="update_needed_title">Mettez à jour l’application</string>
+    <string name="update_needed_text">Cette version est trop ancienne. L’application se ferme à la fin de l’installation : rouvrez-la ensuite.</string>
+    <string name="update">Mettre à jour</string>
+    <string name="updating">Téléchargement…</string>
+    <string name="no_update">Le serveur n’a pas encore de version plus récente.</string>
+
     <string name="test_ring_title">Appel d’essai</string>
     <string name="test_ring_text">Verrouillez votre téléphone et attendez 10 secondes. Il doit sonner.</string>
     <string name="test_ring_rang">Ça a sonné</string>

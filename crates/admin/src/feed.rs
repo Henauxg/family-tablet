@@ -38,7 +38,9 @@ async fn follow<T: DeserializeOwned>(
         }
         on_update(None);
         // A socket does not say why it closed.
-        if let Err(error @ ApiError::SignedOut) = api::current_member().await {
+        if let Err(error @ (ApiError::SignedOut | ApiError::AppTooOld)) =
+            api::current_member().await
+        {
             note_error(session, error);
             return;
         }

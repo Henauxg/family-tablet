@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT members.name, app_version, last_contact_seconds\n             FROM phones\n             JOIN sessions ON token_hash = session_token_hash\n             JOIN members ON members.id = member_id\n             WHERE expires_at_seconds > $1\n             ORDER BY members.name, last_contact_seconds DESC",
+  "describe": {
+    "columns": [
+      {
+        "name": "name",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "members",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "app_version",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sessions",
+            "name": "app_version"
+          }
+        }
+      },
+      {
+        "name": "last_contact_seconds",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "sessions",
+            "name": "last_contact_seconds"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "6940120f791ef777ae3c74e2b47cc1af887f0109dd86d755870fe2a2c982a0c9"
+}

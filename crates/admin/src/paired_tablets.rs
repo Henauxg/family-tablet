@@ -93,6 +93,8 @@ fn TabletRow(
     let current_name = tablet.name.map_or(String::new(), String::from);
     let paired_at = local_time::at(tablet.paired_at);
     let since = french::moment(paired_at, local_time::now().date());
+    let version = tablet.app_version;
+    let version = version.map_or_else(|| "inconnue".to_owned(), |version| version.to_string());
 
     let rename = move |event: FormEvent| async move {
         event.prevent_default();
@@ -129,6 +131,7 @@ fn TabletRow(
                 div {
                     h2 { "{title}" }
                     p { class: "hint", "Tablette connectée depuis : {since}" }
+                    p { class: "hint", "Version de l’application\u{a0}: {version}" }
                 }
                 div { class: "actions",
                     if mode() == RowMode::AboutToGo {

@@ -37,7 +37,7 @@ where
         }
         if app
             .store
-            .session_member(session, Timestamp::now())
+            .session(session, Timestamp::now())
             .await?
             .is_none()
         {

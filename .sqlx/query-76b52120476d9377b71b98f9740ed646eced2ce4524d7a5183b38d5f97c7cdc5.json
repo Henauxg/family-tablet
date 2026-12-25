@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id, name, paired_at_seconds FROM tablets ORDER BY id",
+  "query": "SELECT id, name, paired_at_seconds, app_version FROM tablets ORDER BY id",
   "describe": {
     "columns": [
       {
@@ -35,6 +35,17 @@
             "name": "paired_at_seconds"
           }
         }
+      },
+      {
+        "name": "app_version",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "tablets",
+            "name": "app_version"
+          }
+        }
       }
     ],
     "parameters": {
@@ -43,8 +54,9 @@
     "nullable": [
       false,
       true,
-      false
+      false,
+      true
     ]
   },
-  "hash": "61b67d1a2e91291d1dc4f8d0ea4e7ff6db1ecfea74f995eb23fa4a63f2d804a6"
+  "hash": "76b52120476d9377b71b98f9740ed646eced2ce4524d7a5183b38d5f97c7cdc5"
 }

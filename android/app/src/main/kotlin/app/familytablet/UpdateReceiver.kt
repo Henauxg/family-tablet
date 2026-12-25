@@ -29,6 +29,11 @@ class UpdateReceiver : BroadcastReceiver() {
     private fun askUser(context: Context, intent: Intent) {
         val question = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
             ?: return
+        // Otherwise the question could come over a call.
+        if (intent.getBooleanExtra(IS_ASKED, false) && MainActivity.isInFront(context)) {
+            context.startActivity(question.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        }
         val open = PendingIntent.getActivity(
             context, 0, question, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
@@ -47,7 +52,9 @@ class UpdateReceiver : BroadcastReceiver() {
         manager.notify("update", 0, notification)
     }
 
-    private companion object {
-        const val CHANNEL = "update"
+    companion object {
+        /** The person asked for the update, and waits for it. */
+        const val IS_ASKED = "asked"
+        private const val CHANNEL = "update"
     }
 }

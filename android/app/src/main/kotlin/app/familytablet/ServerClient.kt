@@ -106,6 +106,7 @@ class ServerClient(private val server: ServerAddress) {
             connection.connectTimeout = TIMEOUT_MILLISECONDS
             connection.readTimeout = TIMEOUT_MILLISECONDS
             connection.instanceFollowRedirects = false
+            connection.setRequestProperty("User-Agent", APP_PRODUCT)
             // The server refuses a change that does not come from its own pages.
             connection.setRequestProperty("Origin", server.origin)
             cookie?.let { connection.setRequestProperty("Cookie", it) }

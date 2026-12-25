@@ -4,7 +4,7 @@ use std::sync::Arc;
 use axum::body::Bytes;
 use axum::http::header;
 use axum::response::IntoResponse;
-use family_tablet_model::IceServer;
+use family_tablet_model::{AppVersion, IceServer};
 use tokio::sync::{Semaphore, watch};
 use tokio::task;
 
@@ -25,6 +25,10 @@ const PASSWORD_CHECKS: usize = 2;
 /// Converting a photo takes up to a few hundred MB.
 const PHOTO_CONVERSIONS: usize = 1;
 
+/// The server refuses an older phone app, which then has to update. `None` refuses nothing.
+/// An app that does not give its version is older than any.
+const OLDEST_PHONE_APP: Option<AppVersion> = None;
+
 /// The image at an address never changes. Only the browser that asked may keep it.
 const IMAGE_CACHING: &str = "private, max-age=31536000, immutable";
 
@@ -42,6 +46,7 @@ pub struct App {
     pub store: Store,
     pub photo_folder: PhotoFolder,
     pub phone_app_file: PathBuf,
+    pub oldest_phone_app: Option<AppVersion>,
     pub transport: Transport,
     pub switchboard: Arc<Switchboard>,
     pub phones: Phones,
@@ -73,6 +78,7 @@ impl App {
             store,
             photo_folder,
             phone_app_file,
+            oldest_phone_app: OLDEST_PHONE_APP,
             transport,
             switchboard: Arc::default(),
             limiter: Arc::default(),

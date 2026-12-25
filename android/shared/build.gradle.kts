@@ -8,6 +8,10 @@ android {
 
     defaultConfig {
         minSdk = 27
+        buildConfigField("String", "APP_VERSION", "\"${rootProject.extra["appVersionName"]}\"")
+    }
+    buildFeatures {
+        buildConfig = true
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

@@ -2,8 +2,8 @@
 
 use family_tablet_model::{
     CallId, Caption, Contact, ContactDraft, ContactId, Credentials, Event, EventDraft, EventId,
-    Invitation, InvitationAnswer, InvitationCode, Member, PairingCode, PhoneApp, Photo, PhotoId,
-    SignInCode, Tablet, TabletId, TabletName, TabletSettings, Welcome, paths,
+    FamilyPhone, Invitation, InvitationAnswer, InvitationCode, Member, PairingCode, PhoneApp,
+    Photo, PhotoId, SignInCode, Tablet, TabletId, TabletName, TabletSettings, Welcome, paths,
 };
 use gloo_net::http::{Request, RequestBuilder, Response};
 use js_sys::Uint8Array;
@@ -12,6 +12,7 @@ use serde::Serialize;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ApiError {
     SignedOut,
+    AppTooOld,
     TooManyAttempts,
     Refused,
     Unreachable,
@@ -21,6 +22,7 @@ impl ApiError {
     pub fn message(self) -> &'static str {
         match self {
             Self::SignedOut => "Vous n’êtes plus connecté.",
+            Self::AppTooOld => "Mettez à jour l’application.",
             Self::TooManyAttempts => "Trop d’essais. Réessayez dans 15 minutes.",
             Self::Refused => "Le serveur a refusé. Rechargez la page et réessayez.",
             Self::Unreachable => "Le serveur ne répond pas. Rien n’a été enregistré.",
@@ -147,6 +149,10 @@ pub async fn phone_app() -> Result<PhoneApp, ApiError> {
     read(send(Request::get(paths::PHONE_APP)).await?).await
 }
 
+pub async fn phones() -> Result<Vec<FamilyPhone>, ApiError> {
+    read(send(Request::get(paths::PHONE_LIST)).await?).await
+}
+
 pub async fn settings() -> Result<TabletSettings, ApiError> {
     read(send(Request::get(paths::SETTINGS)).await?).await
 }
@@ -201,6 +207,7 @@ fn check(answer: Result<Response, gloo_net::Error>) -> Result<Response, ApiError
     match answer.status() {
         200..300 => Ok(answer),
         401 => Err(ApiError::SignedOut),
+        426 => Err(ApiError::AppTooOld),
         429 => Err(ApiError::TooManyAttempts),
         400..500 => Err(ApiError::Refused),
         _ => Err(ApiError::Unreachable),

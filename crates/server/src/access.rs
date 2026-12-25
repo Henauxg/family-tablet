@@ -1,10 +1,11 @@
 //! Who a request comes from, by its cookie.
 
 use axum::extract::FromRequestParts;
+use axum::http::header;
 use axum::http::request::Parts;
 use axum_extra::extract::CookieJar;
 use axum_extra::extract::cookie::{Cookie, SameSite};
-use family_tablet_model::{Member, MemberId, TabletId};
+use family_tablet_model::{AppVersion, Member, MemberId, TabletId};
 use jiff::{SignedDuration, Timestamp};
 use time::Duration;
 
@@ -12,14 +13,21 @@ use crate::api_error::ApiError;
 use crate::app::App;
 use crate::config::Transport;
 use crate::secret::SecretHash;
+use crate::store::StoredSession;
 
-/// A family member who signed in.
+/// A phone asks for several things at once: only the first one writes the time of its contact.
+const CONTACT_PRECISION: SignedDuration = SignedDuration::from_mins(10);
+
+/// A family member who signed in, in a browser or in a phone app that is recent enough.
 pub struct SignedInMember {
     pub id: MemberId,
     pub name: String,
     pub token: String,
     pub session: SecretHash,
 }
+
+/// The same, also in a phone app that the server refuses: it can still update, and sign out.
+pub struct MemberInAnyApp(pub SignedInMember);
 
 /// A tablet the family connected.
 pub struct PairedTablet {
@@ -29,6 +37,13 @@ pub struct PairedTablet {
 
 /// A family member or a tablet, who both see the photos.
 pub struct Viewer;
+
+/// What a family member uses.
+enum Client {
+    Browser,
+    /// An app that never gave its version has `None`, which is older than any.
+    PhoneApp(Option<AppVersion>),
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CookieKind {
@@ -95,16 +110,20 @@ impl FromRequestParts<App> for SignedInMember {
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, app: &App) -> Result<Self, ApiError> {
-        let token = CookieKind::Member.token(parts, app.transport)?;
-        let session = SecretHash::of(&token);
-        let member = app.store.session_member(&session, Timestamp::now()).await?;
-        let Member { id, name } = member.ok_or(ApiError::Unauthorized)?;
-        Ok(Self {
-            id,
-            name,
-            token,
-            session,
-        })
+        let (member, client) = identify(parts, app).await?;
+        match client {
+            Client::PhoneApp(version) if version < app.oldest_phone_app => Err(ApiError::AppTooOld),
+            Client::PhoneApp(_) | Client::Browser => Ok(member),
+        }
+    }
+}
+
+impl FromRequestParts<App> for MemberInAnyApp {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, app: &App) -> Result<Self, ApiError> {
+        let (member, _) = identify(parts, app).await?;
+        Ok(Self(member))
     }
 }
 
@@ -113,9 +132,15 @@ impl FromRequestParts<App> for PairedTablet {
 
     async fn from_request_parts(parts: &mut Parts, app: &App) -> Result<Self, ApiError> {
         let token = CookieKind::Tablet.token(parts, app.transport)?;
-        let id = app.store.tablet_with_token(&SecretHash::of(&token)).await?;
+        let tablet = app.store.tablet_with_token(&SecretHash::of(&token)).await?;
+        let tablet = tablet.ok_or(ApiError::Unauthorized)?;
+        if let Some(version) = app_version(parts)
+            && tablet.app_version != Some(version)
+        {
+            app.store.set_tablet_app_version(tablet.id, version).await?;
+        }
         Ok(Self {
-            id: id.ok_or(ApiError::Unauthorized)?,
+            id: tablet.id,
             token,
         })
     }
@@ -133,4 +158,45 @@ impl FromRequestParts<App> for Viewer {
             Err(error) => Err(error),
         }
     }
+}
+
+/// Who sends this request, and with what. It keeps the version and the time of a phone app.
+async fn identify(parts: &Parts, app: &App) -> Result<(SignedInMember, Client), ApiError> {
+    let token = CookieKind::Member.token(parts, app.transport)?;
+    let session = SecretHash::of(&token);
+    let now = Timestamp::now();
+    let stored = app.store.session(&session, now).await?;
+    let StoredSession {
+        member: Member { id, name },
+        is_phone,
+        app_version: known_version,
+        last_contact,
+    } = stored.ok_or(ApiError::Unauthorized)?;
+
+    // The app 0.2.2 gives its version in some requests only.
+    let sent_version = app_version(parts);
+    let version = sent_version.or(known_version);
+    let client = if is_phone || version.is_some() {
+        let is_recent = last_contact.is_some_and(|last| now - last < CONTACT_PRECISION);
+        if version != known_version || !is_recent {
+            app.store
+                .set_phone_contact(&session, sent_version, now)
+                .await?;
+        }
+        Client::PhoneApp(version)
+    } else {
+        Client::Browser
+    };
+    let member = SignedInMember {
+        id,
+        name,
+        token,
+        session,
+    };
+    Ok((member, client))
+}
+
+fn app_version(parts: &Parts) -> Option<AppVersion> {
+    let agent = parts.headers.get(header::USER_AGENT)?;
+    AppVersion::from_user_agent(agent.to_str().ok()?)
 }

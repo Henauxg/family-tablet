@@ -1,11 +1,12 @@
 use std::path::Path;
 
 use family_tablet_model::{
-    CallEnding, Caption, CaptionTooLong, Contact, ContactDraft, ContactId, ContactName,
-    ContactNameError, DisplayPeriod, DisplayPeriodError, Event, EventDraft, EventId, EventText,
-    EventTextError, FaceVersion, Invitation, InvitedContact, MAX_CONTACTS, Member, MemberId,
-    NightCalls, PastCall, Photo, PhotoId, PhotoInterval, PhotoIntervalError, Tablet, TabletId,
-    TabletName, TabletNameError, TabletReport, TabletSettings, Welcome,
+    AppVersion, AppVersionError, CallEnding, Caption, CaptionTooLong, Contact, ContactDraft,
+    ContactId, ContactName, ContactNameError, DisplayPeriod, DisplayPeriodError, Event, EventDraft,
+    EventId, EventText, EventTextError, FaceVersion, FamilyPhone, Invitation, InvitedContact,
+    MAX_CONTACTS, Member, MemberId, NightCalls, PastCall, Photo, PhotoId, PhotoInterval,
+    PhotoIntervalError, Tablet, TabletId, TabletName, TabletNameError, TabletReport,
+    TabletSettings, Welcome,
 };
 use jiff::{SignedDuration, Timestamp, civil};
 use jiff_sqlx::{Date, DateTime, ToSqlx};
@@ -28,6 +29,20 @@ pub struct StoredMember {
     pub id: MemberId,
     pub name: String,
     pub password_hash: String,
+}
+
+/// A session, with what is known of the phone app that uses it.
+pub struct StoredSession {
+    pub member: Member,
+    /// Calls ring there.
+    pub is_phone: bool,
+    pub app_version: Option<AppVersion>,
+    pub last_contact: Option<Timestamp>,
+}
+
+pub struct StoredTablet {
+    pub id: TabletId,
+    pub app_version: Option<AppVersion>,
 }
 
 /// What an invitation makes of someone.
@@ -82,6 +97,8 @@ pub enum StoreError {
     ContactName(#[from] ContactNameError),
     #[error("the database holds a bad tablet name: {0}")]
     TabletName(#[from] TabletNameError),
+    #[error("the database holds a bad version: {0}")]
+    AppVersion(#[from] AppVersionError),
     #[error("the database holds a bad call: {0}")]
     CallEnding(String),
     #[error("a report cannot be written: {0}")]
@@ -450,14 +467,16 @@ impl Store {
     }
 
     /// The member whose session it is.
-    pub async fn session_member(
+    pub async fn session(
         &self,
         token: &SecretHash,
         now: Timestamp,
-    ) -> Result<Option<Member>, StoreError> {
+    ) -> Result<Option<StoredSession>, StoreError> {
         let (token, now) = (token.as_bytes(), now.as_second());
         let row = sqlx::query!(
-            "SELECT members.id, members.name
+            "SELECT members.id, members.name, app_version, last_contact_seconds,
+                 EXISTS (SELECT 1 FROM phones WHERE session_token_hash = token_hash)
+                     AS \"is_phone: bool\"
              FROM sessions JOIN members ON members.id = sessions.member_id
              WHERE token_hash = $1 AND expires_at_seconds > $2",
             token,
@@ -466,12 +485,65 @@ impl Store {
         .fetch_optional(&self.pool)
         .await?;
         row.map(|row| {
-            Ok(Member {
-                id: MemberId::new(u32::try_from(row.id)?),
-                name: row.name,
+            Ok(StoredSession {
+                member: Member {
+                    id: MemberId::new(u32::try_from(row.id)?),
+                    name: row.name,
+                },
+                is_phone: row.is_phone,
+                app_version: app_version(row.app_version.as_deref())?,
+                last_contact: last_contact(row.last_contact_seconds)?,
             })
         })
         .transpose()
+    }
+
+    /// Keeps when the phone app of this session spoke to the server. Without a version, the last one
+    /// stays.
+    pub async fn set_phone_contact(
+        &self,
+        session: &SecretHash,
+        version: Option<AppVersion>,
+        now: Timestamp,
+    ) -> Result<(), StoreError> {
+        let version = version.map(|version| version.to_string());
+        let (session, now) = (session.as_bytes(), now.as_second());
+        sqlx::query!(
+            "UPDATE sessions
+             SET app_version = COALESCE($1, app_version), last_contact_seconds = $2
+             WHERE token_hash = $3",
+            version,
+            now,
+            session
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    /// The phones that ring, by owner.
+    pub async fn phones(&self, now: Timestamp) -> Result<Vec<FamilyPhone>, StoreError> {
+        let now = now.as_second();
+        let rows = sqlx::query!(
+            "SELECT members.name, app_version, last_contact_seconds
+             FROM phones
+             JOIN sessions ON token_hash = session_token_hash
+             JOIN members ON members.id = member_id
+             WHERE expires_at_seconds > $1
+             ORDER BY members.name, last_contact_seconds DESC",
+            now
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        rows.into_iter()
+            .map(|row| {
+                Ok(FamilyPhone {
+                    owner: row.name,
+                    app_version: app_version(row.app_version.as_deref())?,
+                    last_contact: last_contact(row.last_contact_seconds)?,
+                })
+            })
+            .collect()
     }
 
     /// Rings on the phone of this session from now on, and makes the session last until then.
@@ -717,15 +789,18 @@ impl Store {
     }
 
     pub async fn tablets(&self) -> Result<Vec<Tablet>, StoreError> {
-        let rows = sqlx::query!("SELECT id, name, paired_at_seconds FROM tablets ORDER BY id")
-            .fetch_all(&self.pool)
-            .await?;
+        let rows = sqlx::query!(
+            "SELECT id, name, paired_at_seconds, app_version FROM tablets ORDER BY id"
+        )
+        .fetch_all(&self.pool)
+        .await?;
         rows.into_iter()
             .map(|row| {
                 Ok(Tablet {
                     id: TabletId::new(u32::try_from(row.id)?),
                     name: row.name.as_deref().map(TabletName::try_new).transpose()?,
                     paired_at: Timestamp::from_second(row.paired_at_seconds)?,
+                    app_version: app_version(row.app_version.as_deref())?,
                 })
             })
             .collect()
@@ -734,12 +809,37 @@ impl Store {
     pub async fn tablet_with_token(
         &self,
         token: &SecretHash,
-    ) -> Result<Option<TabletId>, StoreError> {
+    ) -> Result<Option<StoredTablet>, StoreError> {
         let token = token.as_bytes();
-        let id = sqlx::query_scalar!("SELECT id FROM tablets WHERE token_hash = $1", token)
-            .fetch_optional(&self.pool)
-            .await?;
-        Ok(id.map(u32::try_from).transpose()?.map(TabletId::new))
+        let row = sqlx::query!(
+            "SELECT id, app_version FROM tablets WHERE token_hash = $1",
+            token
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        row.map(|row| {
+            Ok(StoredTablet {
+                id: TabletId::new(u32::try_from(row.id)?),
+                app_version: app_version(row.app_version.as_deref())?,
+            })
+        })
+        .transpose()
+    }
+
+    pub async fn set_tablet_app_version(
+        &self,
+        id: TabletId,
+        version: AppVersion,
+    ) -> Result<(), StoreError> {
+        let (id, version) = (id.get(), version.to_string());
+        sqlx::query!(
+            "UPDATE tablets SET app_version = $1 WHERE id = $2",
+            version,
+            id
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(())
     }
 
     pub async fn has_tablet(&self, id: TabletId) -> Result<bool, StoreError> {
@@ -993,6 +1093,14 @@ fn ending_text(ending: CallEnding) -> &'static str {
     }
 }
 
+fn app_version(text: Option<&str>) -> Result<Option<AppVersion>, StoreError> {
+    Ok(text.map(AppVersion::try_new).transpose()?)
+}
+
+fn last_contact(seconds: Option<i64>) -> Result<Option<Timestamp>, StoreError> {
+    Ok(seconds.map(Timestamp::from_second).transpose()?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1007,6 +1115,27 @@ mod tests {
             text: EventText::try_new(text).unwrap(),
             day: appears_at.date(),
             display: DisplayPeriod::try_new(appears_at, disappears_at).unwrap(),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_contact_without_a_version_keeps_the_last_one() {
+        let folder = TempDir::new().unwrap();
+        let store = Store::open(&folder.path().join("test.db")).await.unwrap();
+        store.add_member("Marie", "hash").await.unwrap();
+        let session = SecretHash::of("token");
+        let now = Timestamp::now();
+        let expires_at = now + SignedDuration::from_hours(1);
+        store
+            .add_session(MemberId::new(1), &session, now, expires_at)
+            .await
+            .unwrap();
+
+        let version = Some(AppVersion::new(0, 2, 2));
+        for sent in [version, None] {
+            store.set_phone_contact(&session, sent, now).await.unwrap();
+            let stored = store.session(&session, now).await.unwrap().unwrap();
+            assert_eq!(stored.app_version, version);
         }
     }
 

@@ -1,6 +1,7 @@
 use dioxus::prelude::*;
 use family_tablet_model::{NightCalls, TabletSettings};
 
+use crate::family_phones::FamilyPhones;
 use crate::paired_tablets::PairedTablets;
 use crate::phone_app_download::PhoneAppDownload;
 use crate::phone_app_settings::PhoneAppSettings;
@@ -40,6 +41,7 @@ pub fn SettingsPage(member_name: String, on_sign_out: EventHandler<()>) -> Eleme
             }
             PairedTablets {}
             UnlockHelp {}
+            FamilyPhones {}
             PhoneAppDownload {}
             PhoneAppSettings {}
             section { class: "setting",

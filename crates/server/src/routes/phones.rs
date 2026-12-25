@@ -6,7 +6,7 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum_extra::extract::CookieJar;
-use family_tablet_model::{FirebaseOptions, PhoneRegistration};
+use family_tablet_model::{FamilyPhone, FirebaseOptions, PhoneRegistration};
 use jiff::Timestamp;
 
 use crate::access::{CookieKind, SignedInMember};
@@ -24,6 +24,13 @@ pub async fn options(
 ) -> Result<Json<FirebaseOptions>, ApiError> {
     let firebase = app.phones.firebase().ok_or(ApiError::NotFound)?;
     Ok(Json(firebase.options().clone()))
+}
+
+pub async fn list(
+    State(app): State<App>,
+    _member: SignedInMember,
+) -> Result<Json<Vec<FamilyPhone>>, ApiError> {
+    Ok(Json(app.store.phones(Timestamp::now()).await?))
 }
 
 /// Makes the calls ring on this phone. The session lasts longer from now on: a phone must not stop

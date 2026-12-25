@@ -24,6 +24,7 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import app.familytablet.APP_PRODUCT
 import app.familytablet.ServerAddress
 import app.familytablet.answers
 import java.time.LocalDateTime
@@ -151,6 +152,7 @@ class TabletPage(
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
         settings.allowFileAccess = false
+        settings.userAgentString += " $APP_PRODUCT"
         // The other side of a call must be heard without another touch.
         settings.mediaPlaybackRequiresUserGesture = false
         // The page chooses its text sizes for the whole screen.

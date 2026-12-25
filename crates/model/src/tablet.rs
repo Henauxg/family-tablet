@@ -2,6 +2,7 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::app_version::AppVersion;
 use crate::contact::ContactCard;
 use crate::event::Event;
 use crate::photo::Photo;
@@ -66,6 +67,8 @@ pub struct Tablet {
     pub id: TabletId,
     pub name: Option<TabletName>,
     pub paired_at: Timestamp,
+    /// `None` in a browser, and in an app that does not give it.
+    pub app_version: Option<AppVersion>,
 }
 
 /// What the family set up for the tablet.

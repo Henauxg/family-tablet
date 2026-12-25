@@ -2,6 +2,7 @@ use dioxus::prelude::*;
 use family_tablet_model::{Event, Member};
 
 use crate::api::{self, ApiError};
+use crate::app_too_old_page::AppTooOldPage;
 use crate::call_desk::CallDesk;
 use crate::call_page::{self, CallPage};
 use crate::contacts_page::ContactsPage;
@@ -21,13 +22,17 @@ const STYLE: Asset = asset!("/assets/admin.css");
 pub enum Session {
     Loading,
     SignedOut,
+    /// The server refuses the phone app that shows this page.
+    AppTooOld,
     SignedIn(Member),
 }
 
-/// Goes back to the sign-in page when `error` says the session ended.
+/// Leaves the back-end when `error` says that the server no longer answers this session or app.
 pub fn note_error(mut session: Signal<Session>, error: ApiError) -> &'static str {
-    if error == ApiError::SignedOut {
-        session.set(Session::SignedOut);
+    match error {
+        ApiError::SignedOut => session.set(Session::SignedOut),
+        ApiError::AppTooOld => session.set(Session::AppTooOld),
+        ApiError::TooManyAttempts | ApiError::Refused | ApiError::Unreachable => {}
     }
     error.message()
 }
@@ -36,11 +41,11 @@ pub fn note_error(mut session: Signal<Session>, error: ApiError) -> &'static str
 pub fn App() -> Element {
     let mut session = use_context_provider(|| Signal::new(Session::Loading));
     use_future(move || async move {
-        session.set(
-            api::current_member()
-                .await
-                .map_or(Session::SignedOut, Session::SignedIn),
-        );
+        session.set(match api::current_member().await {
+            Ok(member) => Session::SignedIn(member),
+            Err(ApiError::AppTooOld) => Session::AppTooOld,
+            Err(_) => Session::SignedOut,
+        });
     });
 
     use_effect(move || {
@@ -62,6 +67,7 @@ pub fn App() -> Element {
         match session() {
             Session::Loading => rsx! { p { class: "loading", "Chargement…" } },
             Session::SignedOut => rsx! { SignInPage {} },
+            Session::AppTooOld => rsx! { AppTooOldPage {} },
             Session::SignedIn(member) => match wanted_call {
                 Some(wanted) => rsx! { CallPage { wanted } },
                 None => rsx! { SignedInApp { member } },

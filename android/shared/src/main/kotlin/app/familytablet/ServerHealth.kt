@@ -12,6 +12,7 @@ fun ServerAddress.answers(): Boolean {
         connection.connectTimeout = TIMEOUT_MILLISECONDS
         connection.readTimeout = TIMEOUT_MILLISECONDS
         connection.instanceFollowRedirects = false
+        connection.setRequestProperty("User-Agent", APP_PRODUCT)
         connection.responseCode == HttpURLConnection.HTTP_OK &&
             connection.inputStream.use { it.readBytes().decodeToString() } == "ok"
     } catch (_: IOException) {

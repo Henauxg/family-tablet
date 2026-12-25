@@ -1,0 +1,69 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT members.id, members.name, app_version, last_contact_seconds,\n                 EXISTS (SELECT 1 FROM phones WHERE session_token_hash = token_hash)\n                     AS \"is_phone: bool\"\n             FROM sessions JOIN members ON members.id = sessions.member_id\n             WHERE token_hash = $1 AND expires_at_seconds > $2",
+  "describe": {
+    "columns": [
+      {
+        "name": "id",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "members",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "name",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "members",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "app_version",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sessions",
+            "name": "app_version"
+          }
+        }
+      },
+      {
+        "name": "last_contact_seconds",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "sessions",
+            "name": "last_contact_seconds"
+          }
+        }
+      },
+      {
+        "name": "is_phone: bool",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "3c563aed79aff3d3f87c86d2fe8b8a4c4e9edc9a17e4778bc9a1ca8929d275cb"
+}

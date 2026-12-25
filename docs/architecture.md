@@ -105,6 +105,10 @@ While the app is in front, its page rings and the phone does not.
 
 **The app's updates** come from the family's server, because the app is not on the Play Store. Once a day, the app compares its own file with the server's, and installs the new one. Android takes it only when the same key signed both.
 
+**The apps' versions.** Both apps name their version in the `User-Agent` of each request. The server keeps the last one of each phone and tablet, and when each phone last spoke to it, to within ten minutes. **Réglages** shows them to the family. The daily search for an update counts too, so the list is right even when nobody opens the app. A phone app that gives no version is older than 0.2.2.
+
+The server can refuse the phone apps before a given version (`crates/server/src/app.rs`). It refuses none today. A refused app gets the status 426 everywhere, except to download the update and to sign out, and shows a button that updates it. An app from before that button shows how to update from the browser. The tablet's app is never refused, since someone must come with a computer to update it.
+
 **The history** is in the database: when each call rang, the tablet, the contact, how it ended and how long it lasted. The server keeps it for a year, and the back-end shows the last 50 calls. Which way the sound went is only in the server's log.
 
 [ideas.md](ideas.md) keeps what is known about calls to real phones, through Twilio.

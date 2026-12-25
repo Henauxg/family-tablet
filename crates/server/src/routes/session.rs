@@ -6,7 +6,7 @@ use family_tablet_model::{Credentials, Member, NewPassword, SignInCode};
 use jiff::{SignedDuration, Timestamp};
 use tokio::task;
 
-use crate::access::{CookieKind, SignedInMember};
+use crate::access::{CookieKind, MemberInAnyApp, SignedInMember};
 use crate::api_error::ApiError;
 use crate::app::App;
 use crate::attempt_limiter::Target;
@@ -65,7 +65,7 @@ pub async fn sign_in(
 pub async fn sign_out(
     State(app): State<App>,
     jar: CookieJar,
-    member: SignedInMember,
+    MemberInAnyApp(member): MemberInAnyApp,
 ) -> Result<(CookieJar, StatusCode), ApiError> {
     app.store.remove_session(&member.session).await?;
     let cookie = CookieKind::Member.expired_cookie(app.transport);

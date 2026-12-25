@@ -9,6 +9,8 @@ use crate::store::StoreError;
 pub enum ApiError {
     #[error("not signed in")]
     Unauthorized,
+    #[error("the phone app is too old")]
+    AppTooOld,
     #[error("not found")]
     NotFound,
     #[error("the request makes no sense")]
@@ -33,6 +35,7 @@ impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let status = match self {
             Self::Unauthorized => StatusCode::UNAUTHORIZED,
+            Self::AppTooOld => StatusCode::UPGRADE_REQUIRED,
             Self::NotFound => StatusCode::NOT_FOUND,
             Self::TooManyAttempts => StatusCode::TOO_MANY_REQUESTS,
             Self::Full => StatusCode::CONFLICT,

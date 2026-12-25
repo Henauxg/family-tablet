@@ -29,6 +29,8 @@ pub const TABLET_CALLS: &str = "/api/tablet/calls";
 pub const MEMBERS: &str = "/api/members";
 /// The family's Android app.
 pub const PHONES: &str = "/api/phones";
+/// The phones that ring, for the family to see.
+pub const PHONE_LIST: &str = "/api/phones/list";
 pub const TEST_RING: &str = "/api/phones/test-ring";
 /// Which version of the Android app the server has, and its file.
 pub const PHONE_APP: &str = "/api/phone-app";

@@ -16,13 +16,16 @@ import java.security.MessageDigest
  * the same key, so a server cannot install anything else.
  */
 class AppUpdate(private val context: Context) {
-    /** Blocks. It does nothing when the app is up to date, or may not install anything. */
-    fun install() {
+    /**
+     * Blocks. It returns `false` when the app is up to date, or may not install anything. A version
+     * that was refused once is tried again only when the person asks.
+     */
+    fun install(isAsked: Boolean = false): Boolean {
         val settings = SavedSettings(context)
-        val client = ServerClient(settings.server ?: return)
-        val hash = client.phoneAppHash() ?: return
-        if (hash == settings.refusedUpdate || hash == installedHash()) return
-        if (!context.packageManager.canRequestPackageInstalls()) return
+        val client = ServerClient(settings.server ?: return false)
+        val hash = client.phoneAppHash() ?: return false
+        if (hash == installedHash() || (hash == settings.refusedUpdate && !isAsked)) return false
+        if (!context.packageManager.canRequestPackageInstalls()) return false
 
         val installer = context.packageManager.packageInstaller
         val parameters =
@@ -40,8 +43,9 @@ class AppUpdate(private val context: Context) {
                     }
                     session.fsync(file)
                 }
-                session.commit(result(hash).intentSender)
+                session.commit(result(hash, isAsked).intentSender)
             }
+            return true
         } catch (error: IOException) {
             installer.abandonSession(id)
             throw error
@@ -67,8 +71,10 @@ class AppUpdate(private val context: Context) {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private fun result(hash: String): PendingIntent {
-        val intent = Intent(context, UpdateReceiver::class.java).setAction(hash)
+    private fun result(hash: String, isAsked: Boolean): PendingIntent {
+        val intent = Intent(context, UpdateReceiver::class.java)
+            .setAction(hash)
+            .putExtra(UpdateReceiver.IS_ASKED, isAsked)
         // Android writes the result in it.
         val mutable = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
         return PendingIntent.getBroadcast(context, 0, intent, mutable or PendingIntent.FLAG_UPDATE_CURRENT)
