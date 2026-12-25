@@ -2,6 +2,8 @@
 <resources>
     <string name="app_name">Tablette de la famille</string>
 
+    <string name="no_server">Retournez sur la page de votre invitation, puis touchez « Ouvrir l’application ».</string>
+    <string name="type_address">Saisir l’adresse du serveur</string>
     <string name="server_silent">Le serveur ne répond pas. Vérifiez la connexion à internet.</string>
     <string name="retry">Réessayer</string>
     <string name="change_address">Changer d’adresse</string>
@@ -9,6 +11,7 @@
     <string name="link_text">%s\n\nContinuez seulement si c’est l’adresse du site de votre famille.</string>
     <string name="link_use">Continuer</string>
     <string name="link_failed">Ce lien ne marche plus. Touchez encore « Ouvrir l’application ».</string>
+    <string name="installer_link_failed">Connectez-vous avec votre nom et votre mot de passe.</string>
     <string name="account_title">Changer de compte ?</string>
     <string name="account_text">Cette application est ouverte avec le compte de %1$s. Passer au compte de %2$s ?</string>
     <string name="account_change">Changer</string>

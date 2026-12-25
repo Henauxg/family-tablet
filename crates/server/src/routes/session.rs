@@ -11,10 +11,13 @@ use crate::api_error::ApiError;
 use crate::app::App;
 use crate::attempt_limiter::Target;
 use crate::secret::SecretHash;
+use crate::store::CodeCarrier;
 use crate::{password, secret};
 
 /// Long enough to go from the browser to the app.
-const CODE_LIFETIME: SignedDuration = SignedDuration::from_mins(5);
+const LINK_CODE_LIFETIME: SignedDuration = SignedDuration::from_mins(5);
+/// Long enough to download the app, and to get through Android's warnings.
+const FILE_CODE_LIFETIME: SignedDuration = SignedDuration::from_mins(30);
 
 pub async fn show(member: SignedInMember) -> Json<Member> {
     Json(Member {
@@ -74,15 +77,25 @@ pub async fn create_code(
     State(app): State<App>,
     member: SignedInMember,
 ) -> Result<Json<SignInCode>, ApiError> {
+    Ok(Json(new_code(&app, &member, CodeCarrier::Link).await?))
+}
+
+/// Replaces the last code of this member's session with the same carrier.
+pub async fn new_code(
+    app: &App,
+    member: &SignedInMember,
+    carrier: CodeCarrier,
+) -> Result<SignInCode, ApiError> {
+    let lifetime = match carrier {
+        CodeCarrier::Link => LINK_CODE_LIFETIME,
+        CodeCarrier::File => FILE_CODE_LIFETIME,
+    };
     let code = secret::random_token()?;
+    let expires_at = Timestamp::now() + lifetime;
     app.store
-        .set_sign_in_code(
-            &member.session,
-            &SecretHash::of(&code),
-            Timestamp::now() + CODE_LIFETIME,
-        )
+        .set_sign_in_code(&member.session, carrier, &SecretHash::of(&code), expires_at)
         .await?;
-    Ok(Json(SignInCode { code }))
+    Ok(SignInCode { code })
 }
 
 pub async fn sign_in_with_code(

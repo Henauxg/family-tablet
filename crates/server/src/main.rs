@@ -2,6 +2,7 @@
 
 mod access;
 mod api_error;
+mod apk;
 mod app;
 mod attempt_limiter;
 mod command;

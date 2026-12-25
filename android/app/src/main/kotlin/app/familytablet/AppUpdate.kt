@@ -48,8 +48,11 @@ class AppUpdate(private val context: Context) {
         }
     }
 
-    private fun installedHash() =
-        File(context.applicationInfo.sourceDir).inputStream().use { copy(it, null) }
+    /** The server gives the hash of its file without the note. */
+    private fun installedHash(): String {
+        val file = File(context.applicationInfo.sourceDir)
+        return InstallerNote.read(file)?.plainFileHash ?: file.inputStream().use { copy(it, null) }
+    }
 
     /** Returns the hash of what it reads. */
     private fun copy(from: InputStream, to: OutputStream?): String {

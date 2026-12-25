@@ -9,6 +9,37 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
+    <LinearLayout
+        android:id="@+id/no_server"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/back"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="28dp"
+        android:visibility="gone">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="@string/no_server"
+            android:textColor="@color/ink"
+            android:textSize="21sp" />
+
+        <Button
+            android:id="@+id/type_address"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:minHeight="48dp"
+            android:text="@string/type_address"
+            android:textAllCaps="false"
+            android:textColor="@color/accent"
+            android:textSize="17sp" />
+    </LinearLayout>
+
     <include
         android:id="@+id/address_form"
         layout="@layout/address_form" />

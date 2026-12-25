@@ -38,6 +38,15 @@ pub enum InvitedAs {
     Contact,
 }
 
+/// How a sign-in code reaches the phone app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CodeCarrier {
+    /// The link that opens the app.
+    Link,
+    /// The file that installs the app.
+    File,
+}
+
 /// A tablet, with its last report.
 pub struct ReportingTablet {
     pub id: TabletId,
@@ -341,22 +350,26 @@ impl Store {
         Ok(Some(Welcome { member, contact }))
     }
 
-    /// Makes `code` the only one that opens the phone app as the member of `session`.
+    /// Makes `code` the only one that this carrier brings to the phone app from `session`.
     pub async fn set_sign_in_code(
         &self,
         session: &SecretHash,
+        carrier: CodeCarrier,
         code: &SecretHash,
         expires_at: Timestamp,
     ) -> Result<(), StoreError> {
         let (session, code) = (session.as_bytes(), code.as_bytes());
+        let is_in_file = carrier == CodeCarrier::File;
         let expires_at = expires_at.as_second();
         sqlx::query!(
-            "INSERT INTO sign_in_codes (session_token_hash, code_hash, expires_at_seconds)
-             VALUES ($1, $2, $3)
-             ON CONFLICT (session_token_hash) DO UPDATE SET
+            "INSERT INTO sign_in_codes
+                 (session_token_hash, is_in_file, code_hash, expires_at_seconds)
+             VALUES ($1, $2, $3, $4)
+             ON CONFLICT (session_token_hash, is_in_file) DO UPDATE SET
                  code_hash = excluded.code_hash,
                  expires_at_seconds = excluded.expires_at_seconds",
             session,
+            is_in_file,
             code,
             expires_at
         )

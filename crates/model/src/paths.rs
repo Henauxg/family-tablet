@@ -33,6 +33,8 @@ pub const TEST_RING: &str = "/api/phones/test-ring";
 /// Which version of the Android app the server has, and its file.
 pub const PHONE_APP: &str = "/api/phone-app";
 pub const PHONE_APP_FILE: &str = "/api/phone-app/file";
+/// The same file for someone who installs the app: it knows the server, and who asked for it.
+pub const PHONE_APP_INSTALLER: &str = "/api/phone-app/installer";
 pub const PAIRING: &str = "/api/tablet/pairing";
 pub const TABLET_STATE: &str = "/api/tablet/state";
 pub const TABLET_SOCKET: &str = "/api/tablet/socket";

@@ -88,6 +88,10 @@ pub fn router(app: App, web_folder: &Path) -> Router {
         .route(paths::PHONE_APP, routing::get(phone_app::show))
         .route(paths::PHONE_APP_FILE, routing::get(phone_app::file))
         .route(
+            paths::PHONE_APP_INSTALLER,
+            routing::get(phone_app::installer),
+        )
+        .route(
             paths::SETTINGS,
             routing::get(settings::show).put(settings::update),
         )
@@ -142,10 +146,10 @@ mod tests {
     use crate::app::OutsideServices;
     use crate::config::Transport;
     use crate::fake_firebase::{FakeFirebase, REMOVED_PHONE};
-    use crate::password;
     use crate::photo_folder::PhotoFolder;
     use crate::secret::SecretHash;
     use crate::store::{InvitedAs, Store};
+    use crate::{apk, password};
 
     const PASSWORD: &str = "four random words here";
     const SIGN_IN: &str = r#"{"name":"marie","password":"four random words here"}"#;
@@ -281,6 +285,14 @@ mod tests {
                 body,
             )
             .await
+        }
+
+        async fn installer(&self, member: &str) -> Vec<u8> {
+            let path = paths::PHONE_APP_INSTALLER;
+            let answer = self.send(Method::GET, path, member, OWN_ORIGIN, "").await;
+            assert_eq!(answer.status(), StatusCode::OK);
+            let file = body::to_bytes(answer.into_body(), 1 << 20).await.unwrap();
+            file.to_vec()
         }
 
         /// Asks for a code and connects a tablet with it.
@@ -419,6 +431,7 @@ mod tests {
             (Method::GET, paths::PAST_CALLS.to_owned(), ""),
             (Method::GET, paths::PHONE_APP.to_owned(), ""),
             (Method::GET, paths::PHONE_APP_FILE.to_owned(), ""),
+            (Method::GET, paths::PHONE_APP_INSTALLER.to_owned(), ""),
             (Method::GET, paths::PHONES.to_owned(), ""),
             (
                 Method::POST,
@@ -1004,6 +1017,8 @@ mod tests {
         let status = async |path| server.status(Method::GET, path, &member, "").await;
         assert_eq!(status(paths::PHONE_APP).await, StatusCode::NOT_FOUND);
         assert_eq!(status(paths::PHONE_APP_FILE).await, StatusCode::NOT_FOUND);
+        let installer = status(paths::PHONE_APP_INSTALLER).await;
+        assert_eq!(installer, StatusCode::NOT_FOUND);
 
         std::fs::write(server.folder.path().join("app.apk"), "abc").unwrap();
         let app: PhoneApp = server.json(paths::PHONE_APP, &member).await;
@@ -1014,6 +1029,63 @@ mod tests {
             .await;
         let file = body::to_bytes(answer.into_body(), 10).await.unwrap();
         assert_eq!(file, "abc");
+        let file = server.installer(&member).await;
+        assert_eq!(file, b"abc", "a file without a signature stays as it is");
+    }
+
+    #[tokio::test]
+    async fn an_installer_signs_in_whoever_downloaded_it() {
+        let server = Server::start().await;
+        let browser = server.sign_in().await;
+        let plain = apk::sample(b"signature");
+        std::fs::write(server.folder.path().join("app.apk"), &plain).unwrap();
+        let app: PhoneApp = server.json(paths::PHONE_APP, &browser).await;
+        let download = async || {
+            let file = server.installer(&browser).await;
+            let text = String::from_utf8_lossy(&file).into_owned();
+            let (_, note) = text
+                .split_once("familytablet:https://tablet.example#")
+                .unwrap();
+            let (code, hash) = note.split_once('\n').unwrap();
+            assert!(
+                hash.starts_with(&app.sha256),
+                "an update compares this hash"
+            );
+            code.to_owned()
+        };
+        let give = async |code: &str| {
+            let body = format!(r#"{{"code":"{code}"}}"#);
+            server
+                .status(Method::POST, paths::SIGN_IN_WITH_CODE, "", &body)
+                .await
+        };
+        let replaced = download().await;
+        let code = download().await;
+        server
+            .status(Method::POST, paths::SIGN_IN_CODE, &browser, "")
+            .await;
+        assert_eq!(give(&replaced).await, StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            give(&code).await,
+            StatusCode::OK,
+            "the button leaves it alone"
+        );
+        assert_eq!(give(&code).await, StatusCode::UNAUTHORIZED);
+
+        let code = SecretHash::of(&download().await);
+        let session = SecretHash::of("session");
+        for (minutes, works) in [(31, false), (29, true)] {
+            let now = Timestamp::now() + SignedDuration::from_mins(minutes);
+            let expires_at = now + SignedDuration::from_hours(1);
+            let used = server
+                .store
+                .use_sign_in_code(&code, &session, now, expires_at);
+            assert_eq!(
+                used.await.unwrap().is_some(),
+                works,
+                "after {minutes} minutes"
+            );
+        }
     }
 
     #[tokio::test]

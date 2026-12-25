@@ -1,9 +1,10 @@
 use dioxus::prelude::*;
+use family_tablet_model::SignInCode;
 
 use crate::api;
 use crate::app::{Session, note_error};
 
-/// Opens the Android app, already signed in: see `followLink` in `MainActivity.kt`.
+/// Opens the Android app, already signed in: see `follow` in `MainActivity.kt`.
 #[component]
 pub fn OpenAppButton(class: Option<&'static str>) -> Element {
     let session: Signal<Session> = use_context();
@@ -14,7 +15,7 @@ pub fn OpenAppButton(class: Option<&'static str>) -> Element {
         match api::create_sign_in_code().await {
             Ok(given) => {
                 problem.set(None);
-                open_app(&given.code);
+                open_app(&given);
             }
             Err(error) => problem.set(Some(note_error(session, error))),
         }
@@ -27,12 +28,12 @@ pub fn OpenAppButton(class: Option<&'static str>) -> Element {
     }
 }
 
-fn open_app(code: &str) {
+fn open_app(code: &SignInCode) {
     let Some(location) = web_sys::window().map(|window| window.location()) else {
         return;
     };
     if let Ok(origin) = location.origin() {
         // Without the app, the browser stays on the page.
-        let _ = location.set_href(&format!("familytablet:{origin}#{code}"));
+        let _ = location.set_href(&code.app_link(&origin));
     }
 }

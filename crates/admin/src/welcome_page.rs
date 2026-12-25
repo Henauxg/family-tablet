@@ -38,7 +38,8 @@ fn InstallApp(children: Element) -> Element {
         {children}
         ol { class: "card how",
             li {
-                a { class: "link-button primary", href: paths::PHONE_APP_FILE, download: true, "Télécharger" }
+                a { class: "link-button primary", href: paths::PHONE_APP_INSTALLER, download: true, "Télécharger" }
+                p { class: "hint", "Ce fichier est pour vous seulement\u{a0}: ne le partagez pas." }
             }
             li {
                 p { "Ouvrez le fichier. Android vous met en garde\u{a0}: c’est normal, l’application ne vient pas du Play Store." }
@@ -51,9 +52,16 @@ fn InstallApp(children: Element) -> Element {
                     p { class: "answer", span { "Installer" } }
                 }
             }
-            li { p { "Revenez sur cette page." } }
+            li {
+                p { "Touchez « Ouvrir » à la fin de l’installation\u{a0}: l’application vous connecte." }
+                div { class: "drawn",
+                    b { "Application installée." }
+                    p { class: "answer", span { "Ouvrir" } }
+                }
+            }
         }
-        OpenAppButton { class: "primary" }
+        p { class: "hint", "L’application est déjà installée, ou ne vous connecte pas\u{a0}?" }
+        OpenAppButton {}
         button { class: "plain", onclick: move |_| invitation_page::open_back_end(),
             "Continuer sans l’application"
         }

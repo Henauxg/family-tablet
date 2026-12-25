@@ -14,9 +14,10 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.widget.TextView
 import android.widget.Toast
+import java.io.File
 import kotlin.concurrent.thread
 
-/** The family's back-end. The first time, it asks where the server is. */
+/** The family's back-end. The app's file says where the server is, or else a link or the person. */
 class MainActivity : PageActivity() {
     private val settings by lazy { SavedSettings(this) }
     private var chosenFiles: ValueCallback<Array<Uri>>? = null
@@ -26,6 +27,12 @@ class MainActivity : PageActivity() {
     private lateinit var setup: SetupScreen
     private lateinit var testRing: TestRingScreen
     private var linkQuestion: AlertDialog? = null
+
+    /** The link in the app's own file, from the page that gave the app. */
+    private val installerLink by lazy {
+        val note = InstallerNote.read(File(applicationInfo.sourceDir))
+        note?.let { AppLink.parse(it.link, BuildConfig.DEBUG) }
+    }
 
     /** The link that the person accepted, until its server answers. */
     private var acceptedLink: AppLink? = null
@@ -38,9 +45,9 @@ class MainActivity : PageActivity() {
             settings.server = server
             // The page that is still open can be that of another server.
             isSignedIn = false
-            val code = acceptedLink?.takeIf { it.server == server }?.code
+            val link = acceptedLink?.takeIf { it.server == server }
             acceptedLink = null
-            if (code == null) showPage() else signIn(server, code)
+            if (link?.code == null) showPage() else signIn(link, link.code)
         }
         setup = SetupScreen(this, settings, ::continueSetup)
         testRing = TestRingScreen(this) {
@@ -49,13 +56,15 @@ class MainActivity : PageActivity() {
         }
         findViewById<View>(R.id.retry).setOnClickListener { showPage() }
         findViewById<View>(R.id.change_address).setOnClickListener { showOnly(R.id.address_form) }
+        findViewById<View>(R.id.type_address).setOnClickListener { showOnly(R.id.address_form) }
         showPage()
-        if (state == null) followLink(intent)
+        val link = if (state == null) link(intent) else null
+        if (link != null) follow(link) else if (settings.server == null) installerLink?.let(::follow)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        followLink(intent)
+        link(intent)?.let(::follow)
     }
 
     override fun onStart() {
@@ -82,7 +91,7 @@ class MainActivity : PageActivity() {
     private fun showPage() {
         isSignedIn = false
         isRegistered = false
-        val server = settings.server ?: return showOnly(R.id.address_form)
+        val server = settings.server ?: return showOnly(R.id.no_server)
         if (!isWebViewRecent) {
             findViewById<TextView>(R.id.failure_text).setText(R.string.web_view_too_old)
             return showOnly(R.id.failure)
@@ -91,17 +100,20 @@ class MainActivity : PageActivity() {
         openPage(server, "/")
     }
 
+    private fun link(intent: Intent): AppLink? {
+        if (intent.action != Intent.ACTION_VIEW) return null
+        return AppLink.parse(intent.dataString.orEmpty(), BuildConfig.DEBUG)
+    }
+
     /**
-     * The back-end opens the app with an `AppLink`. Any page can hold such a link, so the person says
+     * Any page can hold a link, and anyone can change the one in the app's file. So the person says
      * whether this is their family's server.
      */
-    private fun followLink(intent: Intent) {
-        if (intent.action != Intent.ACTION_VIEW) return
-        val link = AppLink.parse(intent.dataString.orEmpty(), BuildConfig.DEBUG) ?: return
+    private fun follow(link: AppLink) {
         val server = link.server
         linkQuestion?.dismiss()
         if (server == settings.server) {
-            link.code?.let { signIn(server, it) }
+            link.code?.let { signIn(link, it) }
             return
         }
         linkQuestion = AlertDialog.Builder(this)
@@ -117,8 +129,9 @@ class MainActivity : PageActivity() {
     }
 
     /** Signs in with the code of a link. The app leaves another member's account only if told to. */
-    private fun signIn(server: ServerAddress, code: String) {
-        val client = ServerClient(server)
+    private fun signIn(link: AppLink, code: String) {
+        val client = ServerClient(link.server)
+        val failure = if (link == installerLink) R.string.installer_link_failed else R.string.link_failed
         thread {
             val result = runCatching {
                 val session = client.openSession(code)
@@ -135,7 +148,7 @@ class MainActivity : PageActivity() {
                 val (current, session) = result.getOrNull() ?: (null to null)
                 when {
                     session == null -> {
-                        Toast.makeText(this, R.string.link_failed, Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, failure, Toast.LENGTH_LONG).show()
                         if (!isSignedIn) showPage()
                     }
                     current == null -> showPage()
@@ -262,7 +275,10 @@ class MainActivity : PageActivity() {
     companion object {
         private const val CHOOSE_FILES = 1
         private val SCREENS =
-            listOf(R.id.page_holder, R.id.address_form, R.id.failure, R.id.setup, R.id.test_ring)
+            listOf(
+                R.id.page_holder, R.id.no_server, R.id.address_form, R.id.failure, R.id.setup,
+                R.id.test_ring,
+            )
 
         /** Among the saved settings that the app asked for, these two say how far the setup is. */
         private const val SETUP_SHOWN = "setup"

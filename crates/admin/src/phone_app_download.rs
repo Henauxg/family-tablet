@@ -20,12 +20,10 @@ pub fn PhoneAppDownload() -> Element {
             div {
                 h2 { "Application pour téléphone Android" }
                 p { class: "hint", "Le téléphone sonne quand la tablette vous appelle, même s’il est verrouillé." }
-                if is_android {
-                    p { class: "hint", "Installez le fichier, puis revenez ici pour ouvrir l’application : vous y serez déjà connecté." }
-                }
+                p { class: "hint", "Installez le fichier dans les 30 minutes, puis touchez « Ouvrir » : l’application vous connecte. Ce fichier est pour vous seulement : ne le partagez pas." }
             }
             div { class: "actions",
-                a { class: "link-button", href: paths::PHONE_APP_FILE, download: true, "Télécharger" }
+                a { class: "link-button", href: paths::PHONE_APP_INSTALLER, download: true, "Télécharger" }
                 if is_android {
                     OpenAppButton {}
                 }

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO sign_in_codes\n                 (session_token_hash, is_in_file, code_hash, expires_at_seconds)\n             VALUES ($1, $2, $3, $4)\n             ON CONFLICT (session_token_hash, is_in_file) DO UPDATE SET\n                 code_hash = excluded.code_hash,\n                 expires_at_seconds = excluded.expires_at_seconds",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "c85f69e80d6a1a6b475c4b6f87ce93e5e4b1e43f35e62376de0bfc7c6830228a"
+}
