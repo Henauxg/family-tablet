@@ -2,7 +2,7 @@
 
 Before a large change, open an issue to discuss it. You can send a small fix as a pull request directly.
 
-- [README.md](README.md#develop) says how to run the project and check a change.
+- [README.md](README.md) says how to run the project, and how to [check a change](README.md#develop).
 - [AGENTS.md](AGENTS.md) has the project's rules, for people and for coding agents.
 
 ## License
