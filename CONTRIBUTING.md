@@ -4,11 +4,7 @@ Before a large change, open an issue to discuss it. You can send a small fix as 
 
 [README.md](README.md#run) says how to run the project, and [docs/architecture.md](docs/architecture.md) describes how it works.
 
-## Before you open a pull request
-
-1. Run `just fmt`, then `just check`.
-2. If you changed a query or a migration, run `just prepare-queries` and commit `.sqlx/`.
-3. If you changed an Android app, run `just check-phone-app`. For the tablet's app, also run [`just try-tablet-app`](docs/tablet.md#try-a-change-to-the-app) if your computer has enough memory.
+Before you open a pull request, run the checks that [README.md](README.md#develop) describes.
 
 ## Rules
 
