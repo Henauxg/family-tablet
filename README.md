@@ -50,7 +50,7 @@ You need Rust and [just](https://just.systems). Run `just` to list the commands.
 
 ```sh
 just setup
-just add-member <name>   # asks for a password of 20 characters
+just add-member <name>   # asks for a password of at least 20 characters
 just run
 ```
 
@@ -58,7 +58,7 @@ just run
 - To connect a tablet, open the tablet page on it, or [the tablet app](docs/tablet.md), and type the code shown in the back-end under "Settings".
 - `just invite <name>` prints a link that lets someone choose their own password. Add `--contact` to let the tablet call them. It needs `FAMILY_TABLET_PUBLIC_URL`: see [docs/hosting.md](docs/hosting.md#invite-the-family).
 - `just set-password <name>` and `just remove-member <name>` also manage accounts.
-- http://localhost:3000/tablette?demo shows made-up data and needs no connected tablet. Add `&heure=14:05` to change the time of day, or `&reponse=non` to simulate unanswered calls. An answered one ends by itself after a minute and a half.
+- http://localhost:3000/tablette?demo shows made-up data and needs no connected tablet. Add `&heure=14:05` to change the time of day, or `&reponse=non` to simulate unanswered calls. A simulated call that is answered ends by itself after a minute and a half.
 
 To change a setting, copy `.env.example` to `.env` and edit it. `just` reads these variables from it:
 
@@ -73,7 +73,7 @@ To change a setting, copy `.env.example` to `.env` and edit it. `just` reads the
 | `FAMILY_TABLET_FIREBASE_ACCOUNT_FILE`, `FAMILY_TABLET_FIREBASE_APP_FILE` | none | the two files needed to ring the family's phones |
 | `FAMILY_TABLET_PHONE_APP_FILE` | where `just phone-app` makes it | the phone app that the family downloads from the server |
 
-To put the server on the internet, run it behind a reverse proxy that provides HTTPS, as described in [docs/hosting.md](docs/hosting.md). Access protection is described in [docs/architecture.md](docs/architecture.md).
+To put the server on the internet, run it behind a reverse proxy that provides HTTPS, as described in [docs/hosting.md](docs/hosting.md). [docs/architecture.md](docs/architecture.md#security) describes how the server protects access.
 
 ## Develop
 
@@ -85,13 +85,24 @@ Both Android apps are in `android/`. Run `just check-phone-app` to check them, a
 
 ## Release
 
-To publish a GitHub release, change `version` in `Cargo.toml`, commit, push to `main`, and run `just release`.
+To publish a GitHub release:
 
-This runs the checks, then builds and uploads the server with the phone app (`family-tablet-<version>-linux-arm64.tar.gz`, with its checksum) and the tablet app. The contents are listed in [docs/hosting.md](docs/hosting.md#install-a-release). To build the archive without publishing it, run `just package`. It goes in `target/package`.
+1. Change `version` in `Cargo.toml`.
+2. Run `cargo update --workspace`, which writes the new version in `Cargo.lock`.
+3. Commit both files, and push to `main`.
+4. Run `just release`.
+
+`just release` runs the checks, including those of the Android apps. It then builds and uploads:
+
+- `family-tablet-<version>-linux-arm64.tar.gz`, with its checksum: the server, the pages and the phone app. [docs/hosting.md](docs/hosting.md#install-a-release) lists the contents.
+- `family-tablet-<version>-tablet.apk`: the tablet app.
+- `family-tablet-<version>-tablet-licenses.txt`: the licenses of the libraries in the tablet app.
+
+To build these files without publishing them, run `just package`. It writes them to `target/package`.
 
 A release includes the licenses of the libraries that it contains. If a library has a license that the project does not accept yet, `just package` stops at its start. Read this license. If the project can use it, add it to `scripts/license_notices/about.toml` or `android/allowed-licenses.json`.
 
-Before the first release on a computer, install [Zig](https://ziglang.org/download) (used to compile the C code for Linux) and the [GitHub CLI](https://cli.github.com), then run `just setup-release` and `gh auth login`. The Android apps need Java, the Android SDK and [the key that signs them](docs/calls.md#the-app-for-android-phones).
+Before the first release on a computer, install [Zig](https://ziglang.org/download) (used to compile the C code for Linux) and the [GitHub CLI](https://cli.github.com), then run `just setup-release` and `gh auth login`. The Android apps need Java 17 or later, the Android SDK and [the key that signs them](docs/calls.md#the-app-for-android-phones).
 
 ## License
 
