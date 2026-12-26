@@ -4,7 +4,7 @@
     <string name="address_hint">familia.example</string>
     <string name="address_label">Dirección que te dio la persona que gestiona la tablet</string>
     <string name="address_invalid">Esta dirección no es válida. Ejemplo: familia.example</string>
-    <string name="address_silent">Ninguna tablet de la familia responde en esta dirección.</string>
+    <string name="address_silent">El servidor de tu familia no responde en esta dirección.</string>
     <string name="next">Continuar</string>
     <string name="cancel_address">Cancelar</string>
 </resources>
