@@ -7,6 +7,7 @@ mod page_parameters;
 mod pairing_form;
 mod photo_cache;
 mod saved_state;
+mod tablet_app;
 
 use family_tablet_screen::browser_language;
 

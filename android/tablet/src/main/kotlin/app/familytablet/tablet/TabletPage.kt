@@ -38,6 +38,7 @@ class TabletPage(
     private val screen: Activity,
     private val holder: FrameLayout,
     private val server: ServerAddress,
+    private val onLanguage: (ScreenLanguage) -> Unit,
     private val onShown: (isShown: Boolean) -> Unit,
 ) {
     private val handler = Handler(Looper.getMainLooper())
@@ -164,8 +165,11 @@ class TabletPage(
         webViewClient = Client()
         webChromeClient = Chrome()
         // The page finds this object, and knows that no question can appear: see `android_app.rs`.
+        // The page also tells the app which language the family chose: see `tablet_app.rs`.
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            WebViewCompat.addWebMessageListener(this, APP_OBJECT, setOf(server.origin)) { _, _, _, _, _ -> }
+            WebViewCompat.addWebMessageListener(this, APP_OBJECT, setOf(server.origin)) { _, message, _, isMainFrame, _ ->
+                if (isMainFrame) message.data?.let(ScreenLanguage::fromMessage)?.let(onLanguage)
+            }
         }
     }
 

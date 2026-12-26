@@ -108,6 +108,15 @@ class HangUp(Enum):
     HIDDEN = "Hidden"
 
 
+class Language(Enum):
+    """The languages that the steps choose for the tablet, as the server names them."""
+
+    FRENCH = "French"
+    GERMAN = "German"
+    ITALIAN = "Italian"
+    SPANISH = "Spanish"
+
+
 @dataclass(frozen=True)
 class Size:
     width: int
@@ -1106,26 +1115,26 @@ class Trial:
         self.check_soon("the home button locks the tablet again", device.is_kept)
 
     def try_language(self) -> None:
-        """The family changes it in Android's settings."""
+        """The family changes it in Android's settings, then in the back-end."""
         device = self.device
 
         def choose(tag: str) -> str:
             return device.shell(f"cmd locale set-app-locales {APP} --user 0 --locales '{tag}'")
 
-        def page_language() -> str:
-            return str(device.page("document.querySelector('.tablet').lang"))
-
-        first = wait_for("the page says its language", page_language)
+        first = wait_for("the page says its language", self.page_language)
         self.leave_and_come_back(lambda: choose("de"))
-        self.check_soon("the page follows the language", lambda: page_language() == "de")
-        self.open_family_screen()
-        text = device.view("back_to_tablet").text
-        self.check(
-            "and so do the app's own screens", is_right=text == "Zurück zum Tablet", detail=text
-        )
-        device.touch("back_to_tablet")
+        self.check_soon("the page follows the language", lambda: self.page_language() == "de")
+        self.check_own_screens("and so do the app's own screens", "Zurück zum Tablet")
+        self.mark_page()
+        self.choose_language(Language.ITALIAN)
+        self.check_soon("the page follows the back-end", lambda: self.page_language() == "it")
+        self.check_own_screens("and so do the app's own screens", "Torna al tablet")
+        self.check_kept("the page is the same after it")
+        self.choose_language(None)
+        self.check_soon("the page follows Android again", lambda: self.page_language() == "de")
+        self.check_own_screens("and so do the app's own screens again", "Zurück zum Tablet")
         self.leave_and_come_back(lambda: choose(""))
-        self.check_soon("the first language comes back", lambda: page_language() == first)
+        self.check_soon("the first language comes back", lambda: self.page_language() == first)
         self.check_soon("the page shows", self.has_contact)
 
     def try_address_form(self) -> None:
@@ -1138,20 +1147,27 @@ class Trial:
         device.touch_page(".contact")
         time.sleep(2)
         self.check("a touch does not go through it", is_right=self.has_contact())
+        self.choose_language(Language.SPANISH)
+        self.check_soon("the page changes its language", lambda: self.page_language() == "es")
+        self.check("the form stays", is_right=device.shows("address_form"))
         device.touch("cancel_address")
         self.check_soon("it closes", lambda: not device.shows("address_form"))
+        self.check_own_screens("the app then has the new language", "Volver a la tablet")
         self.check_kept("the page is the same after it")
 
     def try_calls(self) -> None:
         device = self.device
         self.mark_page()
-        self.show_french()
+        self.choose_language(Language.GERMAN)
         device.turn_down()
         wait_for("the volume is low", lambda: device.volumes() == [1, 1])
         self.call()
         volumes = device.volumes()
         is_loudest = volumes == device.loudest()
         self.check("the call is at full volume", is_right=is_loudest, detail=volumes)
+        # The titles that this step reads are in French.
+        self.choose_language(Language.FRENCH)
+        self.check_soon("a call goes on in another language", lambda: "appelle" in self.title())
         self.server.ask("DELETE", f"/api/calls/{self.server.last_call()}")
         nobody = "ne répond pas"
         self.check_soon("the tablet says that nobody answers", lambda: nobody in self.title())
@@ -1196,9 +1212,26 @@ class Trial:
     def choose_hang_up(self, choice: HangUp) -> None:
         self.change_settings({"tablet_hang_up": choice.value})
 
-    def show_french(self) -> None:
-        """The titles that `try_calls` reads are in French."""
-        self.change_settings({"language": {"Fixed": "French"}})
+    def choose_language(self, language: Language | None) -> None:
+        """The family's choice in the back-end. `None` follows Android."""
+        choice = "Automatic" if language is None else {"Fixed": language.value}
+        self.change_settings({"language": choice})
+
+    def page_language(self) -> str:
+        return str(self.device.page("document.querySelector('.tablet').lang"))
+
+    def check_own_screens(self, what: str, expected: str) -> None:
+        """They change some seconds after the page, if the family used one of them."""
+
+        def is_right() -> bool:
+            self.open_family_screen()
+            text = self.device.view("back_to_tablet").text
+            self.device.touch("back_to_tablet")
+            if text == expected:
+                return True
+            raise TrialError(text)
+
+        self.check_soon(what, is_right, 30)
 
     def change_settings(self, changes: Mapping[str, object]) -> None:
         match read_json(self.server.ask("GET", "/api/settings")):
@@ -1248,10 +1281,15 @@ class Trial:
     def try_restart(self) -> None:
         device = self.device
         wait_for("the page shows", self.has_contact)
+        self.choose_language(Language.ITALIAN)
+        wait_for("the page is in Italian", lambda: self.page_language() == "it")
+        self.check_own_screens("the app is in the language of the back-end", "Torna al tablet")
         device.disconnect()
         device.restart()
         self.check_soon("the tablet is locked on the app after a restart", device.is_kept, 120)
         self.check_soon("the kept page shows without the server", self.has_contact, 120)
+        self.check_own_screens("the app is in the language of the kept page", "Torna al tablet")
+        self.choose_language(None)
         started = device.shell("logcat -d -b events | grep wm_create_activity")
         is_alone = "launcher" not in started.lower()
         self.check("Android's own home screen never started", is_right=is_alone, detail=started)

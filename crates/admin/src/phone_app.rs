@@ -1,8 +1,6 @@
 //! The Android app, when it is what shows this page.
 
 use family_tablet_model::AppVersion;
-use js_sys::{Function, Reflect};
-use wasm_bindgen::{JsCast, JsValue};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AppMessage {
@@ -41,12 +39,5 @@ pub fn version() -> Option<AppVersion> {
 
 /// Does nothing in a browser.
 pub fn tell(message: AppMessage) {
-    let Some(app) = family_tablet_call::app_object() else {
-        return;
-    };
-    let post = Reflect::get(&app, &JsValue::from_str("postMessage"));
-    if let Ok(Ok(post)) = post.map(JsCast::dyn_into::<Function>) {
-        // The app is closing when it no longer listens.
-        let _ = post.call1(&app, &JsValue::from_str(message.text()));
-    }
+    family_tablet_call::tell_app(message.text());
 }

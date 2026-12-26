@@ -66,7 +66,7 @@ In the back-end, open **Settings** and choose the **Tablet language**. Every tab
 
 A new server starts with "Automatic". A server that had members before this setting existed starts with French.
 
-The app's own screens, such as the way out, do not follow the choice made in the back-end. They always use the same language as "Automatic".
+The app's own screens, such as the way out, follow the same choice. If the family uses the way out or the address form during a change, it gets the new language once it is closed. Up to version 0.2.7, the app always shows its own screens in French: [update the app](#update-the-app).
 
 ## The way out
 
@@ -115,7 +115,7 @@ This starts an emulator with Android 16 and a server with made-up data, sets the
 - a restart without the server;
 - the gestures and the buttons;
 - the way out and the address form;
-- a change of the app's language in Android's settings;
+- a change of the language, in Android's settings and in the back-end;
 - a call that nobody answers, and one that a browser answers;
 - an error from the proxy in front of the server;
 - an update.

@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use dioxus::prelude::*;
 use family_tablet_link::{Link, LinkClosed};
-use family_tablet_model::{TabletReport, TabletState, TabletUpdate, paths};
+use family_tablet_model::{TabletLanguage, TabletReport, TabletState, TabletUpdate, paths};
 use gloo_net::http::Request;
 use gloo_timers::future::TimeoutFuture;
 use web_time::Instant;
@@ -25,6 +25,17 @@ pub enum Connection {
     Unpaired,
     /// With the last known state, which stays on screen when the network is down.
     Paired(TabletState),
+}
+
+impl Connection {
+    /// The language that the family chose. `None` while it is not known.
+    pub fn language(&self) -> Option<TabletLanguage> {
+        match self {
+            Self::Starting => None,
+            Self::Unpaired => Some(TabletLanguage::Automatic),
+            Self::Paired(state) => Some(state.settings.language),
+        }
+    }
 }
 
 enum FetchError {
@@ -96,4 +107,22 @@ fn is_due(last: Option<&(TabletReport, Instant)>, report: &TabletReport) -> bool
     last.is_none_or(|(sent, sent_at)| {
         sent_at.elapsed() >= REPORT_INTERVAL || !report.looks_like(sent)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use family_tablet_model::Language;
+
+    use super::*;
+
+    #[test]
+    fn a_tablet_that_is_not_connected_has_its_own_language() {
+        let mut state = TabletState::default();
+        state.settings.language = TabletLanguage::Fixed(Language::Italian);
+        let chosen = state.settings.language;
+        assert_eq!(Connection::Paired(state).language(), Some(chosen));
+        let removed = Connection::Unpaired.language();
+        assert_eq!(removed, Some(TabletLanguage::Automatic));
+        assert_eq!(Connection::Starting.language(), None);
+    }
 }

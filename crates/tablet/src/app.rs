@@ -15,7 +15,7 @@ use crate::connection::Connection;
 use crate::line::Line;
 use crate::page_parameters::{self, DataSource};
 use crate::pairing_form::PairingForm;
-use crate::{connection, photo_cache, saved_state};
+use crate::{connection, photo_cache, saved_state, tablet_app};
 
 const STYLE: Asset = asset!("/assets/page.css");
 const TICK_MILLISECONDS: u32 = 1_000;
@@ -62,6 +62,12 @@ fn FamilyTablet() -> Element {
             Connection::Starting | Connection::Unpaired => Vec::new(),
         };
         photo_cache::fill(photos, cached)
+    });
+    let language = use_memo(move || connection.read().language());
+    use_effect(move || {
+        if let Some(language) = language() {
+            tablet_app::tell_language(language);
+        }
     });
 
     match connection() {

@@ -43,8 +43,8 @@ The pages and the apps are in English, French, German, Spanish and Italian. `cra
 | --- | --- |
 | the back-end | the first one of the browser's list that is supported, or English |
 | the phone app | the phone's, or the one that Android's settings give the app |
-| the tablet's page | the one that the family chooses under **Settings** in the back-end. With "Automatic", and before the tablet is connected: the same as the app's own screens, or the browser's |
-| the tablet app's own screens | the tablet's, or the one that Android's settings give the app |
+| the tablet's page | the one that the family chooses under **Settings** in the back-end. With "Automatic", and before the tablet is connected: the tablet's, or the one that Android's settings give the app. In a browser without the app: the browser's |
+| the tablet app's own screens | the same as the page's. The page tells the app which language the family chose, and the app keeps it for the next start |
 
 The tablet reports the language that it shows, so that the back-end's preview uses the same one.
 

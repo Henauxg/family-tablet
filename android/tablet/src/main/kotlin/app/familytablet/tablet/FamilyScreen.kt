@@ -31,7 +31,7 @@ class FamilyScreen(private val screen: Activity, private val choices: Choices) {
 
     private var removalQuestion: AlertDialog? = null
 
-    private val isOpen get() = all.visibility == View.VISIBLE
+    val isOpen get() = all.visibility == View.VISIBLE
 
     init {
         screen.findViewById<View>(R.id.back_to_tablet).setOnClickListener { close() }
@@ -78,7 +78,7 @@ class FamilyScreen(private val screen: Activity, private val choices: Choices) {
     }
 
     private fun confirmRemoval() {
-        removalQuestion = AlertDialog.Builder(screen)
+        removalQuestion = AlertDialog.Builder(all.context)
             .setTitle(R.string.remove_lock)
             .setMessage(R.string.remove_lock_text)
             .setPositiveButton(R.string.remove_lock) { _, _ ->

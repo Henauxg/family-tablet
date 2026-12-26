@@ -8,7 +8,7 @@ mod peer;
 mod picture;
 mod route;
 
-pub use android_app::app_object;
+pub use android_app::{app_object, tell_app};
 pub use call_error::CallError;
 pub use direct_call::{CallEvent, Ending, answer, place};
 pub use local_media::LocalMedia;

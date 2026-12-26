@@ -21,7 +21,9 @@ import android.os.SystemClock
 import android.os.UserManager
 import android.provider.Settings
 import android.util.Log
+import android.view.ContextThemeWrapper
 import android.view.KeyEvent
+import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
@@ -42,6 +44,7 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
     private lateinit var addressForm: AddressForm
     private lateinit var family: FamilyScreen
     private lateinit var languages: LocaleList
+    private var shownLanguage = ScreenLanguage.ANDROID
     private var page: TabletPage? = null
     private var isFamilyOutside = false
     private var isGoingOut = false
@@ -61,12 +64,7 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
         }
         registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
         registerReceiver(dataOpened, IntentFilter(Intent.ACTION_USER_UNLOCKED))
-        family = FamilyScreen(this, this)
-        addressForm = AddressForm(this, BuildConfig.DEBUG, ::leaveAddressForm) { server ->
-            settings.server = server
-            hideKeyboard()
-            showPage()
-        }
+        createOwnScreens()
         if (!isDataOpen) return showOverPage(R.id.waiting)
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         showPage()
@@ -91,10 +89,11 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
         if (isDataOpen) lock.close() else lock.closeEarly()
         hideSystemBars()
         if (SystemClock.elapsedRealtime() > addressFormEnd) leaveAddressForm()
+        followLanguage()
         handler.postDelayed(::keepLocked, LOCK_CHECK_MILLISECONDS)
     }
 
-    /** The language only changes outside, in Android's settings. The texts and the page are read once. */
+    /** Android's language only changes outside, in its settings. The page reads it once. */
     override fun onConfigurationChanged(configuration: Configuration) {
         super.onConfigurationChanged(configuration)
         // Android can also reorder this list by itself, and a new page would end a call.
@@ -134,13 +133,53 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
         return super.dispatchTouchEvent(event)
     }
 
+    private fun createOwnScreens() {
+        val holder = findViewById<FrameLayout>(R.id.own_screens)
+        holder.removeAllViews()
+        shownLanguage = settings.language
+        LayoutInflater.from(inLanguage(shownLanguage)).inflate(R.layout.own_screens, holder)
+        family = FamilyScreen(this, this)
+        addressForm = AddressForm(this, BuildConfig.DEBUG, ::leaveAddressForm) { server ->
+            settings.server = server
+            hideKeyboard()
+            showPage()
+        }
+    }
+
+    /**
+     * The activity itself keeps Android's language, because the page reads it from there for the
+     * choice "Automatic".
+     */
+    private fun inLanguage(language: ScreenLanguage): Context {
+        val locale = language.locale ?: return this
+        val change = Configuration().apply {
+            setLocale(locale)
+            // Zero leaves Android's text size as it is.
+            fontScale = 0f
+        }
+        return ContextThemeWrapper(this, R.style.Theme_Tablet).apply { applyOverrideConfiguration(change) }
+    }
+
+    /** The page and a call go on. A screen that the family uses changes once it is closed. */
+    private fun followLanguage() {
+        val isInUse = family.isOpen || addressFormEnd != NEVER
+        if (page == null || isInUse || shownLanguage == settings.language) return
+        createOwnScreens()
+        showPageOrWaiting()
+    }
+
+    private fun onLanguage(language: ScreenLanguage) {
+        settings.language = language
+        followLanguage()
+    }
+
     private fun showPage() {
         page?.close()
         page = null
         addressFormEnd = NEVER
         val server = settings.server ?: return showOverPage(R.id.address_form)
         showOverPage(R.id.waiting)
-        page = TabletPage(this, findViewById<FrameLayout>(R.id.page_holder), server) {
+        page = TabletPage(this, findViewById<FrameLayout>(R.id.page_holder), server, ::onLanguage) {
             if (addressFormEnd == NEVER) showPageOrWaiting()
         }.also(TabletPage::open)
         askPermissions()
