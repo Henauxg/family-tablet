@@ -49,7 +49,9 @@
     <string name="update_after_call">Termina la llamada y vuelve a intentarlo.</string>
 
     <string name="test_ring_title">Llamada de prueba</string>
-    <string name="test_ring_text">Bloquea el teléfono y espera 10 segundos. Tiene que sonar.</string>
+    <string name="test_ring_before">Tu teléfono va a sonar una vez, para comprobar que todo funciona.\n\nCuando quieras empezar, toca el botón y bloquea el teléfono. Sonará 10 segundos después.</string>
+    <string name="test_ring_ready">Empezar</string>
+    <string name="test_ring_text">Bloquea el teléfono ahora. Va a sonar en 10 segundos.</string>
     <string name="test_ring_rang">Ha sonado</string>
     <string name="test_ring_silent">No ha sonado</string>
     <string name="test_ring_help">Comprueba que el teléfono no esté en silencio y que tenga conexión a internet. En un Samsung, añade también la aplicación a las que nunca se suspenden, en los ajustes de la batería.</string>

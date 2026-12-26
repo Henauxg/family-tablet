@@ -6,6 +6,7 @@ mod call_route;
 mod calls;
 mod contact;
 mod event;
+mod face_frame;
 mod invitation;
 mod language;
 mod password;
@@ -28,6 +29,7 @@ pub use contact::{
 pub use event::{
     DisplayPeriod, DisplayPeriodError, Event, EventDraft, EventId, EventText, EventTextError,
 };
+pub use face_frame::{FaceFrame, FaceFrameError};
 pub use invitation::{
     Invitation, InvitationAnswer, InvitationCode, InvitedContact, SignInCode, Welcome,
 };

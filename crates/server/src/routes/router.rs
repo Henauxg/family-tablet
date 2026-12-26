@@ -65,9 +65,17 @@ pub fn router(app: App, web_folder: &Path) -> Router {
         )
         .route(
             &format!("{}/{{id}}/face", paths::CONTACTS),
-            routing::get(contacts::face)
-                .put(contacts::set_face)
+            routing::get(contacts::face),
+        )
+        .route(
+            &format!("{}/{{id}}/photo", paths::CONTACTS),
+            routing::get(contacts::photo)
+                .put(contacts::set_photo)
                 .layer(DefaultBodyLimit::max(photos::MAX_UPLOAD_BYTES)),
+        )
+        .route(
+            &format!("{}/{{id}}/frame", paths::CONTACTS),
+            routing::put(contacts::set_frame),
         )
         .route(paths::CALLS, routing::get(calls::ringing))
         .route(
@@ -129,10 +137,10 @@ mod tests {
     use axum::http::{Method, Request, Response, StatusCode};
     use family_tablet_model::{
         AddressKind, AppVersion, CallEnding, CallMessage, CallRoute, CallSignal, CallUpdate,
-        Contact, ContactId, Event, FamilyPhone, FirebaseOptions, IncomingCall, Invitation,
-        InvitedContact, Language, LiveTablet, MAX_CONTACTS, Member, NightCalls, PairingCode,
-        PastCall, PhoneApp, Photo, RouteReport, RouteTransport, SignInCode, Tablet, TabletHangUp,
-        TabletLanguage, TabletReport, TabletState, TabletStatus, Welcome,
+        Contact, ContactId, Event, FaceFrame, FamilyPhone, FirebaseOptions, IncomingCall,
+        Invitation, InvitedContact, Language, LiveTablet, MAX_CONTACTS, Member, NightCalls,
+        PairingCode, PastCall, PhoneApp, Photo, RouteReport, RouteTransport, SignInCode, Tablet,
+        TabletHangUp, TabletLanguage, TabletReport, TabletState, TabletStatus, Welcome,
     };
     use futures_util::{SinkExt, StreamExt};
     use image::{ImageFormat, RgbImage};
@@ -164,6 +172,7 @@ mod tests {
     const TYPED_CODE: &str = r#"{"code":"7k3m-qxwp-94td-h2rv"}"#;
     const EVENT: &str = r#"{"text":"Bonjour","day":"2999-12-22","display":{"appears_at":"2999-12-22T12:00:00","disappears_at":"2999-12-22T17:00:00"}}"#;
     const CONTACT: &str = r#"{"name":"Marie","member":1}"#;
+    const FRAME: &str = r#"{"left":0,"top":500,"zoom":200}"#;
     const SETTINGS: &str = r#"{"photo_interval":60,"night_calls":"Hidden"}"#;
     const OWN_ORIGIN: &str = "https://tablet.example";
 
@@ -469,7 +478,13 @@ mod tests {
             (Method::PUT, format!("{}/1", paths::CONTACTS), CONTACT),
             (Method::DELETE, format!("{}/1", paths::CONTACTS), ""),
             (Method::GET, format!("{}/1/face", paths::CONTACTS), ""),
-            (Method::PUT, format!("{}/1/face", paths::CONTACTS), "photo"),
+            (Method::GET, format!("{}/1/photo", paths::CONTACTS), ""),
+            (
+                Method::PUT,
+                paths::new_contact_photo(ContactId::new(1), FaceFrame::MIDDLE),
+                "photo",
+            ),
+            (Method::PUT, paths::contact_frame(ContactId::new(1)), FRAME),
             (Method::GET, paths::MEMBERS.to_owned(), ""),
             (Method::GET, paths::PAST_CALLS.to_owned(), ""),
             (Method::GET, paths::PHONE_APP.to_owned(), ""),
@@ -840,11 +855,12 @@ mod tests {
 
         let path = format!("{}/{}", paths::CONTACTS, contact.id.get());
         let face = format!("{path}/face");
+        let new_photo = paths::new_contact_photo(contact.id, FaceFrame::MIDDLE);
         let status = server.status(Method::GET, &face, &tablet, "").await;
         assert_eq!(status, StatusCode::NOT_FOUND);
         for version in 1..=2 {
             let answer = server
-                .send(Method::PUT, &face, &member, OWN_ORIGIN, photo_file())
+                .send(Method::PUT, &new_photo, &member, OWN_ORIGIN, photo_file())
                 .await;
             assert_eq!(answer.status(), StatusCode::NO_CONTENT);
             let state: TabletState = server.json(paths::TABLET_STATE, &tablet).await;
@@ -855,7 +871,7 @@ mod tests {
                 server.status(Method::GET, &address, &tablet, "").await,
                 StatusCode::OK
             );
-            assert_eq!(server.files(), 1, "a new photo replaces the old one");
+            assert_eq!(server.files(), 2, "a new photo replaces the old one");
         }
 
         let changed = CONTACT.replace("Marie", "Paul");
@@ -866,6 +882,63 @@ mod tests {
         let contacts: Vec<Contact> = server.json(paths::CONTACTS, &member).await;
         assert!(contacts.is_empty());
         assert_eq!(server.files(), 0);
+    }
+
+    #[tokio::test]
+    async fn the_face_shows_another_part_of_the_photo_that_the_server_has() {
+        let server = Server::start().await;
+        let member = server.sign_in().await;
+        let (tablet, _) = server.pair(&member).await;
+        server
+            .status(Method::POST, paths::CONTACTS, &member, CONTACT)
+            .await;
+        let id = ContactId::new(1);
+        let frame = paths::contact_frame(id);
+        let status = server.status(Method::PUT, &frame, &member, FRAME).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "there is no photo yet");
+        let new_photo = paths::new_contact_photo(id, FaceFrame::MIDDLE);
+        server
+            .send(Method::PUT, &new_photo, &member, OWN_ORIGIN, photo_file())
+            .await;
+
+        let contact = || async {
+            let contacts: Vec<Contact> = server.json(paths::CONTACTS, &member).await;
+            contacts.into_iter().next().unwrap()
+        };
+        let before = contact().await;
+        assert_eq!(before.frame, Some(FaceFrame::MIDDLE));
+        let status = server.status(Method::PUT, &frame, &member, FRAME).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        let after = contact().await;
+        assert_eq!(after.frame, FaceFrame::try_new(0, 500, 200).ok());
+        assert_ne!(after.face, before.face, "the face has a new address");
+        assert_eq!(server.files(), 2, "the photo and its face");
+
+        let whole = paths::contact_photo(id, after.face.unwrap());
+        let status = server.status(Method::GET, &whole, &member, "").await;
+        assert_eq!(status, StatusCode::OK);
+        let status = server.status(Method::GET, &whole, &tablet, "").await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "a tablet needs the face");
+        let outside = FRAME.replace("500", "1001");
+        let status = server.status(Method::PUT, &frame, &member, &outside).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    }
+
+    #[tokio::test]
+    async fn a_contacts_photo_that_cannot_be_used_leaves_no_file() {
+        let server = Server::start().await;
+        let member = server.sign_in().await;
+        let new_photo = paths::new_contact_photo(ContactId::new(1), FaceFrame::MIDDLE);
+        for (file, refusal) in [
+            (photo_file(), StatusCode::NOT_FOUND),
+            (b"photo".to_vec(), StatusCode::UNPROCESSABLE_ENTITY),
+        ] {
+            let answer = server
+                .send(Method::PUT, &new_photo, &member, OWN_ORIGIN, file)
+                .await;
+            assert_eq!(answer.status(), refusal);
+            assert_eq!(server.files(), 0);
+        }
     }
 
     #[tokio::test]

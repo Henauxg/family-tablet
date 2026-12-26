@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::access::MemberId;
+use crate::face_frame::FaceFrame;
 
 /// More would make the buttons too small to read and touch.
 pub const MAX_CONTACTS: usize = 4;
@@ -25,6 +26,8 @@ pub struct Contact {
     pub id: ContactId,
     pub draft: ContactDraft,
     pub face: Option<FaceVersion>,
+    /// What the face shows of the whole photo. `None` when the server has no whole photo.
+    pub frame: Option<FaceFrame>,
 }
 
 /// What the family writes about a contact.

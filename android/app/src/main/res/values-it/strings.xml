@@ -49,7 +49,9 @@
     <string name="update_after_call">Termina la chiamata, poi riprova.</string>
 
     <string name="test_ring_title">Chiamata di prova</string>
-    <string name="test_ring_text">Blocca il telefono e aspetta 10 secondi. Deve squillare.</string>
+    <string name="test_ring_before">Il telefono squillerà una volta, per controllare che tutto funzioni.\n\nQuando vuoi iniziare, tocca il pulsante e poi blocca il telefono. Squillerà dopo 10 secondi.</string>
+    <string name="test_ring_ready">Inizia</string>
+    <string name="test_ring_text">Blocca il telefono adesso. Squillerà tra 10 secondi.</string>
     <string name="test_ring_rang">Ha squillato</string>
     <string name="test_ring_silent">Non ha squillato</string>
     <string name="test_ring_help">Controlla che il telefono non sia in silenzioso e che sia connesso a internet. Se è un Samsung, nelle impostazioni della batteria aggiungi l’app anche a quelle che non vanno mai in sospensione.</string>

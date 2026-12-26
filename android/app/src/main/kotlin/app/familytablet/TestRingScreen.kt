@@ -2,6 +2,7 @@ package app.familytablet
 
 import android.app.Activity
 import android.util.Log
+import android.view.View
 import android.widget.Button
 import android.widget.TextView
 import kotlin.concurrent.thread
@@ -12,9 +13,18 @@ class TestRingScreen(private val screen: Activity, private val onDone: () -> Uni
     private val rang = screen.findViewById<Button>(R.id.test_ring_rang)
     private val silent = screen.findViewById<Button>(R.id.test_ring_silent)
 
-    fun start(server: ServerAddress) {
+    /** Explains the trial, which starts when the person is ready to lock the phone. */
+    fun show(server: ServerAddress) {
+        text.setText(R.string.test_ring_before)
+        rang.setText(R.string.test_ring_ready)
+        silent.visibility = View.GONE
+        rang.setOnClickListener { start(server) }
+    }
+
+    private fun start(server: ServerAddress) {
         text.setText(R.string.test_ring_text)
         rang.setText(R.string.test_ring_rang)
+        silent.visibility = View.VISIBLE
         silent.setText(R.string.test_ring_silent)
         rang.setOnClickListener { finish() }
         silent.setOnClickListener { explain(server) }

@@ -49,7 +49,9 @@
     <string name="update_after_call">Beenden Sie den Anruf und versuchen Sie es dann noch einmal.</string>
 
     <string name="test_ring_title">Testanruf</string>
-    <string name="test_ring_text">Sperren Sie Ihr Telefon und warten Sie 10 Sekunden. Es sollte klingeln.</string>
+    <string name="test_ring_before">Ihr Telefon klingelt gleich einmal, um zu prüfen, ob alles funktioniert.\n\nWenn Sie bereit sind, tippen Sie auf die Taste und sperren Sie dann das Telefon. Es klingelt 10 Sekunden später.</string>
+    <string name="test_ring_ready">Ich bin bereit</string>
+    <string name="test_ring_text">Sperren Sie Ihr Telefon jetzt. Es klingelt in 10 Sekunden.</string>
     <string name="test_ring_rang">Es hat geklingelt</string>
     <string name="test_ring_silent">Es klingelt nicht</string>
     <string name="test_ring_help">Prüfen Sie, ob das Telefon mit dem Internet verbunden und nicht stumm geschaltet ist. Fügen Sie die App auf einem Samsung-Telefon außerdem in den Akku-Einstellungen unter „Apps, die nie im Standby sind“ hinzu.</string>

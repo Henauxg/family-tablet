@@ -52,7 +52,9 @@
     <string name="update_after_call">End the call, then try again.</string>
 
     <string name="test_ring_title">Test call</string>
-    <string name="test_ring_text">Lock your phone and wait 10 seconds. It should ring.</string>
+    <string name="test_ring_before">Your phone will ring once, to check that everything works.\n\nWhen you’re ready, tap the button, then lock your phone. It will ring 10 seconds later.</string>
+    <string name="test_ring_ready">I’m ready</string>
+    <string name="test_ring_text">Lock your phone now. It will ring in 10 seconds.</string>
     <string name="test_ring_rang">It rang</string>
     <string name="test_ring_silent">It didn’t ring</string>
     <string name="test_ring_help">Check that the phone isn’t on silent and that it’s connected to the internet. On a Samsung, also add the app to the apps that never sleep: in the battery settings, under “Background usage limits”.</string>

@@ -2,6 +2,7 @@
 
 use crate::calls::CallId;
 use crate::contact::{ContactId, FaceVersion};
+use crate::face_frame::FaceFrame;
 use crate::photo::PhotoId;
 
 pub const TABLET_PAGE: &str = "/tablette";
@@ -47,6 +48,25 @@ pub fn photo_image(id: PhotoId) -> String {
 
 pub fn contact_face(id: ContactId, version: FaceVersion) -> String {
     format!("{CONTACTS}/{}/face?v={}", id.get(), version.get())
+}
+
+/// The whole photo that the face comes from.
+pub fn contact_photo(id: ContactId, version: FaceVersion) -> String {
+    format!("{CONTACTS}/{}/photo?v={}", id.get(), version.get())
+}
+
+/// Takes a new photo, whose face shows this part of it.
+pub fn new_contact_photo(id: ContactId, frame: FaceFrame) -> String {
+    let (left, top, zoom) = (frame.left(), frame.top(), frame.zoom());
+    format!(
+        "{CONTACTS}/{}/photo?left={left}&top={top}&zoom={zoom}",
+        id.get()
+    )
+}
+
+/// Takes another `FaceFrame` for the photo that the server has.
+pub fn contact_frame(id: ContactId) -> String {
+    format!("{CONTACTS}/{}/frame", id.get())
 }
 
 pub fn call(id: CallId) -> String {

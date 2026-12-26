@@ -67,7 +67,7 @@ The server holds family messages and photos. Everything but the empty pages need
 - **Sessions** are random tokens in cookies that scripts cannot read and that only HTTPS carries. The database keeps only the tokens' hashes. A session lasts 90 days, or 400 on a phone with the app. A new password ends them all.
 - **Guessing** a password or any of these codes stops after 10 attempts in 15 minutes. Someone who guesses can so keep a member from signing in for that time, but not end a session already open.
 - **Other sites** cannot act through a member's browser: changes and sockets must come from the server's own pages.
-- **A photo** is decoded and written again as a new JPEG, so the file on the server holds no place, no date and nothing hidden. Only members and connected tablets can load it.
+- **A photo** is decoded and written again as a new JPEG, so the file on the server holds no place, no date and nothing hidden. Only members and connected tablets can load it. For the face of a contact, the server also keeps the whole photo, which only members can load.
 - **A locked phone** that rings shows the call and nothing else of the back-end.
 - **The pages** run only the server's own scripts, and no other site can frame them.
 

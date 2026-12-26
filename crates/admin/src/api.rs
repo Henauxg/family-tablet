@@ -2,8 +2,8 @@
 
 use family_tablet_model::{
     CallId, Caption, Contact, ContactDraft, ContactId, Credentials, Event, EventDraft, EventId,
-    FamilyPhone, Invitation, InvitationAnswer, InvitationCode, Member, PairingCode, PhoneApp,
-    PhoneId, Photo, PhotoId, SettingsChange, SignInCode, Tablet, TabletId, TabletName,
+    FaceFrame, FamilyPhone, Invitation, InvitationAnswer, InvitationCode, Member, PairingCode,
+    PhoneApp, PhoneId, Photo, PhotoId, SettingsChange, SignInCode, Tablet, TabletId, TabletName,
     TabletSettings, Welcome, paths,
 };
 use gloo_net::http::{Request, RequestBuilder, Response};
@@ -137,9 +137,20 @@ pub async fn remove_contact(id: ContactId) -> Result<(), ApiError> {
     .map(drop)
 }
 
-pub async fn set_face(id: ContactId, file: &[u8]) -> Result<(), ApiError> {
-    let address = format!("{}/{}/face", paths::CONTACTS, id.get());
-    send_file(Request::put(&address), file).await
+/// The contact's face shows this part of the new photo.
+pub async fn set_contact_photo(
+    id: ContactId,
+    file: &[u8],
+    frame: FaceFrame,
+) -> Result<(), ApiError> {
+    send_file(Request::put(&paths::new_contact_photo(id, frame)), file).await
+}
+
+/// The contact's face shows another part of the photo that the server has.
+pub async fn set_contact_frame(id: ContactId, frame: FaceFrame) -> Result<(), ApiError> {
+    send_json(Request::put(&paths::contact_frame(id)), &frame)
+        .await
+        .map(drop)
 }
 
 pub async fn members() -> Result<Vec<Member>, ApiError> {

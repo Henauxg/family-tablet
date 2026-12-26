@@ -20,7 +20,7 @@ pub struct Photo {
     pub caption: Caption,
 }
 
-/// A few words under a photo, or none, which fit on one line of the tablet.
+/// A few words under a photo, or none.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct Caption(String);

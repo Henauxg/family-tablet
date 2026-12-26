@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT photo_file_name AS photo, face_file_name AS face FROM contacts WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "name": "photo",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "contacts",
+            "name": "photo_file_name"
+          }
+        }
+      },
+      {
+        "name": "face",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "contacts",
+            "name": "face_file_name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  "hash": "fc2c3195b792c213296a728f5cfc3141d375933352cf1f2c762e4bfdcba872e9"
+}

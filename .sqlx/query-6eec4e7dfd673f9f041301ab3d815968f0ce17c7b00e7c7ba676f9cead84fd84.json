@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO contacts (name, member_id, face_version, face_file_name)\n             VALUES ('Marie', 1, 1, 'face.jpg')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": []
+  },
+  "hash": "6eec4e7dfd673f9f041301ab3d815968f0ce17c7b00e7c7ba676f9cead84fd84"
+}

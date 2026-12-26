@@ -47,7 +47,7 @@ tracing-subscriber = "0.3"
 web-time = "1"
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
-web-sys = { version = "0.3", features = ["Crypto", "Document", "Element", "History", "HtmlAudioElement", "HtmlMediaElement", "Location", "MediaDevices", "MediaStream", "MediaStreamConstraints", "MediaStreamTrack", "Navigator", "PermissionState", "PermissionStatus", "Permissions", "RtcConfiguration", "RtcIceCandidate", "RtcIceCandidateInit", "RtcIceServer", "RtcPeerConnection", "RtcPeerConnectionIceEvent", "RtcPeerConnectionState", "RtcRtpSender", "RtcRtpTransceiver", "RtcRtpTransceiverDirection", "RtcRtpTransceiverInit", "RtcSdpType", "RtcSessionDescriptionInit", "RtcTrackEvent", "Storage", "UrlSearchParams", "Window", "console"] }
+web-sys = { version = "0.3", features = ["Crypto", "Document", "DomRect", "Element", "File", "FileReader", "History", "HtmlAudioElement", "HtmlImageElement", "HtmlMediaElement", "Location", "MediaDevices", "MediaStream", "MediaStreamConstraints", "MediaStreamTrack", "Navigator", "PermissionState", "PermissionStatus", "Permissions", "RtcConfiguration", "RtcIceCandidate", "RtcIceCandidateInit", "RtcIceServer", "RtcPeerConnection", "RtcPeerConnectionIceEvent", "RtcPeerConnectionState", "RtcRtpSender", "RtcRtpTransceiver", "RtcRtpTransceiverDirection", "RtcRtpTransceiverInit", "RtcSdpType", "RtcSessionDescriptionInit", "RtcTrackEvent", "Storage", "UrlSearchParams", "Window", "console"] }
 
 # The standard's panic lints (docs/standards/rust/implementation.md, "Panics").
 [workspace.lints.clippy]

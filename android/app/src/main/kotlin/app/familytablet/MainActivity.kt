@@ -59,7 +59,7 @@ class MainActivity : PageActivity() {
             acceptedLink = null
             if (link?.code == null) showPage() else signIn(link, link.code)
         }
-        setup = SetupScreen(this, settings, ::continueSetup, ::startTestRing)
+        setup = SetupScreen(this, settings, ::continueSetup, ::showTestRing)
         testRing = TestRingScreen(this) {
             setup.endCheck()
             settings.askedSettings += TEST_RING
@@ -288,16 +288,16 @@ class MainActivity : PageActivity() {
             if (!setupShown) settings.askedSettings += SETUP_SHOWN
             showOnly(R.id.setup)
         } else if (setupShown && TEST_RING !in settings.askedSettings) {
-            startTestRing()
+            showTestRing()
         } else if (!isPageShown) {
             showOnly(R.id.page_holder)
         }
     }
 
-    private fun startTestRing() {
+    private fun showTestRing() {
         val server = settings.server ?: return
         showOnly(R.id.test_ring)
-        testRing.start(server)
+        testRing.show(server)
     }
 
     override fun chooseFiles(

@@ -134,6 +134,16 @@ form > .sentence:has(+ .hint) { margin-bottom: .2rem; }
 .card.contact-tile h2 + * { margin-top: 0; }
 .contact-tile > button { margin-top: .7rem; }
 .contact-tile form { width: 100%; margin-top: .8rem; text-align: left; }
+.contact-tile .fields:not([hidden]) { display: contents; }
+.photo-framer { width: 100%; }
+.photo-framer .framed { margin: .8rem 0; border-radius: .8rem; overflow: hidden; background: var(--tint); cursor: grab; touch-action: none; user-select: none; }
+.photo-framer .framed:active { cursor: grabbing; }
+.photo-framer .framed:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.photo-framer svg { display: block; pointer-events: none; }
+.photo-framer .around { fill: #fffb; }
+.photo-framer circle { fill: none; stroke: var(--accent); stroke-width: 1; }
+.card .photo-framer input { min-height: 2.75rem; padding: 0; border: 0; accent-color: var(--accent); }
+.photo-framer .actions { justify-content: center; }
 .card button.remove { border-color: transparent; background: none; color: var(--danger); }
 .card button.remove:hover { border-color: var(--danger); }
 

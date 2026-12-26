@@ -4,7 +4,7 @@ use std::sync::Arc;
 use axum::body::Bytes;
 use axum::http::header;
 use axum::response::IntoResponse;
-use family_tablet_model::{AppVersion, IceServer};
+use family_tablet_model::{AppVersion, FaceFrame, IceServer};
 use tokio::sync::{Semaphore, watch};
 use tokio::task;
 
@@ -13,7 +13,7 @@ use crate::attempt_limiter::AttemptLimiter;
 use crate::config::Transport;
 use crate::firebase::Firebase;
 use crate::phones::Phones;
-use crate::photo_conversion::PhotoError;
+use crate::photo_conversion::{self, PhotoError};
 use crate::photo_folder::PhotoFolder;
 use crate::relay::Relay;
 use crate::store::Store;
@@ -107,7 +107,7 @@ impl App {
     pub async fn keep_photo(
         &self,
         file: Bytes,
-        convert: fn(&[u8]) -> Result<Vec<u8>, PhotoError>,
+        convert: impl FnOnce(&[u8]) -> Result<Vec<u8>, PhotoError> + Send + 'static,
     ) -> Result<String, ApiError> {
         let turn = self
             .photo_conversions
@@ -122,6 +122,15 @@ impl App {
         let file_name = format!("{}.jpg", secret::random_token()?);
         self.photo_folder.add(&file_name, &jpeg).await?;
         Ok(file_name)
+    }
+
+    /// Makes a contact's face from the photo in this file, and returns the name of the new file.
+    pub async fn keep_face(&self, photo: &str, frame: FaceFrame) -> Result<String, ApiError> {
+        let photo = self.photo_folder.read(photo).await?;
+        self.keep_photo(photo.into(), move |photo| {
+            photo_conversion::face(photo, frame)
+        })
+        .await
     }
 
     pub async fn photo_answer(

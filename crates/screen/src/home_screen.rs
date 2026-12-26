@@ -16,6 +16,9 @@ const MOON: Asset = asset!("/assets/moon.svg");
 /// How many letters the date has at most, in its usual size.
 const LONG_DATE: usize = 21;
 
+/// The browser takes a photo as ten times its size, then `screen.css` limits it to its place.
+const PHOTO_DENSITY: &str = "0.1x";
+
 #[component]
 pub fn HomeScreen(now: DateTime, schedule: Schedule, on_call: EventHandler<Contact>) -> Element {
     let language = schedule.language;
@@ -71,7 +74,7 @@ fn photo_panel(photo: &ScreenPhoto) -> Element {
     let caption = photo.photo.caption.as_str();
     rsx! {
         figure { key: "{photo.image}", class: "photo",
-            img { src: "{photo.image}", alt: "" }
+            img { srcset: "{photo.image} {PHOTO_DENSITY}", alt: "" }
             if !caption.is_empty() {
                 figcaption { "{caption}" }
             }

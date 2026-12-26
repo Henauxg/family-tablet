@@ -3,10 +3,10 @@ use std::path::Path;
 use family_tablet_model::{
     AppVersion, AppVersionError, CallEnding, Caption, CaptionTooLong, Contact, ContactDraft,
     ContactId, ContactName, ContactNameError, DisplayPeriod, DisplayPeriodError, Event, EventDraft,
-    EventId, EventText, EventTextError, FaceVersion, FamilyPhone, Invitation, InvitedContact,
-    MAX_CONTACTS, Member, MemberId, NightCalls, PastCall, PhoneId, Photo, PhotoId, PhotoInterval,
-    PhotoIntervalError, SettingsChange, Tablet, TabletHangUp, TabletId, TabletLanguage, TabletName,
-    TabletNameError, TabletReport, TabletSettings, Welcome,
+    EventId, EventText, EventTextError, FaceFrame, FaceFrameError, FaceVersion, FamilyPhone,
+    Invitation, InvitedContact, MAX_CONTACTS, Member, MemberId, NightCalls, PastCall, PhoneId,
+    Photo, PhotoId, PhotoInterval, PhotoIntervalError, SettingsChange, Tablet, TabletHangUp,
+    TabletId, TabletLanguage, TabletName, TabletNameError, TabletReport, TabletSettings, Welcome,
 };
 use jiff::{SignedDuration, Timestamp, civil};
 use jiff_sqlx::{Date, DateTime, ToSqlx};
@@ -29,6 +29,20 @@ pub struct StoredMember {
     pub id: MemberId,
     pub name: String,
     pub password_hash: String,
+}
+
+/// The names of the files that a contact has.
+#[derive(Debug, Default)]
+pub struct ContactFiles {
+    /// The whole photo that the face comes from.
+    pub photo: Option<String>,
+    pub face: Option<String>,
+}
+
+impl ContactFiles {
+    pub fn into_names(self) -> impl Iterator<Item = String> {
+        [self.photo, self.face].into_iter().flatten()
+    }
 }
 
 /// A session, with what is known of the phone app that uses it.
@@ -95,6 +109,8 @@ pub enum StoreError {
     PhotoInterval(#[from] PhotoIntervalError),
     #[error("the database holds a bad contact: {0}")]
     ContactName(#[from] ContactNameError),
+    #[error("the database holds a bad face: {0}")]
+    FaceFrame(#[from] FaceFrameError),
     #[error("the database holds a bad tablet name: {0}")]
     TabletName(#[from] TabletNameError),
     #[error("the database holds a bad version: {0}")]
@@ -231,11 +247,12 @@ impl Store {
     }
 
     /// Removes the member, their invitation and the contacts that call them. It returns the files of
-    /// these contacts' faces, or `None` when there is neither a member nor an invitation.
+    /// these contacts, or `None` when there is neither a member nor an invitation.
     pub async fn remove_member(&self, name: &str) -> Result<Option<Vec<String>>, StoreError> {
         let mut transaction = self.pool.begin().await?;
-        let faces = sqlx::query_scalar!(
-            "SELECT face_file_name FROM contacts
+        let files = sqlx::query_as!(
+            ContactFiles,
+            "SELECT photo_file_name AS photo, face_file_name AS face FROM contacts
              WHERE member_id IN (SELECT id FROM members WHERE name = $1)",
             name
         )
@@ -249,7 +266,12 @@ impl Store {
             .await?;
         transaction.commit().await?;
         let is_known = deletion.rows_affected() + cancellation.rows_affected() > 0;
-        Ok(is_known.then(|| faces.into_iter().flatten().collect()))
+        Ok(is_known.then(|| {
+            files
+                .into_iter()
+                .flat_map(ContactFiles::into_names)
+                .collect()
+        }))
     }
 
     /// Makes `code` the only one that invites `name`.
@@ -953,13 +975,21 @@ impl Store {
     }
 
     pub async fn contacts(&self) -> Result<Vec<Contact>, StoreError> {
-        let rows =
-            sqlx::query!("SELECT id, name, member_id, face_version FROM contacts ORDER BY id")
-                .fetch_all(&self.pool)
-                .await?;
+        let rows = sqlx::query!(
+            "SELECT id, name, member_id, face_version, photo_file_name, face_left, face_top,
+                 face_zoom
+             FROM contacts ORDER BY id"
+        )
+        .fetch_all(&self.pool)
+        .await?;
         rows.into_iter()
             .map(|row| {
                 let face_version = u32::try_from(row.face_version)?;
+                let frame = FaceFrame::try_new(
+                    u16::try_from(row.face_left)?,
+                    u16::try_from(row.face_top)?,
+                    u16::try_from(row.face_zoom)?,
+                )?;
                 Ok(Contact {
                     id: ContactId::new(u32::try_from(row.id)?),
                     draft: ContactDraft {
@@ -967,6 +997,7 @@ impl Store {
                         member: MemberId::new(u32::try_from(row.member_id)?),
                     },
                     face: (face_version > 0).then(|| FaceVersion::new(face_version)),
+                    frame: row.photo_file_name.map(|_| frame),
                 })
             })
             .collect()
@@ -1013,11 +1044,24 @@ impl Store {
         Ok(deletion.rows_affected() > 0)
     }
 
-    pub async fn set_face(&self, id: ContactId, file_name: &str) -> Result<bool, StoreError> {
-        let id = id.get();
+    /// Gives the contact a new photo, and the face made from this part of it.
+    pub async fn set_photo(
+        &self,
+        id: ContactId,
+        photo: &str,
+        face: &str,
+        frame: FaceFrame,
+    ) -> Result<bool, StoreError> {
+        let (id, left, top, zoom) = (id.get(), frame.left(), frame.top(), frame.zoom());
         let update = sqlx::query!(
-            "UPDATE contacts SET face_file_name = $1, face_version = face_version + 1 WHERE id = $2",
-            file_name,
+            "UPDATE contacts SET photo_file_name = $1, face_file_name = $2, face_left = $3,
+                 face_top = $4, face_zoom = $5, face_version = face_version + 1
+             WHERE id = $6",
+            photo,
+            face,
+            left,
+            top,
+            zoom,
             id
         )
         .execute(&self.pool)
@@ -1025,10 +1069,41 @@ impl Store {
         Ok(update.rows_affected() > 0)
     }
 
-    pub async fn face_file_name(&self, id: ContactId) -> Result<Option<String>, StoreError> {
+    /// Changes which part of `photo` the face shows. It returns `false` when the contact has
+    /// another photo by now.
+    pub async fn set_frame(
+        &self,
+        id: ContactId,
+        photo: &str,
+        face: &str,
+        frame: FaceFrame,
+    ) -> Result<bool, StoreError> {
+        let (id, left, top, zoom) = (id.get(), frame.left(), frame.top(), frame.zoom());
+        let update = sqlx::query!(
+            "UPDATE contacts SET face_file_name = $1, face_left = $2, face_top = $3,
+                 face_zoom = $4, face_version = face_version + 1
+             WHERE id = $5 AND photo_file_name = $6",
+            face,
+            left,
+            top,
+            zoom,
+            id,
+            photo
+        )
+        .execute(&self.pool)
+        .await?;
+        Ok(update.rows_affected() > 0)
+    }
+
+    /// The files of the contact, which has none when it does not exist.
+    pub async fn contact_files(&self, id: ContactId) -> Result<ContactFiles, StoreError> {
         let id = id.get();
-        let name = sqlx::query_scalar!("SELECT face_file_name FROM contacts WHERE id = $1", id);
-        Ok(name.fetch_optional(&self.pool).await?.flatten())
+        let files = sqlx::query_as!(
+            ContactFiles,
+            "SELECT photo_file_name AS photo, face_file_name AS face FROM contacts WHERE id = $1",
+            id
+        );
+        Ok(files.fetch_optional(&self.pool).await?.unwrap_or_default())
     }
 
     pub async fn photos(&self) -> Result<Vec<Photo>, StoreError> {
@@ -1178,6 +1253,50 @@ mod tests {
             let stored = store.session(&session, now).await.unwrap().unwrap();
             assert_eq!(stored.app_version, version);
         }
+    }
+
+    #[tokio::test]
+    async fn a_face_without_its_whole_photo_has_no_frame() {
+        let folder = TempDir::new().unwrap();
+        let store = Store::open(&folder.path().join("test.db")).await.unwrap();
+        store.add_member("Marie", "hash").await.unwrap();
+        sqlx::query!(
+            "INSERT INTO contacts (name, member_id, face_version, face_file_name)
+             VALUES ('Marie', 1, 1, 'face.jpg')"
+        )
+        .execute(&store.pool)
+        .await
+        .unwrap();
+
+        let contacts = store.contacts().await.unwrap();
+        let contact = contacts.first().unwrap();
+        assert!(contact.face.is_some());
+        assert_eq!(contact.frame, None);
+        let files = store.contact_files(contact.id).await.unwrap();
+        assert_eq!(files.into_names().collect::<Vec<_>>(), ["face.jpg"]);
+    }
+
+    #[tokio::test]
+    async fn a_frame_is_for_the_photo_that_the_contact_has() {
+        let folder = TempDir::new().unwrap();
+        let store = Store::open(&folder.path().join("test.db")).await.unwrap();
+        store.add_member("Marie", "hash").await.unwrap();
+        let draft = ContactDraft {
+            name: ContactName::try_new("Marie").unwrap(),
+            member: MemberId::new(1),
+        };
+        store.add_contact(&draft).await.unwrap();
+        let id = ContactId::new(1);
+        let frame = FaceFrame::try_new(0, 1000, 200).unwrap();
+        let middle = FaceFrame::MIDDLE;
+        assert!(store.set_photo(id, "new", "face", middle).await.unwrap());
+
+        assert!(!store.set_frame(id, "old", "other", frame).await.unwrap());
+        assert!(store.set_frame(id, "new", "framed", frame).await.unwrap());
+        let contacts = store.contacts().await.unwrap();
+        assert_eq!(contacts.first().unwrap().frame, Some(frame));
+        let files = store.remove_member("Marie").await.unwrap();
+        assert_eq!(files.unwrap(), ["new", "framed"], "both files go");
     }
 
     #[tokio::test]

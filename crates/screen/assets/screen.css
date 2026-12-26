@@ -56,8 +56,10 @@ svg.face text { fill: #fff; font: 700 58px "Atkinson Hyperlegible", "Segoe UI", 
   background: #fff;
   color: #14202e;
 }
-.photo { position: relative; background: #14181c; height: 100%; animation: appear 1s; }
-.photo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.panel:has(.photo) { display: grid; place-content: center; border-radius: 0; background: none; }
+.photo { position: relative; border-radius: calc(2.4 * var(--unit)); overflow: hidden; animation: appear 1s; }
+/* The size of the panel. */
+.photo img { display: block; max-width: calc(100cqw - 64.8 * var(--unit)); max-height: calc(100cqh - 23.4 * var(--unit)); }
 .photo figcaption {
   position: absolute;
   inset: auto 0 0;

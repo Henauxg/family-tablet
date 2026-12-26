@@ -96,12 +96,12 @@ impl Command {
                 Ok(())
             }
             Self::RemoveMember { name } => {
-                let faces = store.remove_member(&name).await?;
-                let faces =
-                    faces.with_context(|| format!("{name} has no account and no invitation"))?;
+                let files = store.remove_member(&name).await?;
+                let files =
+                    files.with_context(|| format!("{name} has no account and no invitation"))?;
                 let photo_folder = open_photo_folder(&config).await?;
-                for face in faces {
-                    photo_folder.remove_or_log(&face).await;
+                for file in files {
+                    photo_folder.remove_or_log(&file).await;
                 }
                 println!("{name} can no longer sign in.");
                 Ok(())

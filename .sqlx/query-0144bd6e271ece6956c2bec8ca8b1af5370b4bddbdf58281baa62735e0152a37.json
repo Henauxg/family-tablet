@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE contacts SET face_file_name = $1, face_left = $2, face_top = $3,\n                 face_zoom = $4, face_version = face_version + 1\n             WHERE id = $5 AND photo_file_name = $6",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "0144bd6e271ece6956c2bec8ca8b1af5370b4bddbdf58281baa62735e0152a37"
+}
