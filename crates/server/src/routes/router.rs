@@ -989,9 +989,10 @@ mod tests {
             route: Some(route),
             offered: vec![AddressKind::Local],
         };
+        // The server has read the report once the other side has the offer.
         for message in [
-            CallMessage::Signal(offer.clone()),
             CallMessage::Route(report),
+            CallMessage::Signal(offer.clone()),
         ] {
             let text = serde_json::to_string(&message).unwrap();
             caller.send(Message::text(text)).await.unwrap();
