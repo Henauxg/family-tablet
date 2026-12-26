@@ -1,6 +1,6 @@
 # To do
 
-Decided, and not started. [ideas.md](ideas.md) holds what is not decided.
+This page lists what is decided and not started. [ideas.md](ideas.md) lists what is not decided.
 
 ## Ask for a second factor at sign-in
 
@@ -16,11 +16,11 @@ It was tried on an emulator only. The loudspeaker, the microphone's reach and th
 
 ## Send real screenshots of the tablet
 
-At each change and every minute, the tablet's app sends the server a picture of its screen, and the back-end shows it. It shows a problem that the report cannot, such as a blank page. To settle first: how long the server keeps them, and what a call shows.
+At each change and every minute, the tablet's app would send the server a picture of its screen, and the back-end would show it. The picture can show a problem that the report cannot, such as a blank page. To settle first: how long the server keeps them, and what a call shows.
 
 ## Let the tablet's app update itself
 
-As the phone app does: the server has the new file, and the app compares and installs it. A device owner may install without a question. Until then, an update needs a computer and a USB cable.
+The tablet's app would do it as the phone app does. The server has the new file, and the app compares its own file with it and installs the new one. A device owner may install without a question. Until then, an update needs a computer and a USB cable.
 
 ## Lock the tablet again when the family forgets
 
@@ -36,10 +36,8 @@ A build without the key stops. A build with another key does not, and the instal
 
 ## Let GitHub build the releases
 
-Once this repository is public. `just release` keeps working from any computer: a GitHub Actions workflow, started by hand, runs the same command on a Linux machine. It must not start by itself on a version tag, because `just release` makes that tag. The apps need the same signing key as today, kept as a GitHub secret: with another one, the phones and the tablet refuse the update.
-
-Before the repository becomes public, look through its history and its releases for personal details.
+This can start once the repository is public. A GitHub Actions workflow, started by hand, runs `just release` on a Linux machine. The command keeps working from any computer. The workflow must not start by itself on a version tag, because `just release` makes that tag. The apps need the same signing key as today, kept as a GitHub secret. With another key, the phones and the tablet refuse the update.
 
 ## Let GitHub try the tablet's app on emulators
 
-Also once this repository is public, and only when someone starts it: a GitHub Actions workflow that runs `just try-tablet-app` on a Linux machine, and keeps its `failures` folder. A real tablet stays needed for the sound and for what its maker changed.
+This can also start once the repository is public. A GitHub Actions workflow, started by hand only, runs `just try-tablet-app` on a Linux machine and keeps its `failures` folder. The sound, and what the tablet's maker changed in Android, still need a test on a real tablet.

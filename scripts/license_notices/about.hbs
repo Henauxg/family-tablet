@@ -1,0 +1,19 @@
+The server and the pages of Family tablet contain the libraries below.
+If a library does not include its license, the standard text of that license is here.
+
+They also contain the Rust standard library: see LICENSES-RUST.html. The server contains musl
+(https://musl.libc.org), Copyright © 2005-2020 Rich Felker, et al., under the MIT License below.
+
+The pages also contain the large word list of the Electronic Frontier Foundation (https://www.eff.org/dice),
+for the passwords that they propose. It is under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+
+{{#each licenses}}
+================================================================================
+{{{name}}}, used by:
+{{#each used_by}}
+- {{{crate.name}}} {{{crate.version}}}{{#if crate.repository}} ({{{crate.repository}}}){{/if}}
+{{/each}}
+
+{{{text}}}
+
+{{/each}}

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds the package that a server installs, in target/package: `just package`.
 # It holds the server for Linux on ARM, both pages and the phone app. The tablet's app is beside it.
+# Both have the licenses of the libraries that they contain.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 server_target=aarch64-unknown-linux-musl
@@ -11,7 +12,7 @@ step() { echo; echo "== $*"; }
 native_path() { if command -v cygpath > /dev/null; then cygpath -m "$1"; else echo "$1"; fi; }
 sha256() { if command -v sha256sum > /dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
 
-for tool in dx zig cargo-zigbuild; do
+for tool in dx zig cargo-zigbuild cargo-about; do
     command -v "$tool" > /dev/null || stop "$tool is missing: see \"Release\" in README.md"
 done
 [ -f android/signing.properties ] || stop "the key that signs the Android apps is missing: see docs/calls.md"
@@ -31,6 +32,18 @@ export RUSTFLAGS="--remap-path-prefix=$cargo_home=cargo --remap-path-prefix=$too
 
 rm -rf "$package_folder" "$CARGO_TARGET_DIR/dx"
 mkdir -p "$package_folder/$name"
+
+step "collecting the licenses of the libraries"
+problems=$(cargo about generate --workspace --locked --fail -c scripts/license_notices/about.toml \
+    -o "$package_folder/$name/LICENSES-SERVER.txt" scripts/license_notices/about.hbs 2>&1) || stop "$problems"
+# When cargo-about cannot read a library's license, it only warns, and leaves its notices out.
+[[ $problems != *WARN* && $problems != *ERROR* ]] || stop "$problems"
+cp "$toolchain/share/doc/rust/COPYRIGHT-library.html" "$package_folder/$name/LICENSES-RUST.html"
+# A Gradle that stays in the background would keep memory, and this script's output open.
+(cd android && ./gradlew --no-daemon --console=plain checkLicense)
+cp android/build/reports/dependency-license/licenses.txt "$package_folder/$name/LICENSES-APPS.txt"
+cp android/build/reports/dependency-license/licenses.txt "$package_folder/family-tablet-$version-tablet-licenses.txt"
+
 for page in family_tablet_admin family_tablet_page; do
     step "building $page"
     dx build --release --platform web -p "$page"
@@ -44,7 +57,6 @@ cp "$CARGO_TARGET_DIR/$server_target/release/family_tablet_server" "$package_fol
 cp LICENSE-MIT LICENSE-APACHE "$package_folder/$name/"
 
 step "building the Android apps"
-# A Gradle that stays in the background would keep memory, and this script's output open.
 (cd android && ./gradlew --no-daemon --console=plain :app:assembleRelease :tablet:assembleRelease)
 cp android/app/build/outputs/apk/release/app-release.apk "$package_folder/$name/phone-app.apk"
 cp android/tablet/build/outputs/apk/release/tablet-release.apk "$package_folder/family-tablet-$version-tablet.apk"

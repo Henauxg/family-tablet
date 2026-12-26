@@ -1,12 +1,12 @@
 # Ideas
 
-What the project may do one day. Nothing here is planned: it is written down so that the research is not lost.
+This page keeps the research on what the project may do one day. Nothing here is planned.
 
 ## Call real phones, with Twilio
 
-The tablet calls the back-end's pages, so a contact needs an account and an internet connection. Through [Twilio](https://www.twilio.com), the tablet could also ring any phone: that of a contact with no account, or of one whose pages do not answer within about 20 seconds.
+The tablet calls the back-end's pages, so a contact needs an account and an internet connection. Through [Twilio](https://www.twilio.com), the tablet could also ring any phone. This would reach a contact who has no account, or whose pages do not answer within about 20 seconds.
 
-The code had it up to commit `5940610`, tested against Twilio with a made-up account, but no real call was ever placed. In that commit, read:
+The code had this feature up to commit `5940610`. It was tested against Twilio with a made-up account, and never with a real call. In that commit, read:
 
 - `crates/server/src/twilio.rs` and `crates/server/src/routes/phone_calls.rs`
 - `crates/tablet/src/phone.rs` and `crates/tablet/assets/twilio/`
@@ -39,11 +39,11 @@ In US dollars, for calls from Twilio to France, from [Twilio's price list](https
 | to a mobile, showing another number | 0.1603 a minute |
 | the tablet's side of the call | 0.0040 a minute |
 
-Two hours a month to mobiles, showing a French number, come to about 6.70 dollars: 120 × 0.0444, and the number.
+Two hours a month to mobiles, showing a French number, cost about 6.70 dollars. This is 120 minutes at 0.0444 dollars, and the price of the number.
 
 ### Set it up
 
-How to open a Twilio account and connect the server to it. Prices and menus were checked in December 2026: Twilio changes both.
+These steps open a Twilio account and connect the server to it. Prices and menus were checked in December 2026, and Twilio can change both.
 
 At the end, `.env` holds seven values:
 
@@ -61,14 +61,14 @@ At the end, `.env` holds seven values:
 
 Twilio must reach the server, and browsers give the microphone to HTTPS pages only.
 
-- **On the hosting:** put the server behind a reverse proxy with HTTPS, which passes the `Host` header on unchanged. `FAMILY_TABLET_PUBLIC_URL` is that address, such as `https://tablet.example`.
-- **For a first test from a computer:** start the server with `just run`, and `just tunnel` in another terminal. It prints an address in `trycloudflare.com`, which changes each time: then change it in `.env` and in step 6 too. Anyone with the address reaches the sign-in page while the tunnel runs.
+- **On the hosting:** put the server behind a reverse proxy with HTTPS, which passes the `Host` header on unchanged. `FAMILY_TABLET_PUBLIC_URL` is that address, such as `https://famille.example`.
+- **For a first test from a computer:** start the server with `just run`, and `just tunnel` in another terminal. It prints an address in `trycloudflare.com`, which changes each time. After each change, write the new address in `.env` and in the application of step 6. Anyone with the address reaches the sign-in page while the tunnel runs.
 
 #### 2. Open the account
 
 1. Sign up at [twilio.com](https://www.twilio.com/try-twilio), with a French mobile number for the verification.
 2. Turn on two-factor authentication: this account spends money.
-3. Upgrade the account with the "Upgrade" button. A trial account cannot make these calls: it refuses `<Dial><Number>`, which connects a browser to a phone.
+3. Upgrade the account with the "Upgrade" button. A trial account cannot make these calls, because it refuses `<Dial><Number>`, which connects a browser to a phone.
 4. Load the smallest amount that Twilio offers.
 5. Copy the **Account SID** (`AC…`) and the **Auth Token** from the console's home page.
 
@@ -84,12 +84,11 @@ The server also stops each call after an hour, and refuses French special number
 
 #### 4. Choose the number that contacts see
 
-**Buy a French number**, under Phone Numbers > Buy a number: country France, type Local, with Voice. The family can save it under the grandparent's name, so they know who calls.
-France asks for an identity document and a proof of address in France. Approval can take a few days.
+**Buy a French number**, under Phone Numbers > Buy a number: country France, type Local, with Voice. The family can save it under the grandparent's name, so they know who calls. France asks for an identity document and a proof of address in France. Approval can take a few days.
 
 `FAMILY_TABLET_TWILIO_CALLER_ID` is this number, such as `+33123456789`.
 
-Twilio can also show a number that you already own, once verified under "Verified Caller IDs". It is free, but Twilio is not its operator. Since January 2026, French operators [hide a French mobile number](https://www.arcep.fr/actualites/actualites-et-communiques/detail/n/protection-des-consommateurs-290126.html) that comes from abroad without authentication, and can cut the call for a landline number. Use it for a first test while the bought number waits for approval, not for good.
+Twilio can also show a number that you already own, once verified under "Verified Caller IDs". It is free, but Twilio is not its operator. Since January 2026, French operators [hide a French mobile number](https://www.arcep.fr/actualites/actualites-et-communiques/detail/n/protection-des-consommateurs-290126.html) that comes from abroad without authentication, and can cut the call for a landline number. Use it only for a first test, while the bought number waits for approval.
 
 Nobody answers when a contact calls the bought number back, as the tablet does not receive calls. To send these calls to someone in the family, set the number's "A call comes in" to a [TwiML Bin](https://www.twilio.com/docs/serverless/twiml-bins) that holds `<Response><Dial>+33…</Dial></Response>`. Twilio then bills them too.
 
