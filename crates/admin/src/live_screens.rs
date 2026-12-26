@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use family_tablet_model::{Language, LiveTablet, TabletReport, TabletStatus};
+use family_tablet_model::{LiveTablet, TabletReport, TabletStatus};
 use family_tablet_screen::{Call, Schedule, TabletScreen, local_time};
 
 use crate::icon::{Icon, Shape};
@@ -74,7 +74,7 @@ fn LiveView(tablet: LiveTablet, is_lost: bool) -> Element {
 
 #[component]
 fn ReportedScreen(report: TabletReport) -> Element {
-    let schedule = Schedule::from_report(&report, Language::French);
+    let schedule = Schedule::from_report(&report);
     rsx! {
         TabletScreen {
             now: report.time,

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="waiting_title">Das Tablet verbindet sich …</string>
+    <string name="waiting_text">Du musst nichts tun. Die Uhr und die Nachrichten kommen von selbst zurück.</string>
+
+    <string name="family_title">Nur für die Familie</string>
+    <string name="family_text">Dieser Bildschirm schließt sich nach einer Minute von selbst.</string>
+    <string name="back_to_tablet">Zurück zum Tablet</string>
+    <string name="family_question">Um das Tablet einzustellen, geben Sie das Wort „Familie“ ein:</string>
+    <string name="android_settings">Android-Einstellungen öffnen</string>
+    <string name="allow_microphone_and_camera">Mikrofon und Kamera erlauben</string>
+    <string name="choose_home">„Family Screen“ als Startbildschirm wählen</string>
+    <string name="change_address">Adresse des Servers ändern</string>
+    <string name="remove_lock">Sperre entfernen</string>
+    <string name="remove_lock_text">Dann kann jeder diesen Bildschirm verlassen. Um ihn wieder zu sperren, brauchen Sie einen Computer, und auf dem Tablet darf kein Google-Konto eingerichtet sein.</string>
+    <string name="cancel">Abbrechen</string>
+</resources>

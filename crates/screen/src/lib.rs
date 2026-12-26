@@ -1,5 +1,6 @@
 //! The tablet's screen, which the tablet shows and the family's back-end previews.
 
+pub mod browser_language;
 mod call;
 mod call_screen;
 mod clock_face;

@@ -1,20 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Family Screen</string>
+    <string name="app_name" translatable="false">Family Screen</string>
 
-    <string name="waiting_title">La tablette se connecte…</string>
-    <string name="waiting_text">Il n’y a rien à faire. L’heure et les messages reviennent tout seuls.</string>
+    <string name="waiting_title">The tablet is connecting…</string>
+    <string name="waiting_text">You don’t need to do anything. The time and the messages will come back by themselves.</string>
 
-    <string name="family_title">Réservé à la famille</string>
-    <string name="family_text">Cet écran se ferme tout seul après une minute.</string>
-    <string name="back_to_tablet">Revenir à la tablette</string>
-    <string name="family_question">Pour régler la tablette, écrivez le mot « famille » :</string>
-    <string name="family_word">famille</string>
-    <string name="android_settings">Ouvrir les réglages d’Android</string>
-    <string name="allow_microphone_and_camera">Autoriser le micro et la caméra</string>
-    <string name="choose_home">Choisir « Family Screen » comme écran d’accueil</string>
-    <string name="change_address">Changer l’adresse du serveur</string>
-    <string name="remove_lock">Enlever le verrouillage</string>
-    <string name="remove_lock_text">N’importe qui pourra quitter cet écran. Pour verrouiller à nouveau, il faut un ordinateur et une tablette sans compte Google.</string>
-    <string name="cancel">Annuler</string>
+    <string name="family_title">For the family only</string>
+    <string name="family_text">This screen closes by itself after a minute.</string>
+    <string name="back_to_tablet">Back to the tablet</string>
+    <string name="family_question">To change the tablet’s settings, type the word “family”:</string>
+    <string name="android_settings">Open Android settings</string>
+    <string name="allow_microphone_and_camera">Allow the microphone and the camera</string>
+    <string name="choose_home">Choose “Family Screen” as the home app</string>
+    <string name="change_address">Change the server’s address</string>
+    <string name="remove_lock">Remove the lock</string>
+    <string name="remove_lock_text">Anyone will be able to leave Family Screen. To lock the tablet again, you’ll need a computer, and the tablet must have no Google account on it.</string>
+    <string name="cancel">Cancel</string>
 </resources>

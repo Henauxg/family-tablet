@@ -36,8 +36,7 @@ class FamilyScreen(private val screen: Activity, private val choices: Choices) {
     init {
         screen.findViewById<View>(R.id.back_to_tablet).setOnClickListener { close() }
         word.doAfterTextChanged { typed ->
-            val expected = screen.getString(R.string.family_word)
-            if (typed.toString().trim().equals(expected, ignoreCase = true)) showChoices()
+            if (WayOutWord.matches(typed.toString())) showChoices()
         }
         onClick(R.id.android_settings, choices::openAndroidSettings)
         onClick(R.id.allow_microphone_and_camera, choices::openPermissions)

@@ -60,13 +60,14 @@ fn status(last: Option<LastReport>, now: Timestamp) -> TabletStatus {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use family_tablet_model::{NightCalls, TabletHangUp, TabletReport};
+    use family_tablet_model::{Language, NightCalls, TabletHangUp, TabletReport};
     use jiff::civil;
 
     #[test]
     fn a_tablet_is_offline_after_three_missed_reports() {
         let now = Timestamp::from_second(1_800_000_000).unwrap();
         let report = TabletReport {
+            language: Language::French,
             time: civil::date(2026, 12, 22).at(10, 24, 0, 0),
             message: None,
             photo: None,

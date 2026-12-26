@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use family_tablet_model::{LiveTablet, PhotoId, TabletStatus, paths};
+use family_tablet_model::{Language, LiveTablet, PhotoId, TabletStatus, paths};
 
 use crate::feed::use_feed;
 
@@ -19,6 +19,20 @@ pub struct LiveTablets {
 }
 
 impl LiveTablets {
+    /// The language of the first tablet in the list that has sent a report.
+    pub fn language(self) -> Option<Language> {
+        self.tablets
+            .read()
+            .iter()
+            .flatten()
+            .find_map(|tablet| match &tablet.status {
+                TabletStatus::Online(report) | TabletStatus::Offline { last: report, .. } => {
+                    Some(report.language)
+                }
+                TabletStatus::NeverSeen => None,
+            })
+    }
+
     pub fn is_on_screen(self, photo: PhotoId) -> bool {
         let shows = |tablet: &LiveTablet| match &tablet.status {
             TabletStatus::Online(report) => {

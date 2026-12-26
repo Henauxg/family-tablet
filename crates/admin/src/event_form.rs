@@ -14,11 +14,11 @@ pub fn EventForm(
     edited: Option<Event>,
     member: Member,
     contacts: Vec<ContactCard>,
+    tablet_language: Language,
     on_done: EventHandler<()>,
 ) -> Element {
     let texts = AdminTexts::of_reader();
-    let language = Language::French;
-    let tablet_texts = ScreenTexts::of(language);
+    let tablet_texts = ScreenTexts::of(tablet_language);
     let session: Signal<Session> = use_context();
     let edited_id = edited.as_ref().map(|event| event.id);
     let author = edited
@@ -69,7 +69,7 @@ pub fn EventForm(
             h2 { if edited_id.is_some() { {texts.events.edit} } else { {texts.events.new} } }
             div { class: "poster",
                 MessagePanel {
-                    language,
+                    language: tablet_language,
                     heading: fields.read().heading(tablet_texts, &texts.events, now),
                     author,
                     contacts,

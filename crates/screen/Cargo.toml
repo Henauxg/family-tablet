@@ -11,6 +11,7 @@ family_tablet_model.workspace = true
 jiff.workspace = true
 js-sys.workspace = true
 wasm-bindgen.workspace = true
+web-sys.workspace = true
 
 [lints]
 workspace = true

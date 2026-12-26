@@ -1,12 +1,15 @@
+use std::sync::OnceLock;
+
 use dioxus::prelude::Element;
 use family_tablet_model::{AppVersion, Language, PasswordRule};
+use family_tablet_screen::browser_language;
 use jiff::civil::{Date, DateTime};
 
 use crate::event_fields::{Phase, ShownTitle};
 use crate::family_device::AppState;
 use crate::photo_interval_choice::IntervalChoice;
 use crate::stay::Stay;
-use crate::texts::french;
+use crate::texts::{english, french, german, italian, spanish};
 
 /// Every text of the back-end, in one language.
 ///
@@ -183,6 +186,10 @@ pub struct ContactTexts {
 
 #[derive(Debug)]
 pub struct SettingsTexts {
+    pub tablet_language: &'static str,
+    pub tablet_language_hint: &'static str,
+    /// The first choice of the list: the tablet's own language.
+    pub automatic: &'static str,
     pub night_calls: &'static str,
     pub night_calls_hint: &'static str,
     pub no_hang_up: &'static str,
@@ -213,8 +220,12 @@ pub struct UnlockTexts {
     pub hint: &'static str,
     pub corner: &'static str,
     pub corner_text: &'static str,
+    /// Written on the app's screen, as are `app_word` and `app_settings`.
+    pub app_title: &'static str,
+    pub app_word: &'static str,
     pub word: &'static str,
     pub word_text: &'static str,
+    pub app_settings: &'static str,
     pub settings: &'static str,
     pub settings_text: &'static str,
     pub home: &'static str,
@@ -392,12 +403,88 @@ pub struct AndroidTexts {
 impl AdminTexts {
     /// In the language of the person who reads the page.
     pub fn of_reader() -> &'static Self {
-        Self::of(Language::French)
+        Self::of(reader_language())
     }
 
     pub fn of(language: Language) -> &'static Self {
         match language {
+            Language::English => &english::TEXTS,
             Language::French => &french::TEXTS,
+            Language::German => &german::TEXTS,
+            Language::Spanish => &spanish::TEXTS,
+            Language::Italian => &italian::TEXTS,
+        }
+    }
+}
+
+/// The language of the person who reads the page.
+pub fn reader_language() -> Language {
+    static READER: OnceLock<Language> = OnceLock::new();
+    *READER.get_or_init(browser_language::current)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const WAY_OUT_WORDS: &str = include_str!(
+        "../../../../android/tablet/src/main/kotlin/app/familytablet/tablet/WayOutWord.kt"
+    );
+
+    fn strings_of_the_tablets_app(language: Language) -> &'static str {
+        match language {
+            Language::English => {
+                include_str!("../../../../android/tablet/src/main/res/values/strings.xml")
+            }
+            Language::French => {
+                include_str!("../../../../android/tablet/src/main/res/values-fr/strings.xml")
+            }
+            Language::German => {
+                include_str!("../../../../android/tablet/src/main/res/values-de/strings.xml")
+            }
+            Language::Spanish => {
+                include_str!("../../../../android/tablet/src/main/res/values-es/strings.xml")
+            }
+            Language::Italian => {
+                include_str!("../../../../android/tablet/src/main/res/values-it/strings.xml")
+            }
+        }
+    }
+
+    #[test]
+    fn the_help_shows_the_words_of_the_tablets_app() {
+        for language in Language::ALL {
+            let texts = &AdminTexts::of(language).unlock;
+            let strings = strings_of_the_tablets_app(language);
+            let string = |name: &str| {
+                let (_, rest) = strings.split_once(&format!("name=\"{name}\">")).unwrap();
+                rest.split_once('<').unwrap().0
+            };
+            assert_eq!(string("family_title"), texts.app_title);
+            assert_eq!(string("android_settings"), texts.app_settings);
+
+            let word = texts.app_word;
+            assert!(string("family_question").contains(word), "{word}");
+            assert!(texts.word.contains(word), "{word}");
+            let accepted = format!("\"{}\"", word.to_lowercase());
+            assert!(WAY_OUT_WORDS.contains(&accepted), "{word}");
+        }
+    }
+
+    #[test]
+    fn a_hint_has_the_exact_name_of_its_button() {
+        for language in Language::ALL {
+            let texts = AdminTexts::of(language);
+            let (devices, welcome) = (&texts.devices, &texts.welcome);
+            for (hint, name) in [
+                (devices.update_by_search, texts.phone_app.search_update),
+                (devices.update_by_search, texts.pages.settings),
+                (devices.update_by_download, texts.common.download),
+                (devices.update_by_download, texts.pages.settings),
+                (welcome.touch_open, welcome.android.open),
+            ] {
+                assert!(hint.contains(name), "{name}: {hint}");
+            }
         }
     }
 }

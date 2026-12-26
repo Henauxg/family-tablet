@@ -37,6 +37,10 @@ android {
             signingConfig = signingConfigs.findByName("family")
         }
     }
+    androidResources {
+        // Android then offers the app's languages in its settings.
+        generateLocaleConfig = true
+    }
     buildFeatures {
         buildConfig = true
     }

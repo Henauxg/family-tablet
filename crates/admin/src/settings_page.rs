@@ -1,5 +1,5 @@
 use dioxus::prelude::*;
-use family_tablet_model::{NightCalls, TabletHangUp, TabletSettings};
+use family_tablet_model::{NightCalls, TabletHangUp, TabletLanguage, TabletSettings};
 
 use crate::advanced_settings::AdvancedSettings;
 use crate::paired_tablets::PairedTablets;
@@ -7,12 +7,14 @@ use crate::phone_app_download::PhoneAppDownload;
 use crate::phone_app_settings::PhoneAppSettings;
 use crate::saved_settings::{SaveOutcome, use_saved_settings};
 use crate::setting_switch::SettingSwitch;
+use crate::tablet_language_choice::TabletLanguageChoice;
 use crate::texts::AdminTexts;
 use crate::unlock_help::UnlockHelp;
 
-/// The switch under which the page says how the save went.
+/// The setting under which the page says how the save went.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Change {
+    Language,
     NightCalls,
     TabletHangUp,
 }
@@ -26,6 +28,16 @@ pub fn SettingsPage(member_name: String, on_sign_out: EventHandler<()>) -> Eleme
         header { class: "page-head", h1 { {texts.pages.settings} } }
         div { class: "card settings",
             if let Some(settings) = saved.current() {
+                TabletLanguageChoice {
+                    chosen: settings.language,
+                    on_change: move |language: TabletLanguage| {
+                        last_change.set(Some(Change::Language));
+                        saved.save(TabletSettings { language, ..settings })
+                    },
+                    if last_change() == Some(Change::Language) {
+                        SaveOutcome { saved }
+                    }
+                }
                 SettingSwitch {
                     id: "night-calls",
                     label: texts.settings.night_calls,

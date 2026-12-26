@@ -20,12 +20,13 @@ pub fn TabletScreen(
     on_call: EventHandler<Contact>,
     on_end: EventHandler<()>,
 ) -> Element {
+    let language = schedule.language;
     rsx! {
         document::Stylesheet { href: STYLE }
-        div { class: "tablet",
+        div { class: "tablet", lang: language.code(),
             if let Some(call) = call {
                 CallScreen {
-                    language: schedule.language,
+                    language,
                     call,
                     tablet_hang_up: schedule.tablet_hang_up,
                     now,

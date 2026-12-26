@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::calls::CallCamera;
 use crate::contact::ContactCard;
 use crate::event::Event;
+use crate::language::Language;
 use crate::photo::Photo;
 use crate::settings::{NightCalls, TabletHangUp};
 use crate::tablet::{TabletId, TabletName};
@@ -12,6 +13,9 @@ use crate::tablet::{TabletId, TabletName};
 /// What a tablet has on its screen. The back-end draws the same screen from it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TabletReport {
+    /// Missing in the reports from before the languages.
+    #[serde(default = "Language::when_missing")]
+    pub language: Language,
     /// The tablet's local time.
     pub time: DateTime,
     pub message: Option<Event>,
@@ -72,4 +76,20 @@ pub enum TabletStatus {
         since: Timestamp,
         last: TabletReport,
     },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_report_without_a_language_is_in_french() {
+        let saved = r#"{"time":"2026-12-22T14:05:00","message":null,"photo":null,"contacts":[],"night_calls":"Allowed","call":null}"#;
+        let report: TabletReport = serde_json::from_str(saved).unwrap();
+        assert_eq!(report.language, Language::French);
+
+        let saved = saved.replacen('{', r#"{"language":"German","#, 1);
+        let report: TabletReport = serde_json::from_str(&saved).unwrap();
+        assert_eq!(report.language, Language::German);
+    }
 }

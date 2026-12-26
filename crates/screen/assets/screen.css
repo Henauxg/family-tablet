@@ -36,6 +36,7 @@ svg.face text { fill: #fff; font: 700 58px "Atkinson Hyperlegible", "Segoe UI", 
 .now p { font-weight: 700; line-height: 1.16; white-space: nowrap; }
 .day-part { font-size: calc(6 * var(--unit)); }
 .date { font-size: calc(5.2 * var(--unit)); }
+.long-date { font-size: calc(4.5 * var(--unit)); }
 .now .clock-face { width: calc(41 * var(--unit)); margin-bottom: calc(1 * var(--unit)); }
 .sky { position: absolute; left: calc(3.2 * var(--unit)); top: calc(3 * var(--unit)); width: calc(8.4 * var(--unit)); }
 

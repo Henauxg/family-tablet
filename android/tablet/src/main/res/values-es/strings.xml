@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="waiting_title">La tablet se está conectando…</string>
+    <string name="waiting_text">No tienes que hacer nada. La hora y los mensajes volverán solos.</string>
+
+    <string name="family_title">Solo para la familia</string>
+    <string name="family_text">Esta pantalla se cierra sola después de un minuto.</string>
+    <string name="back_to_tablet">Volver a la tablet</string>
+    <string name="family_question">Para configurar la tablet, escribe la palabra «familia»:</string>
+    <string name="android_settings">Abrir los ajustes de Android</string>
+    <string name="allow_microphone_and_camera">Permitir el micrófono y la cámara</string>
+    <string name="choose_home">Elegir «Family Screen» como pantalla de inicio</string>
+    <string name="change_address">Cambiar la dirección del servidor</string>
+    <string name="remove_lock">Quitar el bloqueo</string>
+    <string name="remove_lock_text">Cualquiera podrá salir de esta pantalla. Para volver a bloquear la tablet, hará falta un ordenador, y la tablet no podrá tener ninguna cuenta de Google.</string>
+    <string name="cancel">Cancelar</string>
+</resources>

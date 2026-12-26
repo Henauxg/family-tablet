@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="no_server">Gehen Sie zurück zur Seite Ihrer Einladung und tippen Sie auf „App öffnen“.</string>
+    <string name="type_address">Adresse des Servers eingeben</string>
+    <string name="server_silent">Der Server antwortet nicht. Prüfen Sie die Internetverbindung.</string>
+    <string name="retry">Noch einmal versuchen</string>
+    <string name="change_address">Adresse ändern</string>
+    <string name="link_title">Diesen Server verwenden?</string>
+    <string name="link_text">%s\n\nFahren Sie nur fort, wenn das die Adresse der Website Ihrer Familie ist.</string>
+    <string name="link_use">Weiter</string>
+    <string name="link_failed">Dieser Link funktioniert nicht mehr. Tippen Sie noch einmal auf „App öffnen“.</string>
+    <string name="installer_link_failed">Melden Sie sich mit Ihrem Vornamen und Ihrem Passwort an.</string>
+    <string name="account_title">Konto wechseln?</string>
+    <string name="account_text">In dieser App ist %1$s angemeldet. Zum Konto von %2$s wechseln?</string>
+    <string name="account_change">Wechseln</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="web_view_too_old">Aktualisieren Sie „Android System WebView“ im Play Store und öffnen Sie die App dann noch einmal.</string>
+    <string name="not_registered">Dieses Telefon klingelt vorerst nicht. Öffnen Sie die App später noch einmal.</string>
+
+    <string name="setup_title">Fast fertig</string>
+    <string name="setup_title_with_name">Fast fertig, %s</string>
+    <string name="setup_step">Schritt 3 von 3</string>
+    <string name="setup_text">Für Anrufe braucht die App:</string>
+    <string name="check_title">Klingeln bei Anrufen</string>
+    <string name="check_ring">Testanruf machen</string>
+    <string name="allowed">Erlaubt</string>
+    <string name="notifications_title">Benachrichtigungen</string>
+    <string name="notifications_reason">damit es klingelt</string>
+    <string name="notifications_allow">Benachrichtigungen erlauben</string>
+    <string name="microphone_title">Mikrofon</string>
+    <string name="microphone_reason">zum Sprechen, nur während eines Anrufs</string>
+    <string name="microphone_allow">Mikrofon erlauben</string>
+    <string name="battery_title">Uneingeschränkte Akkunutzung</string>
+    <string name="battery_reason">damit es auch nach mehreren Tagen noch klingelt</string>
+    <string name="battery_allow">Akkunutzung erlauben</string>
+    <string name="full_screen_title">Vollbildbenachrichtigungen</string>
+    <string name="full_screen_reason">damit Sie auch bei gesperrtem Telefon sehen, wer anruft</string>
+    <string name="full_screen_allow">Vollbild erlauben</string>
+    <string name="updates_title">Updates</string>
+    <string name="updates_reason">damit sie von selbst kommen</string>
+    <string name="updates_allow">Updates erlauben</string>
+
+    <string name="update_needed_title">Aktualisieren Sie die App</string>
+    <string name="update_needed_text">Diese Version ist zu alt. Die App schließt sich am Ende der Installation. Öffnen Sie sie danach wieder.</string>
+    <string name="update">Aktualisieren</string>
+    <string name="update_search">Suche nach Updates …</string>
+    <string name="update_download">Wird heruntergeladen … Die App schließt sich am Ende. Öffnen Sie sie danach wieder.</string>
+    <string name="no_update">Es gibt keine neuere Version.</string>
+    <string name="update_after_call">Beenden Sie den Anruf und versuchen Sie es dann noch einmal.</string>
+
+    <string name="test_ring_title">Testanruf</string>
+    <string name="test_ring_text">Sperren Sie Ihr Telefon und warten Sie 10 Sekunden. Es sollte klingeln.</string>
+    <string name="test_ring_rang">Es hat geklingelt</string>
+    <string name="test_ring_silent">Es klingelt nicht</string>
+    <string name="test_ring_help">Prüfen Sie, ob das Telefon mit dem Internet verbunden und nicht stumm geschaltet ist. Fügen Sie die App auf einem Samsung-Telefon außerdem in den Akku-Einstellungen unter „Apps, die nie im Standby sind“ hinzu.</string>
+    <string name="test_ring_again">Noch einmal versuchen</string>
+    <string name="test_ring_go_on">Trotzdem weiter</string>
+    <string name="test_ring_failed">Der Test konnte nicht starten. Prüfen Sie die Internetverbindung.</string>
+    <string name="test_ring_works">Ihr Telefon klingelt, wie es soll.</string>
+    <string name="test_ring_stop">Beenden</string>
+    <string name="later">Später</string>
+
+    <string name="ringing_channel">Anrufe vom Tablet</string>
+    <string name="ongoing_channel">Laufender Anruf</string>
+    <string name="update_channel">Updates</string>
+    <string name="update_title">Ein Update ist bereit</string>
+    <string name="update_text">Tippen Sie hier, um es zu installieren.</string>
+    <string name="tablet_without_name">Tablet %d</string>
+    <string name="calls_you">ruft Sie an</string>
+    <string name="answer">Annehmen</string>
+    <string name="decline">Ablehnen</string>
+    <string name="ongoing_call">Laufender Anruf</string>
+    <string name="connecting">Verbindung wird hergestellt …</string>
+    <string name="close">Schließen</string>
+</resources>

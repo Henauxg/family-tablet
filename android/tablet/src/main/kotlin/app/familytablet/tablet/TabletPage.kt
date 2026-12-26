@@ -46,6 +46,7 @@ class TabletPage(
     private var view: WebView? = null
     var isShown = false
         private set
+    val isInCall get() = sound.isMicrophoneOn()
     private var question: Any? = null
     private var isAnswerDue = false
     private var loadStart = 0L
@@ -140,7 +141,7 @@ class TabletPage(
     private fun reload(page: WebView) = thread {
         if (!server.answers()) return@thread
         screen.runOnUiThread {
-            if (page !== view || sound.isMicrophoneOn()) return@runOnUiThread
+            if (page !== view || isInCall) return@runOnUiThread
             loadedAt = LocalDateTime.now()
             page.reload()
         }

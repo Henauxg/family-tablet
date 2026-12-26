@@ -146,6 +146,7 @@ form > .sentence:has(+ .hint) { margin-bottom: .2rem; }
 .setting h2 + .hint { margin-top: 0; }
 .setting > :is(.problem, .sentence) { flex-basis: 100%; margin: 0; }
 .setting form { flex: 1; max-width: 26rem; }
+.card .setting select { flex: 0 1 auto; width: auto; max-width: 100%; margin: 0; }
 .card .switch { appearance: none; position: relative; flex: none; width: 3.4rem; height: 2rem; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 99px; background: #7d8a90; cursor: pointer; }
 .switch::after { content: ""; position: absolute; top: .25rem; left: .25rem; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: #fff; transition: left .15s; }
 .card .switch:checked { background: var(--accent); }
@@ -158,8 +159,8 @@ form > .sentence:has(+ .hint) { margin-bottom: .2rem; }
 .fold summary:hover h2 { color: var(--accent); }
 .fold summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: .5rem; }
 .unlock-help ol { display: grid; gap: .9rem; margin: .2rem 0 0; padding: 0; list-style: none; font-size: .95rem; }
-.unlock-help li { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); align-items: center; gap: .9rem; }
-.unlock-help img { display: block; width: 100%; border-radius: .8rem; }
+.unlock-help li { display: grid; grid-template-columns: min(8.5rem, 38%) minmax(0, 1fr); align-items: center; gap: .9rem; }
+.unlock-help :is(img, svg) { display: block; width: 100%; border-radius: .8rem; }
 .unlock-help .note { margin: 1rem 0 1.2rem; padding: .75rem 1rem; border-radius: .7rem; background: var(--back); font-size: .95rem; }
 @media (min-width: 48.01rem) {
   .unlock-help ol { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.3rem 1.1rem; }
@@ -214,6 +215,7 @@ form > .sentence:has(+ .hint) { margin-bottom: .2rem; }
 .drawn { padding: .75rem .9rem; border-radius: .9rem; background: #eceef4; color: #222; font-size: .85rem; }
 .drawn p { margin-top: .4rem; }
 .drawn span { margin-left: .6rem; padding: 0 .3rem; border-radius: .3rem; outline: 3px solid var(--focus); outline-offset: 2px; color: #3b5ba9; font-weight: 700; }
+.drawn .switched-on { display: inline-block; margin-top: .4rem; }
 .drawn .switched-on::before { content: "⬤ "; }
 .drawn .answer { text-align: right; }
 
@@ -253,11 +255,16 @@ form > .sentence:has(+ .hint) { margin-bottom: .2rem; }
   .shell > main { padding: 1.25rem 1rem 6.5rem; }
   .sidebar { position: fixed; z-index: 2; inset: auto 0 0; height: auto; padding: .4rem .4rem calc(.5rem + env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--line); box-shadow: 0 -.4rem 1.25rem -.75rem #14202e55; }
   .sidebar :is(.brand, .account) { display: none; }
-  .sidebar nav { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; }
+  .sidebar nav { grid-template-columns: repeat(5, minmax(max-content, 1fr)); gap: 0; }
   .sidebar nav button { flex-direction: column; gap: .1rem; padding: .45rem .1rem; font-size: .75rem; }
   h1 { font-size: 1.6rem; }
   .card { padding: 1.1rem; }
   .event-row { grid-template-columns: 3.5rem minmax(0, 1fr); padding: .75rem; }
   .event-row .tools { grid-column: 2; margin-left: -.7rem; }
   .day-tile { width: 3.5rem; height: 3.5rem; }
+}
+/* The dates and the choices need the whole width of a small phone. */
+@media (max-width: 22rem) {
+  .rows { grid-template-columns: minmax(0, 1fr); gap: .3rem; }
+  .card .rows :is(input, select) { margin-bottom: .5rem; }
 }

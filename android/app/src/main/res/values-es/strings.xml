@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="no_server">Vuelve a la página de tu invitación y toca «Abrir la aplicación».</string>
+    <string name="type_address">Escribir la dirección del servidor</string>
+    <string name="server_silent">El servidor no responde. Comprueba la conexión a internet.</string>
+    <string name="retry">Reintentar</string>
+    <string name="change_address">Cambiar la dirección</string>
+    <string name="link_title">¿Usar este servidor?</string>
+    <string name="link_text">%s\n\nContinúa solo si es la dirección de la web de tu familia.</string>
+    <string name="link_use">Continuar</string>
+    <string name="link_failed">Este enlace ya no funciona. Toca otra vez «Abrir la aplicación».</string>
+    <string name="installer_link_failed">Inicia sesión con tu nombre y tu contraseña.</string>
+    <string name="account_title">¿Cambiar de cuenta?</string>
+    <string name="account_text">Esta aplicación está abierta con la cuenta de %1$s. ¿Cambiar a la cuenta de %2$s?</string>
+    <string name="account_change">Cambiar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="web_view_too_old">Actualiza «WebView del sistema Android» en Play Store y vuelve a abrir la aplicación.</string>
+    <string name="not_registered">Este teléfono no sonará por ahora. Vuelve a abrir la aplicación más tarde.</string>
+
+    <string name="setup_title">Ya casi está</string>
+    <string name="setup_title_with_name">Ya casi está, %s</string>
+    <string name="setup_step">Paso 3 de 3</string>
+    <string name="setup_text">Para las llamadas, la aplicación necesita:</string>
+    <string name="check_title">Llamadas en este teléfono</string>
+    <string name="check_ring">Hacer una llamada de prueba</string>
+    <string name="allowed">Permitido</string>
+    <string name="notifications_title">Notificaciones</string>
+    <string name="notifications_reason">para sonar</string>
+    <string name="notifications_allow">Permitir las notificaciones</string>
+    <string name="microphone_title">Micrófono</string>
+    <string name="microphone_reason">para hablar, solo durante una llamada</string>
+    <string name="microphone_allow">Permitir el micrófono</string>
+    <string name="battery_title">Batería sin restricciones</string>
+    <string name="battery_reason">para sonar aunque pasen varios días</string>
+    <string name="battery_allow">Quitar las restricciones de batería</string>
+    <string name="full_screen_title">Notificaciones a pantalla completa</string>
+    <string name="full_screen_reason">para ver quién llama cuando el teléfono está bloqueado</string>
+    <string name="full_screen_allow">Permitir la pantalla completa</string>
+    <string name="updates_title">Actualizaciones</string>
+    <string name="updates_reason">para que se instalen solas</string>
+    <string name="updates_allow">Permitir las actualizaciones</string>
+
+    <string name="update_needed_title">Actualiza la aplicación</string>
+    <string name="update_needed_text">Esta versión es demasiado antigua. La aplicación se cierra al final de la instalación: vuelve a abrirla después.</string>
+    <string name="update">Actualizar</string>
+    <string name="update_search">Buscando actualizaciones…</string>
+    <string name="update_download">Descargando… La aplicación se cierra al final: vuelve a abrirla después.</string>
+    <string name="no_update">Ya tienes la versión más reciente.</string>
+    <string name="update_after_call">Termina la llamada y vuelve a intentarlo.</string>
+
+    <string name="test_ring_title">Llamada de prueba</string>
+    <string name="test_ring_text">Bloquea el teléfono y espera 10 segundos. Tiene que sonar.</string>
+    <string name="test_ring_rang">Ha sonado</string>
+    <string name="test_ring_silent">No ha sonado</string>
+    <string name="test_ring_help">Comprueba que el teléfono no esté en silencio y que tenga conexión a internet. En un Samsung, añade también la aplicación a las que nunca se suspenden, en los ajustes de la batería.</string>
+    <string name="test_ring_again">Reintentar</string>
+    <string name="test_ring_go_on">Continuar de todos modos</string>
+    <string name="test_ring_failed">La prueba no ha podido empezar. Comprueba la conexión a internet.</string>
+    <string name="test_ring_works">Todo bien: tu teléfono suena.</string>
+    <string name="test_ring_stop">Parar</string>
+    <string name="later">Más tarde</string>
+
+    <string name="ringing_channel">Llamadas de la tablet</string>
+    <string name="ongoing_channel">Llamada en curso</string>
+    <string name="update_channel">Actualizaciones</string>
+    <string name="update_title">Hay una actualización lista</string>
+    <string name="update_text">Toca aquí para instalarla.</string>
+    <string name="tablet_without_name">Tablet %d</string>
+    <string name="calls_you">te llama</string>
+    <string name="answer">Contestar</string>
+    <string name="decline">Rechazar</string>
+    <string name="ongoing_call">Llamada en curso</string>
+    <string name="connecting">Conectando…</string>
+    <string name="close">Cerrar</string>
+</resources>

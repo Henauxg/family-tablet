@@ -49,7 +49,7 @@ This needs a computer with `adb`, from the Android SDK, and a USB cable.
    ```
 
    If Android answers that there are already some accounts, look under **Settings > Accounts** and remove them all. Just after a start, it can say so without any account: wait a minute, and try again.
-5. Open the app, named "Family Screen". Type the server's address when it asks, then the code that the back-end gives under **Réglages**.
+5. Open the app, named "Family Screen". Type the server's address when it asks, then the code that the back-end gives under **Settings**.
 6. Restart the tablet: the page must come back by itself. Swipe up from the bottom of the screen: nothing must come over the page. Then place a call, and turn the camera on from the back-end.
 7. Take [the way out](#the-way-out), open Android's settings, add a Google account so that the Play Store updates Android System WebView, and turn USB debugging off.
 
@@ -60,13 +60,21 @@ This needs a computer with `adb`, from the Android SDK, and a USB cable.
 - Take [the way out](#the-way-out), and choose "Family Screen" as the home app. It then starts with the tablet.
 - A swipe can still show the notifications and the other apps.
 
+## Choose the tablet's language
+
+In the back-end, open **Settings** and choose the **Tablet language**. Every tablet of the server changes at once. With "Automatic", the page uses the first language of the tablet's own list that is among the five, or else English. If Android's settings give the app a language of its own, the page uses that one.
+
+A new server starts with "Automatic". A server that had members before this setting existed starts with French.
+
+The app's own screens, such as the way out, do not follow the choice made in the back-end. They always use the same language as "Automatic".
+
 ## The way out
 
 For the family, to change the Wi-Fi or anything else:
 
 1. Touch the top left corner of the screen **seven times, within five seconds**.
-2. Type the word **famille**.
-3. Choose **Ouvrir les réglages d'Android**.
+2. Type the word **family**. The app also takes **famille**, **Familie**, **familia** and **famiglia**, whatever its language, in capitals or not.
+3. Choose **Open Android settings**.
 
 To lock the tablet again, go back to the home screen, or restart it.
 
@@ -86,13 +94,13 @@ During the lock, the tablet's buttons do nothing:
 
 ## Undo the lock
 
-In the way out, **Enlever le verrouillage** makes the tablet an ordinary one, and keeps what is on it. Then uninstall the app as usual. Erasing the tablet does the same.
+In the way out, **Remove the lock** makes the tablet an ordinary one, and keeps what is on it. Then uninstall the app as usual. Erasing the tablet does the same.
 
 To lock it again, Android wants a tablet without any account: remove the accounts, or erase it.
 
 ## Update the app
 
-Take the file of the new release, turn USB debugging on through the way out, and run `adb install -r` with the new file. The page comes back by itself, still connected. The back-end says whether the app is up to date: open **Réglages**, then **Avancé**.
+Take the file of the new release, turn USB debugging on through the way out, and run `adb install -r` with the new file. The page comes back by itself, still connected. The back-end says whether the app is up to date: open **Settings**, then **Advanced**.
 
 The page itself needs no update: it comes from the server, and the app loads it again each night at 4 o'clock.
 
@@ -107,6 +115,7 @@ This starts an emulator with Android 16 and a server with made-up data, sets the
 - a restart without the server;
 - the gestures and the buttons;
 - the way out and the address form;
+- a change of the app's language in Android's settings;
 - a call that nobody answers, and one that a browser answers;
 - an error from the proxy in front of the server;
 - an update.

@@ -13,10 +13,14 @@ use crate::texts::ScreenTexts;
 const SUN: Asset = asset!("/assets/sun.svg");
 const MOON: Asset = asset!("/assets/moon.svg");
 
+/// How many letters the date has at most, in its usual size.
+const LONG_DATE: usize = 21;
+
 #[component]
 pub fn HomeScreen(now: DateTime, schedule: Schedule, on_call: EventHandler<Contact>) -> Element {
     let language = schedule.language;
     let texts = ScreenTexts::of(language);
+    let date = (texts.date)(now.date());
     let part = DayPart::at(now.time());
     let sky = match part {
         DayPart::Morning | DayPart::Afternoon => SUN,
@@ -42,7 +46,7 @@ pub fn HomeScreen(now: DateTime, schedule: Schedule, on_call: EventHandler<Conta
                 img { class: "sky", src: sky, alt: "" }
                 ClockFace { time: now.time() }
                 p { class: "day-part", {(texts.part_of_day)(part)} }
-                p { class: "date", {(texts.date)(now.date())} }
+                p { class: "date", class: if date.chars().count() > LONG_DATE { "long-date" }, "{date}" }
             }
             if let Some(panel) = &panel {
                 section { class: "panel", {panel} }

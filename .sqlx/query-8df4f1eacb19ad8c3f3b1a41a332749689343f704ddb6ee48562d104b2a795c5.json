@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE settings\n             SET photo_interval_seconds = $1, night_calls = $2, tablet_hang_up = $3,\n                 language = coalesce($4, language)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "8df4f1eacb19ad8c3f3b1a41a332749689343f704ddb6ee48562d104b2a795c5"
+}

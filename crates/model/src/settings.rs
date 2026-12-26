@@ -3,6 +3,8 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::language::Language;
+
 /// How the family wants the tablet to behave.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TabletSettings {
@@ -11,6 +13,9 @@ pub struct TabletSettings {
     /// Missing in the state that a tablet kept before this setting.
     #[serde(default)]
     pub tablet_hang_up: TabletHangUp,
+    /// Missing in the state that a tablet kept before this setting.
+    #[serde(default = "TabletLanguage::when_missing")]
+    pub language: TabletLanguage,
 }
 
 impl Default for TabletSettings {
@@ -19,6 +24,70 @@ impl Default for TabletSettings {
             photo_interval: PhotoInterval::DEFAULT,
             night_calls: NightCalls::Allowed,
             tablet_hang_up: TabletHangUp::default(),
+            language: TabletLanguage::default(),
+        }
+    }
+}
+
+/// The settings that a page saves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SettingsChange {
+    pub photo_interval: PhotoInterval,
+    pub night_calls: NightCalls,
+    #[serde(default)]
+    pub tablet_hang_up: TabletHangUp,
+    /// Missing from a page opened before this setting, which must not change it.
+    pub language: Option<TabletLanguage>,
+}
+
+impl From<TabletSettings> for SettingsChange {
+    fn from(settings: TabletSettings) -> Self {
+        Self {
+            photo_interval: settings.photo_interval,
+            night_calls: settings.night_calls,
+            tablet_hang_up: settings.tablet_hang_up,
+            language: Some(settings.language),
+        }
+    }
+}
+
+const AUTOMATIC: &str = "automatic";
+
+/// The language of the tablet's screen.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TabletLanguage {
+    /// The tablet's own language.
+    #[default]
+    Automatic,
+    Fixed(Language),
+}
+
+impl TabletLanguage {
+    fn when_missing() -> Self {
+        Self::Fixed(Language::when_missing())
+    }
+
+    /// The word in the database, and in the page's list of choices.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Automatic => AUTOMATIC,
+            Self::Fixed(language) => language.code(),
+        }
+    }
+
+    pub fn from_code(code: &str) -> Option<Self> {
+        if code == AUTOMATIC {
+            Some(Self::Automatic)
+        } else {
+            Language::from_code(code).map(Self::Fixed)
+        }
+    }
+
+    /// The language of a tablet whose own is `own`.
+    pub fn on_tablet(self, own: Language) -> Language {
+        match self {
+            Self::Automatic => own,
+            Self::Fixed(language) => language,
         }
     }
 }
@@ -79,5 +148,32 @@ impl TryFrom<u32> for PhotoInterval {
 impl From<PhotoInterval> for u32 {
     fn from(interval: PhotoInterval) -> Self {
         interval.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_state_from_before_the_languages_stays_in_french() {
+        let saved = r#"{"photo_interval":300,"night_calls":"Allowed"}"#;
+        let settings: TabletSettings = serde_json::from_str(saved).unwrap();
+        assert_eq!(settings.language, TabletLanguage::Fixed(Language::French));
+        let saved = r#"{"photo_interval":300,"night_calls":"Allowed","language":"Automatic"}"#;
+        let settings: TabletSettings = serde_json::from_str(saved).unwrap();
+        assert_eq!(settings.language, TabletLanguage::Automatic);
+    }
+
+    #[test]
+    fn the_codes_are_pinned() {
+        for (language, code) in [
+            (TabletLanguage::Automatic, "automatic"),
+            (TabletLanguage::Fixed(Language::Italian), "it"),
+        ] {
+            assert_eq!(language.code(), code);
+            assert_eq!(TabletLanguage::from_code(code), Some(language));
+        }
+        assert_eq!(TabletLanguage::from_code("pt"), None);
     }
 }

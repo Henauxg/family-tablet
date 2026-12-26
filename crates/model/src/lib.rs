@@ -37,5 +37,8 @@ pub use past_call::{CallEnding, PastCall};
 pub use phone::{FamilyPhone, FirebaseOptions, PhoneApp, PhoneId, PhoneRegistration};
 pub use photo::{Caption, CaptionTooLong, Photo, PhotoId};
 pub use report::{CallPhase, CallReport, LiveTablet, TabletReport, TabletStatus};
-pub use settings::{NightCalls, PhotoInterval, PhotoIntervalError, TabletHangUp, TabletSettings};
+pub use settings::{
+    NightCalls, PhotoInterval, PhotoIntervalError, SettingsChange, TabletHangUp, TabletLanguage,
+    TabletSettings,
+};
 pub use tablet::{Tablet, TabletId, TabletName, TabletNameError, TabletState, TabletUpdate};

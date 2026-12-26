@@ -43,11 +43,16 @@ mod sidebar;
 mod sign_in_page;
 mod stay;
 mod steps;
+mod tablet_language_choice;
 mod tablet_title;
 mod texts;
 mod unlock_help;
+mod unlock_picture;
 mod welcome_page;
 
+use family_tablet_screen::browser_language;
+
 fn main() {
+    browser_language::declare(texts::reader_language());
     dioxus::launch(app::App);
 }

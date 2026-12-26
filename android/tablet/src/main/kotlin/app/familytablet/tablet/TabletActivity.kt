@@ -9,10 +9,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
+import android.os.LocaleList
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
@@ -39,6 +41,7 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
     private val corner by lazy { CornerTouches(CORNER_DP * resources.displayMetrics.density) }
     private lateinit var addressForm: AddressForm
     private lateinit var family: FamilyScreen
+    private lateinit var languages: LocaleList
     private var page: TabletPage? = null
     private var isFamilyOutside = false
     private var isGoingOut = false
@@ -47,6 +50,7 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        languages = resources.configuration.locales
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setShowWhenLocked(true)
         setTurnScreenOn(true)
@@ -88,6 +92,14 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
         hideSystemBars()
         if (SystemClock.elapsedRealtime() > addressFormEnd) leaveAddressForm()
         handler.postDelayed(::keepLocked, LOCK_CHECK_MILLISECONDS)
+    }
+
+    /** The language only changes outside, in Android's settings. The texts and the page are read once. */
+    override fun onConfigurationChanged(configuration: Configuration) {
+        super.onConfigurationChanged(configuration)
+        // Android can also reorder this list by itself, and a new page would end a call.
+        if (page?.isInCall == true) return
+        if (resources.configuration.locales != languages) recreate()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

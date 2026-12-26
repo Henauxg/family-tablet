@@ -86,3 +86,20 @@ fn photo(id: u32, image: Asset, caption: &str) -> Option<ScreenPhoto> {
         image: image.to_string(),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use jiff::civil;
+
+    #[test]
+    fn the_demo_is_whole_in_every_language() {
+        for language in Language::ALL {
+            let texts = &ScreenTexts::of(language).sample;
+            assert_eq!(events(language, civil::date(2026, 12, 22)).len(), 4);
+            for caption in [texts.sea, texts.chalet, texts.garden, texts.birthday] {
+                assert!(Caption::try_new(caption).is_ok(), "{caption}");
+            }
+        }
+    }
+}

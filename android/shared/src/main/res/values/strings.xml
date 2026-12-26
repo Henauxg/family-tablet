@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="address_title">Votre serveur</string>
-    <string name="address_hint">famille.example</string>
-    <string name="address_label">Adresse donnée par la personne qui gère la tablette</string>
-    <string name="address_invalid">Cette adresse n’est pas valable. Exemple : famille.example</string>
-    <string name="address_silent">Aucune tablette de la famille ne répond à cette adresse.</string>
-    <string name="next">Continuer</string>
-    <string name="cancel_address">Annuler</string>
+    <string name="address_title">Your server</string>
+    <string name="address_hint">family.example</string>
+    <string name="address_label">Address given by the person who looks after the tablet</string>
+    <string name="address_invalid">This address isn’t valid. Example: family.example</string>
+    <string name="address_silent">Couldn’t find your family’s server at this address.</string>
+    <string name="next">Continue</string>
+    <string name="cancel_address">Cancel</string>
 </resources>

@@ -18,7 +18,7 @@ pub fn MessagePanel(
         .into_iter()
         .find(|contact| contact.name() == author);
     rsx! {
-        div { class: "message",
+        div { class: "message", lang: language.code(),
             h1 { "{heading}" }
             {children}
             footer {

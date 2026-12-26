@@ -6,7 +6,7 @@ use crate::device::Device;
 use crate::invitation_page::GuideBrand;
 use crate::proposed_password;
 use crate::steps::Steps;
-use crate::texts::AdminTexts;
+use crate::texts::{AdminTexts, reader_language};
 
 /// So many characters always fit in `NewPassword::MAX_BYTES`: one takes 3 bytes at most.
 const MAX_TYPED: usize = NewPassword::MAX_BYTES / 3;
@@ -26,7 +26,7 @@ pub fn InvitationPassword(
     on_dead_link: EventHandler<()>,
 ) -> Element {
     let texts = &AdminTexts::of_reader().invitation;
-    let mut proposed = use_signal(proposed_password::propose);
+    let mut proposed = use_signal(|| proposed_password::propose(reader_language()));
     // Without randomness, there is nothing to propose.
     let mut choice = use_signal(|| {
         if proposed.peek().is_some() {
@@ -94,7 +94,7 @@ pub fn InvitationPassword(
                     p { class: "proposed", "{text}" }
                     button {
                         r#type: "button",
-                        onclick: move |_| proposed.set(proposed_password::propose()),
+                        onclick: move |_| proposed.set(proposed_password::propose(reader_language())),
                         {texts.propose_another}
                     }
                     p { class: "hint",

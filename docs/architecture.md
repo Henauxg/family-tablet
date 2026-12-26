@@ -35,6 +35,27 @@ The server, the back-end, the tablet's page, calls and the two Android apps exis
 
 A message is about a day, and an hour that matters is in its text. The tablet shows it only between the two times that the family chooses.
 
+## Languages
+
+The pages and the apps are in English, French, German, Spanish and Italian. `crates/model/src/language.rs` has the list.
+
+| what | its language |
+| --- | --- |
+| the back-end | the first one of the browser's list that is supported, or English |
+| the phone app | the phone's, or the one that Android's settings give the app |
+| the tablet's page | the one that the family chooses under **Settings** in the back-end. With "Automatic", and before the tablet is connected: the same as the app's own screens, or the browser's |
+| the tablet app's own screens | the tablet's, or the one that Android's settings give the app |
+
+The tablet reports the language that it shows, so that the back-end's preview uses the same one.
+
+**The texts** are in one file per language:
+
+- the tablet's texts, and how each language writes dates and times: `crates/screen/src/texts/`
+- the back-end's texts: `crates/admin/src/texts/`
+- the Android apps' texts: `strings.xml`, in the `values` folders of `android/`, with English in `values/`
+
+A text missing from a Rust file stops the build. One missing from an Android file fails `just check-phone-app`. In the Rust files, a text that takes a value, such as a name or a date, is a function, because the order of the words differs from one language to another. The Android files use placeholders, such as `%1$s`.
+
 ## Security
 
 The server holds family messages and photos. Everything but the empty pages needs access:
@@ -55,9 +76,9 @@ The server speaks plain HTTP: a reverse proxy in front of it must provide HTTPS 
 
 ## Invitations
 
-The person opens the link, chooses a password, and is signed in. The page proposes a password: five words out of 7,776 and two digits, drawn in the browser, which is about 71 bits. The list of words is public, and the strength is in the draw. For a member who forgot theirs, the same link changes the password. The old one works until then, and the other sessions end with it.
+The person opens the link, chooses a password, and is signed in. The page proposes a password: five words out of 7,776 and two digits, drawn in the browser, which is about 71 bits. The words are French on a page in French, and English in the other languages. Both lists are public, and the strength is in the draw. For a member who forgot theirs, the same link changes the password. The old one works until then, and the other sessions end with it.
 
-On an Android phone, the page then gives the app. The server adds its address and the sign-in code to each copy, so Android's **Ouvrir** button, at the end of the installation, opens an app that knows both. They are beside the app's signature (`crates/server/src/apk.rs`), in a place that the signature does not cover, so the server needs no key. An update is the file without them, and the copy also holds that file's hash, to compare. The app asks for its permissions one at a time, and rings once as a trial: the server sends this ring through Firebase, as for a call, 10 seconds after the app asks. An iPhone or a computer has no app, so the page says that calls ring only while it is open.
+On an Android phone, the page then gives the app. The server adds its address and the sign-in code to each copy, so Android's **Open** button, at the end of the installation, opens an app that knows both. They are beside the app's signature (`crates/server/src/apk.rs`), in a place that the signature does not cover, so the server needs no key. An update is the file without them, and the copy also holds that file's hash, to compare. The app asks for its permissions one at a time, and rings once as a trial: the server sends this ring through Firebase, as for a call, 10 seconds after the app asks. An iPhone or a computer has no app, so the page says that calls ring only while it is open.
 
 The link starts with the server's public address, a setting that nothing else needs.
 
@@ -93,11 +114,11 @@ Each contact has a family member's account. The tablet calls, and the family ans
 2. The account's phones and open back-end pages ring, for 45 seconds at most. The first one to answer gets the call, and the others stop.
 3. Through the server, the two pages exchange what WebRTC needs to connect. The sound then goes from one to the other, encrypted, and the server neither carries nor records it.
    When they cannot reach each other, it goes through the relay, still encrypted. The server gives both pages a password for it as the call is answered, which ends after 3 hours. It makes 40 a day at most, because the relay is billed past its free allowance.
-4. When either page closes its socket, the call ends. Once the family has answered, the tablet shows no button for it, so that a touch by mistake does not end the call. **Réglages** can give the button back, also during a call. The call also ends by itself when the connection is lost.
+4. When either page closes its socket, the call ends. Once the family has answered, the tablet shows no button for it, so that a touch by mistake does not end the call. The back-end's **Settings** can give the button back, also during a call. The call also ends by itself when the connection is lost.
 
 The calls that ring are only in the server's memory: a restart ends them.
 
-**The picture** goes from the tablet to the family only. Each call starts without it, and the family turns it on and off with a button. The tablet's screen says "Marie te voit" while the camera is on. Android asks for the microphone and the camera at the first setup, or the browser does as the tablet is connected. During a call, a camera that is not allowed stays off, so that no question appears in front of the tablet's user.
+**The picture** goes from the tablet to the family only. Each call starts without it, and the family turns it on and off with a button. The tablet's screen says "Marie can see you" while the camera is on. Android asks for the microphone and the camera at the first setup, or the browser does as the tablet is connected. During a call, a camera that is not allowed stays off, so that no question appears in front of the tablet's user.
 
 **On a phone,** the server sends an urgent message through Firebase, with the numbers of the call and of the tablet, and no name. The app rings, over the lock screen when the phone is locked. It then opens the back-end at `/?appel=<number>`, a page that answers this call and shows nothing else.
 The app is the same for every family: it asks for the server's address, and the server gives it the Firebase project. Firebase forgets a message after 45 seconds, so that a phone never rings for a call that is over.
@@ -105,7 +126,7 @@ While the app is in front, its page rings and the phone does not.
 
 **The app's updates** come from the family's server, because the app is not on the Play Store. Once a day, the app compares its own file with the server's, and installs the new one. Android takes it only when the same key signed both.
 
-**The apps' versions.** Both apps name their version in the `User-Agent` of each request. The server keeps the last one of each phone and tablet, and when each phone last spoke to it, to within ten minutes. **Réglages** lists the devices under **Avancé**, and says which apps are up to date: those of the server's own version, or a later one. The daily search for an update counts too, so the list is right even when nobody opens the app. A phone app that gives no version is older than 0.2.2. A phone that is in use but still behind five days after the date of the server's app file needs someone to update it, and the list says how. One that has been silent for two days can be removed there, which signs it out. The server refuses to remove a phone in use.
+**The apps' versions.** Both apps name their version in the `User-Agent` of each request. The server keeps the last one of each phone and tablet, and when each phone last spoke to it, to within ten minutes. The back-end lists the devices under **Settings**, then **Advanced**, and says which apps are up to date: those of the server's own version, or a later one. The daily search for an update counts too, so the list is right even when nobody opens the app. A phone app that gives no version is older than 0.2.2. A phone that is in use but still behind five days after the date of the server's app file needs someone to update it, and the list says how. One that has been silent for two days can be removed there, which signs it out. The server refuses to remove a phone in use.
 
 The server can refuse the phone apps before a given version (`crates/server/src/app.rs`). It refuses none today. A refused app gets the status 426 everywhere, except to download the update and to sign out, and shows a button that updates it. An app from before that button shows how to update from the browser. The tablet's app is never refused, since someone must come with a computer to update it.
 
@@ -115,7 +136,7 @@ The server can refuse the phone apps before a given version (`crates/server/src/
 
 ## Calls at night
 
-The night screen keeps dim call buttons. They are on by default, and "Réglages" in the back-end turns them off.
+The night screen keeps dim call buttons. They are on by default, and "Settings" in the back-end turns them off.
 
 ## Test first
 

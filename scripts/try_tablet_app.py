@@ -93,6 +93,21 @@ class Key(Enum):
     ASSISTANT = 219
 
 
+class CallButton(Enum):
+    """The back-end's buttons during a call, by their CSS: their words follow the browser."""
+
+    ANSWER = "button.answer"
+    SEE = "button:not([class]):enabled"
+    HANG_UP = "button.hang-up"
+
+
+class HangUp(Enum):
+    """Whether the tablet has a button to end an answered call, as the server names it."""
+
+    ALLOWED = "Allowed"
+    HIDDEN = "Hidden"
+
+
 @dataclass(frozen=True)
 class Size:
     width: int
@@ -472,13 +487,10 @@ class Browser:
     def ask(self, script: str) -> object:
         return ask_page(self.port, self.server.host, script)
 
-    def press(self, button: str) -> None:
-        script = (
-            "[...document.querySelectorAll('.call-card button')]"
-            f".filter(b => b.textContent.trim() === {json.dumps(button)})"
-            ".map(b => b.click()).length"
-        )
-        wait_for(f"the back-end's button « {button} »", lambda: self.ask(script))
+    def press(self, button: CallButton) -> None:
+        found = f"document.querySelector({json.dumps('.call-card ' + button.value)})"
+        script = f"{found}?.click(), !!{found}"
+        wait_for(f"the back-end's button to {button.name.lower()}", lambda: self.ask(script))
 
 
 @dataclass(frozen=True)
@@ -1076,7 +1088,7 @@ class Trial:
         self.leave_and_come_back()
         self.check_kept("the page is the same after the way out")
 
-    def leave_and_come_back(self) -> None:
+    def leave_and_come_back(self, outside: Callable[[], object] = lambda: None) -> None:
         device = self.device
 
         def is_outside() -> bool:
@@ -1089,8 +1101,32 @@ class Trial:
         # Android's lock screen could come over them.
         time.sleep(4)
         self.check("and they stay", is_right=is_outside(), detail=device.front())
+        outside()
         device.press(Key.HOME)
         self.check_soon("the home button locks the tablet again", device.is_kept)
+
+    def try_language(self) -> None:
+        """The family changes it in Android's settings."""
+        device = self.device
+
+        def choose(tag: str) -> str:
+            return device.shell(f"cmd locale set-app-locales {APP} --user 0 --locales '{tag}'")
+
+        def page_language() -> str:
+            return str(device.page("document.querySelector('.tablet').lang"))
+
+        first = wait_for("the page says its language", page_language)
+        self.leave_and_come_back(lambda: choose("de"))
+        self.check_soon("the page follows the language", lambda: page_language() == "de")
+        self.open_family_screen()
+        text = device.view("back_to_tablet").text
+        self.check(
+            "and so do the app's own screens", is_right=text == "Zurück zum Tablet", detail=text
+        )
+        device.touch("back_to_tablet")
+        self.leave_and_come_back(lambda: choose(""))
+        self.check_soon("the first language comes back", lambda: page_language() == first)
+        self.check_soon("the page shows", self.has_contact)
 
     def try_address_form(self) -> None:
         device = self.device
@@ -1109,6 +1145,7 @@ class Trial:
     def try_calls(self) -> None:
         device = self.device
         self.mark_page()
+        self.show_french()
         device.turn_down()
         wait_for("the volume is low", lambda: device.volumes() == [1, 1])
         self.call()
@@ -1128,16 +1165,16 @@ class Trial:
         browser = Browser(program, self.server)
         with browser.running():
             self.call()
-            browser.press("Répondre")
+            browser.press(CallButton.ANSWER)
             self.check_soon("the call is answered", lambda: "Tu parles avec" in self.title(), 60)
             has_button = "!!document.querySelector('.call .end')"
             is_hidden = not device.page(has_button)
             self.check("the tablet has no button to hang up", is_right=is_hidden)
-            self.allow_hang_up("Allowed")
+            self.choose_hang_up(HangUp.ALLOWED)
             self.check_soon("the family can give it one", lambda: device.page(has_button))
-            self.allow_hang_up("Hidden")
+            self.choose_hang_up(HangUp.HIDDEN)
             self.check_soon("and take it back", lambda: not device.page(has_button))
-            browser.press("Voir la personne")
+            browser.press(CallButton.SEE)
             width = "document.querySelector('.call-card video')?.videoWidth > 0"
             self.check_soon("the family sees the tablet's camera", lambda: browser.ask(width), 60)
             self.check_volume_buttons()
@@ -1153,13 +1190,20 @@ class Trial:
 
             before = wait_for("the picture shows", seconds_shown)
             self.check_soon("the picture still moves", lambda: seconds_shown() > before)
-            browser.press("Raccrocher")
+            browser.press(CallButton.HANG_UP)
             self.check_soon("the page comes back after the call", self.has_contact)
 
-    def allow_hang_up(self, choice: str) -> None:
+    def choose_hang_up(self, choice: HangUp) -> None:
+        self.change_settings({"tablet_hang_up": choice.value})
+
+    def show_french(self) -> None:
+        """The titles that `try_calls` reads are in French."""
+        self.change_settings({"language": {"Fixed": "French"}})
+
+    def change_settings(self, changes: Mapping[str, object]) -> None:
         match read_json(self.server.ask("GET", "/api/settings")):
             case dict(settings):
-                self.server.ask("PUT", "/api/settings", {**settings, "tablet_hang_up": choice})
+                self.server.ask("PUT", "/api/settings", {**settings, **changes})
             case _:
                 raise TrialError("the server gives no settings")
 
@@ -1246,6 +1290,7 @@ STEPS: Mapping[str, Callable[[Trial], None]] = {
     "gestures": Trial.try_gestures,
     "buttons": Trial.try_buttons,
     "way-out": Trial.try_way_out,
+    "language": Trial.try_language,
     "address-form": Trial.try_address_form,
     "calls": Trial.try_calls,
     "proxy-error": Trial.try_proxy_error,

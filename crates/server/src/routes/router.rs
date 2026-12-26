@@ -130,9 +130,9 @@ mod tests {
     use family_tablet_model::{
         AddressKind, AppVersion, CallEnding, CallMessage, CallRoute, CallSignal, CallUpdate,
         Contact, ContactId, Event, FamilyPhone, FirebaseOptions, IncomingCall, Invitation,
-        InvitedContact, LiveTablet, MAX_CONTACTS, Member, NightCalls, PairingCode, PastCall,
-        PhoneApp, Photo, RouteReport, RouteTransport, SignInCode, Tablet, TabletHangUp,
-        TabletReport, TabletState, TabletStatus, Welcome,
+        InvitedContact, Language, LiveTablet, MAX_CONTACTS, Member, NightCalls, PairingCode,
+        PastCall, PhoneApp, Photo, RouteReport, RouteTransport, SignInCode, Tablet, TabletHangUp,
+        TabletLanguage, TabletReport, TabletState, TabletStatus, Welcome,
     };
     use futures_util::{SinkExt, StreamExt};
     use image::{ImageFormat, RgbImage};
@@ -1330,6 +1330,17 @@ mod tests {
             .await;
         let state: TabletState = server.json(paths::TABLET_STATE, &tablet).await;
         assert_eq!(state.settings.tablet_hang_up, TabletHangUp::Allowed);
+
+        // A page opened before the languages does not give one.
+        let german = SETTINGS.replace('}', r#","language":{"Fixed":"German"}}"#);
+        for sent in [german.as_str(), SETTINGS] {
+            server
+                .status(Method::PUT, paths::SETTINGS, &member, sent)
+                .await;
+            let state: TabletState = server.json(paths::TABLET_STATE, &tablet).await;
+            let language = TabletLanguage::Fixed(Language::German);
+            assert_eq!(state.settings.language, language);
+        }
 
         let invalid = SETTINGS.replace("60", "0");
         let status = server

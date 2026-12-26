@@ -13,5 +13,6 @@ Read [README.md](README.md) for what the project does. [docs/architecture.md](do
 - After a change to `android/`, run `just check-phone-app`. After one to the tablet's app, also run `just try-tablet-app`, when the computer has the memory.
 - The pages run under a strict content policy (`crates/server/src/security_headers.rs`): no inline script, and nothing from another site.
 - `docs/standards/`, `rustfmt.toml` and the skills in `.claude/skills/` are copies from [dev-standards](https://github.com/Henauxg/dev-standards). Make a change there first, then run `just update-standard`, which needs Python 3.11 or later.
-- The tablet's interface is in French, in large text, and never needs a physical button.
+- The tablet's interface is in large text, and never needs a physical button.
+- Put each text that a page or an Android app shows in the texts files: `crates/screen/src/texts/`, `crates/admin/src/texts/` and the `strings.xml` files of `android/`. Write it in all five languages, and keep the tone that each file already has. [docs/architecture.md](docs/architecture.md#languages) says more.
 - No phone numbers, addresses or family photos go in this repository either.

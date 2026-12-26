@@ -5,8 +5,8 @@ use family_tablet_model::{
     ContactId, ContactName, ContactNameError, DisplayPeriod, DisplayPeriodError, Event, EventDraft,
     EventId, EventText, EventTextError, FaceVersion, FamilyPhone, Invitation, InvitedContact,
     MAX_CONTACTS, Member, MemberId, NightCalls, PastCall, PhoneId, Photo, PhotoId, PhotoInterval,
-    PhotoIntervalError, Tablet, TabletHangUp, TabletId, TabletName, TabletNameError, TabletReport,
-    TabletSettings, Welcome,
+    PhotoIntervalError, SettingsChange, Tablet, TabletHangUp, TabletId, TabletLanguage, TabletName,
+    TabletNameError, TabletReport, TabletSettings, Welcome,
 };
 use jiff::{SignedDuration, Timestamp, civil};
 use jiff_sqlx::{Date, DateTime, ToSqlx};
@@ -101,6 +101,8 @@ pub enum StoreError {
     AppVersion(#[from] AppVersionError),
     #[error("the database holds a bad call: {0}")]
     CallEnding(String),
+    #[error("the database holds an unknown language: {0}")]
+    Language(String),
     #[error("a report cannot be written: {0}")]
     Report(#[from] serde_json::Error),
 }
@@ -1077,7 +1079,7 @@ impl Store {
     pub async fn settings(&self) -> Result<TabletSettings, StoreError> {
         let row = sqlx::query!(
             r#"SELECT photo_interval_seconds, night_calls AS "night_calls: bool",
-                      tablet_hang_up AS "tablet_hang_up: bool"
+                      tablet_hang_up AS "tablet_hang_up: bool", language
                FROM settings"#
         )
         .fetch_one(&self.pool)
@@ -1095,19 +1097,24 @@ impl Store {
             } else {
                 TabletHangUp::Hidden
             },
+            language: TabletLanguage::from_code(&row.language)
+                .ok_or(StoreError::Language(row.language))?,
         })
     }
 
-    pub async fn set_settings(&self, settings: TabletSettings) -> Result<(), StoreError> {
+    pub async fn set_settings(&self, settings: SettingsChange) -> Result<(), StoreError> {
         let seconds = settings.photo_interval.seconds();
         let night_calls = settings.night_calls == NightCalls::Allowed;
         let tablet_hang_up = settings.tablet_hang_up == TabletHangUp::Allowed;
+        let language = settings.language.map(TabletLanguage::code);
         sqlx::query!(
             "UPDATE settings
-             SET photo_interval_seconds = $1, night_calls = $2, tablet_hang_up = $3",
+             SET photo_interval_seconds = $1, night_calls = $2, tablet_hang_up = $3,
+                 language = coalesce($4, language)",
             seconds,
             night_calls,
-            tablet_hang_up
+            tablet_hang_up,
+            language
         )
         .execute(&self.pool)
         .await?;
@@ -1137,6 +1144,7 @@ fn last_contact(seconds: Option<i64>) -> Result<Option<Timestamp>, StoreError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use family_tablet_model::Language;
     use tempfile::TempDir;
 
     fn draft(
@@ -1169,6 +1177,48 @@ mod tests {
             store.set_phone_contact(&session, sent, now).await.unwrap();
             let stored = store.session(&session, now).await.unwrap().unwrap();
             assert_eq!(stored.app_version, version);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_server_with_members_keeps_a_tablet_in_french() {
+        for (members, language) in [
+            (vec![], TabletLanguage::Automatic),
+            (vec!["Marie"], TabletLanguage::Fixed(Language::French)),
+        ] {
+            let folder = TempDir::new().unwrap();
+            let path = folder.path().join("family-tablet.db");
+            let store = Store::open(&path).await.unwrap();
+            for member in members {
+                store.add_member(member, "hash").await.unwrap();
+            }
+            // The database as the versions before this migration left it.
+            sqlx::raw_sql(
+                "DELETE FROM _sqlx_migrations WHERE version = 14;
+                 ALTER TABLE settings DROP COLUMN language;",
+            )
+            .execute(&store.pool)
+            .await
+            .unwrap();
+            store.pool.close().await;
+
+            let store = Store::open(&path).await.unwrap();
+            assert_eq!(store.settings().await.unwrap().language, language);
+        }
+    }
+
+    #[tokio::test]
+    async fn every_language_is_kept() {
+        let folder = TempDir::new().unwrap();
+        let store = Store::open(&folder.path().join("test.db")).await.unwrap();
+        let languages = Language::ALL.map(TabletLanguage::Fixed);
+        for language in languages.into_iter().chain([TabletLanguage::Automatic]) {
+            let settings = TabletSettings {
+                language,
+                ..TabletSettings::default()
+            };
+            store.set_settings(settings.into()).await.unwrap();
+            assert_eq!(store.settings().await.unwrap(), settings);
         }
     }
 

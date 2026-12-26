@@ -3,9 +3,9 @@ use std::collections::HashSet;
 use dioxus::core::Task;
 use dioxus::prelude::*;
 use family_tablet_call::{CallEvent, Ending};
-use family_tablet_model::{CallPhase, Language, TabletReport};
+use family_tablet_model::{CallPhase, TabletReport};
 use family_tablet_screen::{
-    Call, Contact, Schedule, ScreenTexts, TabletScreen, local_time, sample,
+    Call, Contact, Schedule, ScreenTexts, TabletScreen, browser_language, local_time, sample,
 };
 use gloo_timers::future::TimeoutFuture;
 use jiff::SignedDuration;
@@ -18,7 +18,6 @@ use crate::pairing_form::PairingForm;
 use crate::{connection, photo_cache, saved_state};
 
 const STYLE: Asset = asset!("/assets/page.css");
-const LANGUAGE: Language = Language::French;
 const TICK_MILLISECONDS: u32 = 1_000;
 /// How long the screen says why a call ended.
 const ENDING_MILLISECONDS: u32 = 10_000;
@@ -37,7 +36,8 @@ pub fn App() -> Element {
 
 #[component]
 fn Demo() -> Element {
-    let schedule = use_hook(|| sample::schedule(LANGUAGE, local_time::now().date()));
+    let schedule =
+        use_hook(|| sample::schedule(browser_language::current(), local_time::now().date()));
     rsx! { LiveScreen {
         schedule,
         line: Line::Simulated(page_parameters::answer()),
@@ -47,7 +47,8 @@ fn Demo() -> Element {
 
 #[component]
 fn FamilyTablet() -> Element {
-    let texts = ScreenTexts::of(LANGUAGE);
+    let own = use_hook(browser_language::current);
+    let texts = ScreenTexts::of(own);
     let mut connection = use_signal(|| match saved_state::load() {
         Some(state) => Connection::Paired(state),
         None => Connection::Starting,
@@ -67,7 +68,7 @@ fn FamilyTablet() -> Element {
         Connection::Starting => rsx! { p { class: "notice", {texts.pairing.connecting} } },
         Connection::Unpaired => rsx! {
             PairingForm {
-                language: LANGUAGE,
+                language: own,
                 on_paired: move |()| {
                     connection.set(Connection::Starting);
                     follow.restart();
@@ -75,7 +76,7 @@ fn FamilyTablet() -> Element {
             }
         },
         Connection::Paired(state) => {
-            let schedule = Schedule::from_state(state, LANGUAGE);
+            let schedule = Schedule::from_state(state, own);
             rsx! {
                 LiveScreen {
                     schedule,

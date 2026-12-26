@@ -133,12 +133,12 @@ The server's log and Twilio's [error log](https://console.twilio.com/us1/monitor
 
 | sign | cause |
 | --- | --- |
-| "L'appel ne marche pas" at once | the microphone is refused, or the key, its secret or the Account SID is wrong (error 20101) |
+| "The call didn't work" at once | the microphone is refused, or the key, its secret or the Account SID is wrong (error 20101) |
 | the server logs "Twilio did not sign it" | the Auth Token is wrong, or `FAMILY_TABLET_PUBLIC_URL` is not exactly the address in the application |
 | Twilio's error 11200 | Twilio cannot reach the server: check the address of step 6 |
 | Twilio's error 21215 or 13227 | the country is not allowed: step 3 |
-| "… ne répond pas" at once | the operator refused the call: check the caller ID of step 4 |
+| "… isn't answering" at once | the operator refused the call: check the caller ID of step 4 |
 
 #### If a secret leaks
 
-In the console, delete the API key, and create a new Auth Token. Then do step 7 again. A stolen tablet is removed under "Tablettes" in the back-end, and can then no longer call.
+In the console, delete the API key, and create a new Auth Token. Then do step 7 again. A stolen tablet is removed with **Disconnect**, under **Settings** in the back-end, and can then no longer call.

@@ -3,8 +3,8 @@
 use jiff::civil::{Date, DateTime, Time, Weekday};
 
 use crate::day_part::DayPart;
-use crate::texts::capitalized;
 use crate::texts::screen_texts::{CallTexts, PairingTexts, SampleTexts, ScreenTexts};
+use crate::texts::{self, capitalized};
 
 pub(super) static TEXTS: ScreenTexts = ScreenTexts {
     part_of_day: |part| match part {
@@ -16,7 +16,7 @@ pub(super) static TEXTS: ScreenTexts = ScreenTexts {
     date: weekday_and_day,
     relative_day,
     unbroken,
-    message_from: |author| format!("Message de {author}"),
+    message_from: |author| format!("Message {}", of(author)),
     call: CallTexts {
         start: "Appeler",
         ringing: |name| format!("J’appelle {name}…"),
@@ -157,23 +157,12 @@ pub fn of(name: &str) -> String {
 
 /// `text` with the spaces of `15 h` and `Bonjour !` made unbreakable, so no line starts with the rest.
 pub fn unbroken(text: &str) -> String {
-    let mut result = String::with_capacity(text.len());
-    let mut words = text.split(' ').peekable();
-    while let Some(word) = words.next() {
-        result.push_str(word);
-        if let Some(next) = words.peek() {
-            let is_hour = word.ends_with(|letter: char| letter.is_ascii_digit())
-                && next.trim_end_matches(['.', ',', '!', '?']) == "h";
-            let is_minute = word == "h" && next.starts_with(|letter: char| letter.is_ascii_digit());
-            let is_mark = next.starts_with(['!', '?', ':', ';', '»']) || word.ends_with('«');
-            result.push(if is_hour || is_minute || is_mark {
-                '\u{a0}'
-            } else {
-                ' '
-            });
-        }
-    }
-    result
+    texts::unbroken(text, |word, next| {
+        let is_hour = texts::is_quantity(word, next, &["h"]);
+        let is_minute = word == "h" && next.starts_with(|letter: char| letter.is_ascii_digit());
+        let is_mark = next.starts_with(['!', '?', ':', ';', '»']) || word.ends_with('«');
+        is_hour || is_minute || is_mark
+    })
 }
 
 #[cfg(test)]

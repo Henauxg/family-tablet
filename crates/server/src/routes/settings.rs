@@ -1,7 +1,7 @@
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use family_tablet_model::TabletSettings;
+use family_tablet_model::{SettingsChange, TabletSettings};
 
 use crate::access::SignedInMember;
 use crate::api_error::ApiError;
@@ -17,7 +17,7 @@ pub async fn show(
 pub async fn update(
     State(app): State<App>,
     _member: SignedInMember,
-    Json(settings): Json<TabletSettings>,
+    Json(settings): Json<SettingsChange>,
 ) -> Result<StatusCode, ApiError> {
     app.store.set_settings(settings).await?;
     app.changes.send_replace(());

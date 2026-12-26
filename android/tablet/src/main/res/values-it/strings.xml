@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="waiting_title">Il tablet si sta collegando…</string>
+    <string name="waiting_text">Non devi fare niente. L’ora e i messaggi tornano da soli.</string>
+
+    <string name="family_title">Riservato alla famiglia</string>
+    <string name="family_text">Questa schermata si chiude da sola dopo un minuto.</string>
+    <string name="back_to_tablet">Torna al tablet</string>
+    <string name="family_question">Per configurare il tablet, scrivi la parola «famiglia»:</string>
+    <string name="android_settings">Apri le impostazioni di Android</string>
+    <string name="allow_microphone_and_camera">Consenti microfono e fotocamera</string>
+    <string name="choose_home">Scegli «Family Screen» come schermata Home</string>
+    <string name="change_address">Cambia l’indirizzo del server</string>
+    <string name="remove_lock">Rimuovi il blocco</string>
+    <string name="remove_lock_text">Chiunque potrà uscire da questa schermata. Per bloccarla di nuovo servono un computer e un tablet senza account Google.</string>
+    <string name="cancel">Annulla</string>
+</resources>

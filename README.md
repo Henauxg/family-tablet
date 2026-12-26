@@ -1,6 +1,6 @@
 # Family tablet
 
-Family tablet turns a tablet into an always-on screen for a grandparent. It shows a large clock, the date, the part of the day, family photos and messages. Touching a contact's face calls them. There are no menus or passwords to deal with, and the interface is in French.
+Family tablet turns a tablet into an always-on screen for a grandparent. It shows a large clock, the date, the part of the day, family photos and messages. Touching a contact's face calls them. There are no menus or passwords to deal with.
 
 The family manages the tablet from a website, the **back-end**, where they can:
 
@@ -10,6 +10,8 @@ The family manages the tablet from a website, the **back-end**, where they can:
 - see the tablet's screen live, and the calls it made
 
 There are also two **Android apps**. **Family Desk**, for the family's phones, opens the back-end and rings when the tablet calls. **Family Screen** keeps the tablet on its page.
+
+The pages and the apps are in **English, French, German, Spanish and Italian**. The family chooses the tablet's language. The back-end and Family Desk follow the language of the browser or the phone.
 
 More documentation:
 
@@ -53,7 +55,7 @@ just run
 ```
 
 - The back-end is at http://localhost:3000, and the tablet page is at http://localhost:3000/tablette.
-- To connect a tablet, open the tablet page on it, or [the tablet app](docs/tablet.md), and type the code shown in the back-end under "Réglages".
+- To connect a tablet, open the tablet page on it, or [the tablet app](docs/tablet.md), and type the code shown in the back-end under "Settings".
 - `just invite <name>` prints a link that lets someone choose their own password. Add `--contact` to let the tablet call them. It needs `FAMILY_TABLET_PUBLIC_URL`: see [docs/hosting.md](docs/hosting.md#invite-the-family).
 - `just set-password <name>` and `just remove-member <name>` also manage accounts.
 - http://localhost:3000/tablette?demo shows made-up data and needs no connected tablet. Add `&heure=14:05` to change the time of day, or `&reponse=non` to simulate unanswered calls. An answered one ends by itself after a minute and a half.
@@ -97,3 +99,5 @@ Licensed under either of these, at your option:
 - [Apache License, Version 2.0](LICENSE-APACHE)
 
 The coding standards in `docs/standards` and the skills in `.claude/skills` come from [dev-standards](https://github.com/Henauxg/dev-standards), and have their own licenses, in their folders.
+
+The English words of the proposed passwords (`crates/admin/src/proposed_password_words_english.txt`) are the [large list](https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt) of the Electronic Frontier Foundation, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

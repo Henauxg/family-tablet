@@ -2,7 +2,7 @@ use family_tablet_model::Language;
 use jiff::civil::Date;
 
 use crate::day_part::DayPart;
-use crate::texts::french;
+use crate::texts::{english, french, german, italian, spanish};
 
 /// Every text of the tablet, in one language. Its user reads them, except for `pairing`.
 ///
@@ -75,7 +75,11 @@ pub struct SampleTexts {
 impl ScreenTexts {
     pub fn of(language: Language) -> &'static Self {
         match language {
+            Language::English => &english::TEXTS,
             Language::French => &french::TEXTS,
+            Language::German => &german::TEXTS,
+            Language::Spanish => &spanish::TEXTS,
+            Language::Italian => &italian::TEXTS,
         }
     }
 }

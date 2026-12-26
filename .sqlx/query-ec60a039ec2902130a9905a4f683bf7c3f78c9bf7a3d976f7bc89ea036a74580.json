@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT photo_interval_seconds, night_calls AS \"night_calls: bool\",\n                      tablet_hang_up AS \"tablet_hang_up: bool\"\n               FROM settings",
+  "query": "SELECT photo_interval_seconds, night_calls AS \"night_calls: bool\",\n                      tablet_hang_up AS \"tablet_hang_up: bool\", language\n               FROM settings",
   "describe": {
     "columns": [
       {
@@ -35,6 +35,17 @@
             "name": "tablet_hang_up"
           }
         }
+      },
+      {
+        "name": "language",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "settings",
+            "name": "language"
+          }
+        }
       }
     ],
     "parameters": {
@@ -43,8 +54,9 @@
     "nullable": [
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "c392ca008d9cca80fea9846a0b4fb52982c1fd64d9f4f43759df2de946d2b491"
+  "hash": "ec60a039ec2902130a9905a4f683bf7c3f78c9bf7a3d976f7bc89ea036a74580"
 }

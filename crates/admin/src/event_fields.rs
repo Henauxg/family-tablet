@@ -451,4 +451,48 @@ mod tests {
         assert_eq!(Phase::at(on(22, 23, 2), display), Phase::Later);
         assert_eq!(Phase::at(on(23, 9, 0), display), Phase::Over);
     }
+
+    #[test]
+    fn the_sentence_reads_well_in_the_other_languages() {
+        let sentence = |language: Language, start: DateTime, end: DateTime| {
+            let display = DisplayPeriod::try_new(start, end).unwrap();
+            let texts = &AdminTexts::of(language).events;
+            display_sentence(texts, on(22, 13, 20), display).replace('\u{a0}', " ")
+        };
+        let (start, end) = (on(23, 10, 0), on(23, 22, 0));
+        assert_eq!(
+            sentence(Language::English, start, end),
+            "Will show from Wednesday 23 December at 10 am until 10 pm."
+        );
+        assert_eq!(
+            sentence(Language::German, start, end),
+            "Wird von Mittwoch, 23. Dezember, 10 Uhr bis 22 Uhr angezeigt."
+        );
+        assert_eq!(
+            sentence(Language::Spanish, start, end),
+            "Se mostrará desde el miércoles 23 de diciembre a las 10:00 hasta las 22:00."
+        );
+        assert_eq!(
+            sentence(Language::Italian, start, end),
+            "Sarà sullo schermo dalle 10:00 di mercoledì 23 dicembre fino alle 22:00."
+        );
+        assert_eq!(
+            sentence(Language::Italian, on(22, 13, 0), end),
+            "Sarà sullo schermo da subito, fino alle 22:00 di mercoledì 23 dicembre."
+        );
+    }
+
+    #[test]
+    fn an_italian_title_has_the_article_of_its_day() {
+        let title = |day, lasts| ShownTitle {
+            text: "Oggi".to_owned(),
+            first_day: civil::date(2026, 12, day),
+            lasts,
+        };
+        let texts = &AdminTexts::of(Language::Italian).events;
+        assert_eq!(
+            (texts.titles)(&[title(7, false), title(8, false), title(11, true)]),
+            "Titolo: «Oggi» il 7 dicembre, poi «Oggi» l’8 dicembre, poi «Oggi» dall’11 dicembre."
+        );
+    }
 }

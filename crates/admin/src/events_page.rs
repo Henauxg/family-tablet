@@ -5,8 +5,9 @@ use crate::api;
 use crate::event_fields::Phase;
 use crate::event_form::EventForm;
 use crate::event_list::EventList;
+use crate::live_tablets::use_live_tablets;
 use crate::saved_events::use_saved_events;
-use crate::texts::AdminTexts;
+use crate::texts::{AdminTexts, reader_language};
 
 /// Writes the messages. `edited` is the one to change, which another page can choose.
 #[component]
@@ -21,6 +22,9 @@ pub fn EventsPage(member: Member, mut edited: Signal<Option<Event>>) -> Element 
         .into_iter()
         .map(ContactCard::from)
         .collect();
+
+    let live = use_live_tablets();
+    let tablet_language = use_memo(move || live.language().unwrap_or_else(reader_language));
 
     let mut open_form = move |event: Option<Event>| {
         edited.set(event);
@@ -40,6 +44,7 @@ pub fn EventsPage(member: Member, mut edited: Signal<Option<Event>>) -> Element 
                     edited: edited(),
                     member: member.clone(),
                     contacts: contacts.clone(),
+                    tablet_language: tablet_language(),
                     on_done: move |()| async move {
                         open_form(None);
                         saved.load().await;

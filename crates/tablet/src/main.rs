@@ -8,6 +8,9 @@ mod pairing_form;
 mod photo_cache;
 mod saved_state;
 
+use family_tablet_screen::browser_language;
+
 fn main() {
+    browser_language::declare(browser_language::current());
     dioxus::launch(app::App);
 }

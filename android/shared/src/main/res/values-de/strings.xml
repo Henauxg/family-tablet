@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="address_title">Ihr Server</string>
+    <string name="address_hint">familie.example</string>
+    <string name="address_label">Die Adresse bekommen Sie von der Person, die das Tablet verwaltet.</string>
+    <string name="address_invalid">Diese Adresse ist nicht gültig. Beispiel: familie.example</string>
+    <string name="address_silent">Unter dieser Adresse wurde der Server Ihrer Familie nicht gefunden.</string>
+    <string name="next">Weiter</string>
+    <string name="cancel_address">Abbrechen</string>
+</resources>

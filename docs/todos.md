@@ -43,11 +43,3 @@ Before the repository becomes public, look through its history and its releases 
 ## Let GitHub try the tablet's app on emulators
 
 Also once this repository is public, and only when someone starts it: a GitHub Actions workflow that runs `just try-tablet-app` on a Linux machine, and keeps its `failures` folder. A real tablet stays needed for the sound and for what its maker changed.
-
-## Offer other languages than French
-
-The tablet, the back-end and both Android apps speak French only, and their texts are in the code. To settle first:
-
-- **Who chooses:** the family chooses the tablet's language in the back-end. The back-end and the phone app follow the browser or the phone.
-- **Where the texts go:** one file per language, checked as the code compiles, so that no text is missing in one of them.
-- **More than words:** the dates and the parts of the day (`crates/screen/src/texts/french.rs`), the word that opens the way out of the tablet's app, and the length of each text on a screen in large letters.

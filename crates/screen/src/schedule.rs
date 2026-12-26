@@ -52,9 +52,10 @@ pub enum Panel<'schedule> {
 }
 
 impl Schedule {
-    pub fn from_state(state: TabletState, language: Language) -> Self {
+    /// `own` is the language of the tablet itself.
+    pub fn from_state(state: TabletState, own: Language) -> Self {
         Self {
-            language,
+            language: state.settings.language.on_tablet(own),
             contacts: state.contacts.into_iter().map(Contact::from).collect(),
             events: state.events,
             photos: state.photos.into_iter().map(ScreenPhoto::from).collect(),
@@ -65,9 +66,9 @@ impl Schedule {
     }
 
     /// Only what was on the screen that `report` tells of, so at its time it shows the same.
-    pub fn from_report(report: &TabletReport, language: Language) -> Self {
+    pub fn from_report(report: &TabletReport) -> Self {
         Self {
-            language,
+            language: report.language,
             contacts: report.contacts.iter().cloned().map(Contact::from).collect(),
             events: report.message.clone().into_iter().collect(),
             photos: report
@@ -94,6 +95,7 @@ impl Schedule {
             Panel::Empty => (None, None),
         };
         TabletReport {
+            language: self.language,
             time: now,
             message,
             photo,
@@ -136,7 +138,7 @@ fn turn<T>(items: &[T], interval: Duration, now: DateTime) -> Option<&T> {
 mod tests {
     use super::*;
     use crate::sample;
-    use family_tablet_model::{Caption, PhotoId, TabletSettings};
+    use family_tablet_model::{Caption, PhotoId, TabletLanguage, TabletSettings};
     use jiff::civil::{self, Date};
 
     fn today() -> Date {
@@ -163,6 +165,25 @@ mod tests {
             settings: TabletSettings::default(),
         };
         Schedule::from_state(state, Language::French)
+    }
+
+    #[test]
+    fn the_screen_is_in_the_language_that_the_family_chose() {
+        for (chosen, shown) in [
+            (TabletLanguage::Fixed(Language::German), Language::German),
+            (TabletLanguage::Automatic, Language::Spanish),
+        ] {
+            let state = TabletState {
+                settings: TabletSettings {
+                    language: chosen,
+                    ..TabletSettings::default()
+                },
+                ..TabletState::default()
+            };
+            let report = Schedule::from_state(state, Language::Spanish).report(at(13, 20), None);
+            assert_eq!(report.language, shown);
+            assert_eq!(Schedule::from_report(&report).language, shown);
+        }
     }
 
     #[test]
@@ -224,12 +245,13 @@ mod tests {
         let schedule = Schedule {
             night_calls: NightCalls::Hidden,
             tablet_hang_up: TabletHangUp::Allowed,
+            language: Language::German,
             ..schedule()
         };
         for minute in 0..24 * 60 {
             let now = at(0, 0) + minute.minutes();
             let report = schedule.report(now, None);
-            let shown = Schedule::from_report(&report, schedule.language);
+            let shown = Schedule::from_report(&report);
             assert_eq!(shown.report(now, None), report, "at {now}");
             if DayPart::at(now.time()) != DayPart::Night {
                 assert_eq!(shown.panel_at(now), schedule.panel_at(now), "at {now}");

@@ -3,8 +3,8 @@
 use family_tablet_model::{
     CallId, Caption, Contact, ContactDraft, ContactId, Credentials, Event, EventDraft, EventId,
     FamilyPhone, Invitation, InvitationAnswer, InvitationCode, Member, PairingCode, PhoneApp,
-    PhoneId, Photo, PhotoId, SignInCode, Tablet, TabletId, TabletName, TabletSettings, Welcome,
-    paths,
+    PhoneId, Photo, PhotoId, SettingsChange, SignInCode, Tablet, TabletId, TabletName,
+    TabletSettings, Welcome, paths,
 };
 use gloo_net::http::{Request, RequestBuilder, Response};
 use js_sys::Uint8Array;
@@ -169,9 +169,12 @@ pub async fn settings() -> Result<TabletSettings, ApiError> {
 }
 
 pub async fn set_settings(settings: TabletSettings) -> Result<(), ApiError> {
-    send_json(Request::put(paths::SETTINGS), &settings)
-        .await
-        .map(drop)
+    send_json(
+        Request::put(paths::SETTINGS),
+        &SettingsChange::from(settings),
+    )
+    .await
+    .map(drop)
 }
 
 pub async fn tablets() -> Result<Vec<Tablet>, ApiError> {
