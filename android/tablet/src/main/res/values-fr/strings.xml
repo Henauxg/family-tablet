@@ -6,10 +6,10 @@
     <string name="family_title">Réservé à la famille</string>
     <string name="family_text">Cet écran se ferme tout seul après une minute.</string>
     <string name="back_to_tablet">Revenir à la tablette</string>
-    <string name="family_question">Pour régler la tablette, écrivez le mot « famille » :</string>
-    <string name="android_settings">Ouvrir les réglages d’Android</string>
+    <string name="family_question">Pour régler la tablette, écrivez le mot «\u00A0famille\u00A0»\u00A0:</string>
+    <string name="android_settings">Ouvrir les paramètres d’Android</string>
     <string name="allow_microphone_and_camera">Autoriser le micro et la caméra</string>
-    <string name="choose_home">Choisir « Family Screen » comme écran d’accueil</string>
+    <string name="choose_home">Choisir «\u00A0Family Screen\u00A0» comme écran d’accueil</string>
     <string name="change_address">Changer l’adresse du serveur</string>
     <string name="remove_lock">Enlever le verrouillage</string>
     <string name="remove_lock_text">N’importe qui pourra quitter cet écran. Pour verrouiller à nouveau, il faut un ordinateur et une tablette sans compte Google.</string>

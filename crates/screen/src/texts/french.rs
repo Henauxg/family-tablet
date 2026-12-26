@@ -122,13 +122,48 @@ pub fn relative_day(date: Date, today: Date) -> String {
     }
 }
 
-/// A moment as seen from `today`, such as `17 h`, or `mercredi 23 décembre à 10 h`.
-pub fn moment(moment: DateTime, today: Date) -> String {
+/// When something started, as seen from `today`: `depuis 17 h`, or
+/// `depuis le mercredi 23 décembre à 10 h`.
+pub fn since(moment: DateTime, today: Date) -> String {
     let (date, time) = (moment.date(), time(moment.time()));
     if date == today {
-        time
+        format!("depuis {time}")
     } else {
-        format!("{} à {time}", weekday_and_day(date))
+        format!("depuis le {} à {time}", weekday_and_day(date))
+    }
+}
+
+/// When something starts, as seen from `today`: `à partir de 17 h`, or
+/// `à partir du mercredi 23 décembre à 10 h`.
+pub fn from(moment: DateTime, today: Date) -> String {
+    let (date, time) = (moment.date(), time(moment.time()));
+    if date == today {
+        format!("à partir de {time}")
+    } else {
+        format!("à partir du {} à {time}", weekday_and_day(date))
+    }
+}
+
+/// When something ends, as seen from `today`: `jusqu’à 17 h`, or
+/// `jusqu’au mercredi 23 décembre à 10 h`.
+pub fn until(moment: DateTime, today: Date) -> String {
+    let (date, time) = (moment.date(), time(moment.time()));
+    if date == today {
+        format!("jusqu’à {time}")
+    } else {
+        format!("jusqu’au {} à {time}", weekday_and_day(date))
+    }
+}
+
+/// From a moment until another, as seen from `today`: `de 7 h jusqu’à 9 h`, or
+/// `du mardi 22 décembre à 7 h jusqu’au mercredi 23 décembre à 10 h`.
+pub fn period(start: DateTime, end: DateTime, today: Date) -> String {
+    let (date, time) = (start.date(), time(start.time()));
+    let end = until(end, date);
+    if date == today {
+        format!("de {time} {end}")
+    } else {
+        format!("du {} à {time} {end}", weekday_and_day(date))
     }
 }
 
@@ -144,14 +179,62 @@ pub fn past_moment(moment: DateTime, today: Date) -> String {
     }
 }
 
-/// Whose it is, such as `de Paul`, or `d’Anne`. Always `de` before an `h`: the spelling does not
-/// tell a silent one.
+/// Whose it is, such as `de Paul`, or `d’Anne`.
 pub fn of(name: &str) -> String {
-    let first = name.chars().flat_map(char::to_lowercase).next();
-    if first.is_some_and(|letter| "aàâäeéèêëiîïoôöuùûüœæ".contains(letter)) {
+    if starts_with_vowel_sound(name) {
         format!("d’{name}")
     } else {
         format!("de {name}")
+    }
+}
+
+fn starts_with_vowel_sound(name: &str) -> bool {
+    const VOWELS: &str = "aáàâäãåeéèêëiíîïoóôöõuúùûüœæ";
+    // The spelling does not tell whether an `h` is silent.
+    const SILENT_H: [&str; 29] = [
+        "hadrien",
+        "harmonie",
+        "hector",
+        "héléna",
+        "helena",
+        "hélène",
+        "helene",
+        "héloïse",
+        "heloise",
+        "henri",
+        "henriette",
+        "henry",
+        "hermine",
+        "hermione",
+        "hervé",
+        "herve",
+        "hilaire",
+        "hippolyte",
+        "honoré",
+        "honore",
+        "honorin",
+        "honorine",
+        "horace",
+        "hortense",
+        "hubert",
+        "hugo",
+        "hugues",
+        "huguette",
+        "hyacinthe",
+    ];
+    let name = name.to_lowercase();
+    let mut letters = name.chars();
+    match letters.next() {
+        Some('h') => name
+            .split(|letter: char| !letter.is_alphabetic())
+            .next()
+            .is_some_and(|first_name| SILENT_H.contains(&first_name)),
+        // `d’Yves`, but `de Yann`.
+        Some('y') => letters
+            .next()
+            .is_some_and(|second| second.is_alphabetic() && !VOWELS.contains(second)),
+        Some(first) => VOWELS.contains(first),
+        None => false,
     }
 }
 
@@ -214,16 +297,37 @@ mod tests {
         assert_eq!(of("Paul"), "de Paul");
         assert_eq!(of("Anne"), "d’Anne");
         assert_eq!(of("Élodie"), "d’Élodie");
+        assert_eq!(of("Yves"), "d’Yves");
+        assert_eq!(of("Yann"), "de Yann");
+        assert_eq!(of("Hélène"), "d’Hélène");
+        assert_eq!(of("Henri-Paul"), "d’Henri-Paul");
+        assert_eq!(of("Héloïse"), "d’Héloïse");
+        assert_eq!(of("Hans"), "de Hans");
+        assert_eq!(of("Óscar"), "d’Óscar");
     }
 
     #[test]
-    fn a_moment_names_its_day_unless_it_is_today() {
+    fn a_moment_has_its_article_unless_it_is_today() {
         let today = date(2026, 12, 22);
-        assert_eq!(moment(today.at(17, 0, 0, 0), today), "17\u{a0}h");
-        let tomorrow = date(2026, 12, 23).at(10, 30, 0, 0);
+        let at_five = today.at(17, 0, 0, 0);
+        assert_eq!(since(at_five, today), "depuis 17\u{a0}h");
+        assert_eq!(from(at_five, today), "à partir de 17\u{a0}h");
+        assert_eq!(until(at_five, today), "jusqu’à 17\u{a0}h");
+
+        let other = date(2026, 12, 23).at(10, 30, 0, 0);
+        let day_and_time = "mercredi 23 décembre à 10\u{a0}h\u{a0}30";
+        assert_eq!(since(other, today), format!("depuis le {day_and_time}"));
+        assert_eq!(from(other, today), format!("à partir du {day_and_time}"));
+        assert_eq!(until(other, today), format!("jusqu’au {day_and_time}"));
+
+        let from_five = "de 17\u{a0}h jusqu’au";
         assert_eq!(
-            moment(tomorrow, today),
-            "mercredi 23 décembre à 10\u{a0}h\u{a0}30"
+            period(at_five, other, today),
+            format!("{from_five} {day_and_time}")
+        );
+        assert_eq!(
+            period(other, date(2026, 12, 23).at(12, 0, 0, 0), today),
+            format!("du {day_and_time} jusqu’à 12\u{a0}h")
         );
     }
 

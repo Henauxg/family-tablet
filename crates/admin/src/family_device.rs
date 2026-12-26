@@ -198,7 +198,7 @@ mod tests {
         FamilyDevice::phone(
             &texts().devices,
             phone,
-            Some("Vu hier à 18\u{a0}h."),
+            Some("Dernière connexion : hier à 18\u{a0}h."),
             release(release_hours),
             NOW,
         )
@@ -226,7 +226,7 @@ mod tests {
         assert_eq!(current.state, AppState::UpToDate);
         assert_eq!(
             current.detail,
-            "Family Desk, version 0.2.10. Vu hier à 18\u{a0}h."
+            "Family Desk, version 0.2.10. Dernière connexion : hier à 18\u{a0}h."
         );
         assert_eq!(current.advice, None);
         // This page was opened before the server's last update.
@@ -264,7 +264,7 @@ mod tests {
             assert!(gone.is_gone);
             assert_eq!(
                 (texts().devices.state)(gone.state),
-                "Pas vu depuis 5\u{a0}jours"
+                "Hors ligne depuis 5\u{a0}jours"
             );
             assert!(gone.advice.is_some());
         }

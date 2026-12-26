@@ -401,7 +401,10 @@ mod tests {
         fields.set_appears_at("2026-12-22T22:30".to_owned());
         assert_eq!(fields.heading(tablet_texts(), texts(), now), "Aujourd’hui");
         fields.set_day(String::new(), now);
-        assert_eq!(fields.heading(tablet_texts(), texts(), now), "Quel jour ?");
+        assert_eq!(
+            fields.heading(tablet_texts(), texts(), now),
+            "Quel jour\u{a0}?"
+        );
     }
 
     #[test]
@@ -441,11 +444,11 @@ mod tests {
         let display = DisplayPeriod::try_new(on(22, 21, 2), on(23, 9, 0)).unwrap();
         assert_eq!(
             display_sentence(texts(), on(22, 21, 30), display),
-            "S’affichera tout de suite, jusqu’à mercredi 23 décembre à 9\u{a0}h."
+            "S’affichera tout de suite, jusqu’au mercredi 23 décembre à 9\u{a0}h."
         );
         assert_eq!(
             display_sentence(texts(), on(22, 23, 2), display),
-            "S’affichera à partir de : mercredi 23 décembre à 7\u{a0}h, jusqu’à 9\u{a0}h."
+            "S’affichera à partir du mercredi 23 décembre à 7\u{a0}h, jusqu’à 9\u{a0}h."
         );
         assert_eq!(Phase::at(on(22, 21, 30), display), Phase::Now);
         assert_eq!(Phase::at(on(22, 23, 2), display), Phase::Later);
