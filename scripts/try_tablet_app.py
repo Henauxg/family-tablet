@@ -492,6 +492,12 @@ def view_from(node: ET.Element) -> View:
     return View(node.get("text", ""), Pixel((left + right) // 2, (top + bottom) // 2))
 
 
+def own_error(text: str) -> str:
+    """What adb says when it fails itself, or nothing when a command on the tablet failed."""
+    found = re.search(r"^(?:adb(?:\.exe)?|error): (?!failed to install).*", text, re.MULTILINE)
+    return str(found[0]).strip() if found else ""
+
+
 class Device:
     """A tablet that `adb` reaches."""
 
@@ -512,6 +518,8 @@ class Device:
             )
         except subprocess.TimeoutExpired as error:
             raise TrialError(f"the tablet does not answer: adb {arguments[0]}") from error
+        if done.returncode != 0 and (problem := own_error(done.stderr.decode(errors="replace"))):
+            raise TrialError(problem)
         return (done.stdout + done.stderr).decode(errors="replace").strip()
 
     def shell(self, command: str) -> str:
