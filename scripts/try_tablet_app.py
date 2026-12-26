@@ -40,6 +40,7 @@ APP = "app.familytablet.tablet"
 SCREEN = f"{APP}/.TabletActivity"
 OWNER = f"{APP}/.AdminReceiver"
 WORD = "famille"
+PIN = "2468"
 MEMBER, PASSWORD = "Marie", "Four random words 47"
 
 ANDROID = "android-36"
@@ -1123,18 +1124,18 @@ class Trial:
 
         first = wait_for("the page says its language", self.page_language)
         self.leave_and_come_back(lambda: choose("de"))
-        self.check_soon("the page follows the language", lambda: self.page_language() == "de")
+        self.check_page_language("the page follows the language", "de")
         self.check_own_screens("and so do the app's own screens", "Zurück zum Tablet")
         self.mark_page()
         self.choose_language(Language.ITALIAN)
-        self.check_soon("the page follows the back-end", lambda: self.page_language() == "it")
+        self.check_page_language("the page follows the back-end", "it")
         self.check_own_screens("and so do the app's own screens", "Torna al tablet")
         self.check_kept("the page is the same after it")
         self.choose_language(None)
-        self.check_soon("the page follows Android again", lambda: self.page_language() == "de")
+        self.check_page_language("the page follows Android again", "de")
         self.check_own_screens("and so do the app's own screens again", "Zurück zum Tablet")
         self.leave_and_come_back(lambda: choose(""))
-        self.check_soon("the first language comes back", lambda: self.page_language() == first)
+        self.check_page_language("the first language comes back", first)
         self.check_soon("the page shows", self.has_contact)
 
     def try_address_form(self) -> None:
@@ -1148,12 +1149,32 @@ class Trial:
         time.sleep(2)
         self.check("a touch does not go through it", is_right=self.has_contact())
         self.choose_language(Language.SPANISH)
-        self.check_soon("the page changes its language", lambda: self.page_language() == "es")
+        self.check_page_language("the page changes its language", "es")
         self.check("the form stays", is_right=device.shows("address_form"))
         device.touch("cancel_address")
         self.check_soon("it closes", lambda: not device.shows("address_form"))
         self.check_own_screens("the app then has the new language", "Volver a la tablet")
         self.check_kept("the page is the same after it")
+
+    def try_early_way_out(self) -> None:
+        """With a PIN, Android keeps the app's data closed until somebody types it."""
+        device = self.device
+        device.shell(f"locksettings set-pin {PIN}")
+        try:
+            device.restart()
+            self.check_soon("the app is in front without its data", device.is_kept, 120)
+            process = device.shell(f"pidof {APP}")
+            self.open_family_screen()
+            self.type_word()
+            device.touch("change_address")
+            time.sleep(2)
+            now = device.shell(f"pidof {APP}")
+            self.check("the address button does not stop the app", is_right=now == process)
+        finally:
+            device.shell(f"locksettings clear --old {PIN}")
+            device.restart()
+        device.connect(self.server.port)
+        self.check_soon("the page comes back with the data", self.has_contact, 120)
 
     def try_calls(self) -> None:
         device = self.device
@@ -1219,6 +1240,10 @@ class Trial:
 
     def page_language(self) -> str:
         return str(self.device.page("document.querySelector('.tablet').lang"))
+
+    def check_page_language(self, what: str, expected: str) -> None:
+        """The page can take 30 seconds to notice that its connection is dead."""
+        self.check_soon(what, lambda: self.page_language() == expected, 60)
 
     def check_own_screens(self, what: str, expected: str) -> None:
         """They change some seconds after the page, if the family used one of them."""
@@ -1330,6 +1355,7 @@ STEPS: Mapping[str, Callable[[Trial], None]] = {
     "way-out": Trial.try_way_out,
     "language": Trial.try_language,
     "address-form": Trial.try_address_form,
+    "early-way-out": Trial.try_early_way_out,
     "calls": Trial.try_calls,
     "proxy-error": Trial.try_proxy_error,
     "update": Trial.try_update,

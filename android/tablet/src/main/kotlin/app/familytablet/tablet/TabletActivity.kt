@@ -278,6 +278,7 @@ class TabletActivity : Activity(), FamilyScreen.Choices {
     override fun openHomeChoice() = goOut(Intent(Settings.ACTION_HOME_SETTINGS))
 
     override fun changeAddress() {
+        if (!isDataOpen) return
         settings.server?.let(addressForm::fill)
         stayOnAddressForm()
         showOverPage(R.id.address_form)

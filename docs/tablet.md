@@ -114,7 +114,7 @@ This starts an emulator with Android 16 and a server with made-up data, sets the
 
 - a restart without the server;
 - the gestures and the buttons;
-- the way out and the address form;
+- the way out and the address form, also before Android opens the app's data;
 - a change of the language, in Android's settings and in the back-end;
 - a call that nobody answers, and one that a browser answers;
 - an error from the proxy in front of the server;
