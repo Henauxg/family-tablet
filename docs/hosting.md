@@ -9,6 +9,7 @@ Each [release](https://github.com/Henauxg/family-tablet/releases) has an archive
 - `family_tablet_server`: the server. It needs nothing else from the system. Make it executable with `chmod +x`: an archive made on Windows does not say that it is.
 - `web`: the pages. `FAMILY_TABLET_WEB_FOLDER` gives their place.
 - `phone-app.apk`: the app that the family downloads. `FAMILY_TABLET_PHONE_APP_FILE` gives its place.
+- `LICENSES-SERVER.txt` and `LICENSES-APPS.txt`: the licenses of the libraries in the server, the pages and the Android apps.
 
 The database updates itself when the new version starts: copy it first, to be able to go back.
 

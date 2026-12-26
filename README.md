@@ -89,6 +89,8 @@ To publish a GitHub release, change `version` in `Cargo.toml`, commit, push to `
 
 This runs the checks, then builds and uploads the server with the phone app (`family-tablet-<version>-linux-arm64.tar.gz`, with its checksum) and the tablet app. The contents are listed in [docs/hosting.md](docs/hosting.md#install-a-release). To build the archive without publishing it, run `just package`. It goes in `target/package`.
 
+A release includes the licenses of the libraries that it contains. If a library has a license that the project does not accept yet, `just package` stops at its start. Read this license. If the project can use it, add it to `scripts/license_notices/about.toml` or `android/allowed-licenses.json`.
+
 Before the first release on a computer, install [Zig](https://ziglang.org/download) (used to compile the C code for Linux) and the [GitHub CLI](https://cli.github.com), then run `just setup-release` and `gh auth login`. The Android apps need Java, the Android SDK and [the key that signs them](docs/calls.md#the-app-for-android-phones).
 
 ## License
