@@ -23,5 +23,5 @@ just check-phone-app
 bash scripts/package.sh
 is_committed && [ "$(git rev-parse HEAD)" = "$commit" ] || stop "the code changed during the build: start again"
 
-gh release create "$tag" target/package/*.tar.gz target/package/*.sha256 target/package/*.apk \
+gh release create "$tag" target/package/*.tar.gz target/package/*.sha256 target/package/*.apk target/package/*.txt \
     --target "$commit" --title "$tag" --generate-notes

@@ -121,6 +121,7 @@ prepare-queries:
 setup-release:
     rustup target add aarch64-unknown-linux-musl
     cargo install cargo-zigbuild --version 0.25.1 --locked
+    cargo install cargo-about --version 0.9.3 --locked --features cli
 
 # Build the package that a server installs, in target/package.
 [group('release')]

@@ -4,11 +4,14 @@ The server is one program with a folder of data. It needs a machine that runs pr
 
 ## Install a release
 
-Each [release](https://github.com/Henauxg/family-tablet/releases) has an archive for Linux on ARM, and its checksum. It also has the tablet's app: see [tablet.md](tablet.md). The archive has one folder, with the licenses and:
+Each [release](https://github.com/Henauxg/family-tablet/releases) has an archive for Linux on ARM, and its checksum. It also has the tablet's app, with the licenses of its libraries: see [tablet.md](tablet.md). The archive has one folder:
 
 - `family_tablet_server`: the server. It needs nothing else from the system. Make it executable with `chmod +x`, because an archive made on Windows does not keep that permission.
 - `web`: the pages. Set `FAMILY_TABLET_WEB_FOLDER` to the path of this folder.
 - `phone-app.apk`: the app that the family downloads. Set `FAMILY_TABLET_PHONE_APP_FILE` to the path of this file.
+- `LICENSE-MIT` and `LICENSE-APACHE`: the licenses of the project.
+- `LICENSES-SERVER.txt` and `LICENSES-RUST.html`: the licenses of the libraries in the server and the pages.
+- `LICENSES-APPS.txt`: the licenses of the libraries in the Android apps.
 
 When a new version starts, it updates the database. [Copy the data](#back-up) before you start it, so that you can go back to the old version.
 
