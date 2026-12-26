@@ -36,8 +36,9 @@ mkdir -p "$package_folder/$name"
 step "collecting the licenses of the libraries"
 problems=$(cargo about generate --workspace --locked --fail -c scripts/license_notices/about.toml \
     -o "$package_folder/$name/LICENSES-SERVER.txt" scripts/license_notices/about.hbs 2>&1) || stop "$problems"
-# When a file in about.toml changed, cargo-about only warns, and leaves its notices out.
-[[ $problems != *"failed to validate"* ]] || stop "$problems"
+# When cargo-about cannot read a library's license, it only warns, and leaves its notices out.
+[[ $problems != *WARN* && $problems != *ERROR* ]] || stop "$problems"
+cp "$toolchain/share/doc/rust/COPYRIGHT-library.html" "$package_folder/$name/LICENSES-RUST.html"
 # A Gradle that stays in the background would keep memory, and this script's output open.
 (cd android && ./gradlew --no-daemon --console=plain checkLicense)
 cp android/build/reports/dependency-license/licenses.txt "$package_folder/$name/LICENSES-APPS.txt"
