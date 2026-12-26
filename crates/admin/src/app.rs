@@ -15,6 +15,7 @@ use crate::photos_page::PhotosPage;
 use crate::settings_page::SettingsPage;
 use crate::sidebar::Sidebar;
 use crate::sign_in_page::SignInPage;
+use crate::texts::AdminTexts;
 
 /// The title in `Dioxus.toml` is the same.
 pub const APP_NAME: &str = "Family Desk";
@@ -41,6 +42,7 @@ pub fn note_error(mut session: Signal<Session>, error: ApiError) -> &'static str
 
 #[component]
 pub fn App() -> Element {
+    let texts = &AdminTexts::of_reader().common;
     let mut session = use_context_provider(|| Signal::new(Session::Loading));
     use_future(move || async move {
         session.set(match api::current_member().await {
@@ -67,7 +69,7 @@ pub fn App() -> Element {
     rsx! {
         document::Stylesheet { href: STYLE }
         match session() {
-            Session::Loading => rsx! { p { class: "loading", "Chargement…" } },
+            Session::Loading => rsx! { p { class: "loading", {texts.loading} } },
             Session::SignedOut => rsx! { SignInPage {} },
             Session::AppTooOld => rsx! { AppTooOldPage {} },
             Session::SignedIn(member) => match wanted_call {

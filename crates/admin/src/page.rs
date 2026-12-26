@@ -1,4 +1,5 @@
 use crate::icon::Shape;
+use crate::texts::PageTexts;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Page {
@@ -18,13 +19,13 @@ impl Page {
         Self::Settings,
     ];
 
-    pub fn title(self) -> &'static str {
+    pub fn title(self, texts: &PageTexts) -> &'static str {
         match self {
-            Self::Home => "Accueil",
-            Self::Events => "Messages",
-            Self::Photos => "Photos",
-            Self::Contacts => "Contacts",
-            Self::Settings => "Réglages",
+            Self::Home => texts.home,
+            Self::Events => texts.events,
+            Self::Photos => texts.photos,
+            Self::Contacts => texts.contacts,
+            Self::Settings => texts.settings,
         }
     }
 

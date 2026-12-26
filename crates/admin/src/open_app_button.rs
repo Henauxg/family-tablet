@@ -3,10 +3,12 @@ use family_tablet_model::SignInCode;
 
 use crate::api;
 use crate::app::{Session, note_error};
+use crate::texts::AdminTexts;
 
 /// Opens the Android app, already signed in: see `follow` in `MainActivity.kt`.
 #[component]
 pub fn OpenAppButton(class: Option<&'static str>) -> Element {
+    let texts = &AdminTexts::of_reader().phone_app;
     let session: Signal<Session> = use_context();
     let mut problem: Signal<Option<&str>> = use_signal(|| None);
 
@@ -21,7 +23,7 @@ pub fn OpenAppButton(class: Option<&'static str>) -> Element {
         }
     };
     rsx! {
-        button { class, r#type: "button", onclick: open, "Ouvrir l’application" }
+        button { class, r#type: "button", onclick: open, {texts.open} }
         if let Some(problem) = problem() {
             p { class: "problem", role: "alert", "{problem}" }
         }

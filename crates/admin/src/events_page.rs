@@ -6,6 +6,7 @@ use crate::event_fields::Phase;
 use crate::event_form::EventForm;
 use crate::event_list::EventList;
 use crate::saved_events::use_saved_events;
+use crate::texts::AdminTexts;
 
 /// Writes the messages. `edited` is the one to change, which another page can choose.
 #[component]
@@ -31,7 +32,7 @@ pub fn EventsPage(member: Member, mut edited: Signal<Option<Event>>) -> Element 
         }
     };
     rsx! {
-        header { class: "page-head", h1 { "Messages" } }
+        header { class: "page-head", h1 { {AdminTexts::of_reader().pages.events} } }
         div { class: "columns",
             for number in [form_number()] {
                 EventForm {

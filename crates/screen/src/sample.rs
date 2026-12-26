@@ -3,31 +3,33 @@
 use dioxus::prelude::*;
 use family_tablet_model::{
     Caption, ContactCard, ContactId, ContactName, DisplayPeriod, Event, EventDraft, EventId,
-    EventText, Photo, PhotoId, TabletState,
+    EventText, Language, Photo, PhotoId, TabletState,
 };
 use jiff::civil::{Date, Time};
 
 use crate::contact::Contact;
 use crate::schedule::{Schedule, ScreenPhoto};
+use crate::texts::ScreenTexts;
 
 const NAME: &str = "Marie";
 
 /// A whole screen of made-up data.
-pub fn schedule(today: Date) -> Schedule {
+pub fn schedule(language: Language, today: Date) -> Schedule {
+    let texts = &ScreenTexts::of(language).sample;
     let photos = [
-        photo(1, asset!("/assets/photo_sea.svg"), "Vacances à la mer"),
-        photo(2, asset!("/assets/photo_chalet.svg"), "Le chalet"),
-        photo(3, asset!("/assets/photo_garden.svg"), "Ton jardin"),
-        photo(4, asset!("/assets/photo_cake.svg"), "Anniversaire de Marie"),
+        photo(1, asset!("/assets/photo_sea.svg"), texts.sea),
+        photo(2, asset!("/assets/photo_chalet.svg"), texts.chalet),
+        photo(3, asset!("/assets/photo_garden.svg"), texts.garden),
+        photo(4, asset!("/assets/photo_cake.svg"), texts.birthday),
     ];
     let state = TabletState {
-        events: events(today),
+        events: events(language, today),
         ..TabletState::default()
     };
     Schedule {
         contacts: contacts(),
         photos: photos.into_iter().flatten().collect(),
-        ..Schedule::from_state(state)
+        ..Schedule::from_state(state, language)
     }
 }
 
@@ -45,17 +47,13 @@ pub fn contacts() -> Vec<Contact> {
     contact.into_iter().collect()
 }
 
-pub fn events(today: Date) -> Vec<Event> {
+pub fn events(language: Language, today: Date) -> Vec<Event> {
+    let texts = &ScreenTexts::of(language).sample;
     let events = [
-        event(
-            today,
-            0,
-            15,
-            "Marie vient te voir à 15 h. On fera un gâteau, puis on dînera ensemble.",
-        ),
-        event(today, 1, 10, "Marie t’appelle à 10 h"),
-        event(today, 1, 16, "Marie t’apporte les courses à 16 h"),
-        event(today, 2, 18, "Dîner chez Marie. On vient te chercher."),
+        event(today, 0, 15, texts.visit),
+        event(today, 1, 10, texts.call),
+        event(today, 1, 16, texts.shopping),
+        event(today, 2, 18, texts.dinner),
     ];
     events.into_iter().flatten().collect()
 }

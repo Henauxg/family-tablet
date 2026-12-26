@@ -44,6 +44,7 @@ mod sign_in_page;
 mod stay;
 mod steps;
 mod tablet_title;
+mod texts;
 mod unlock_help;
 mod welcome_page;
 

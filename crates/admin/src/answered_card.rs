@@ -7,6 +7,7 @@ use gloo_timers::future::TimeoutFuture;
 
 use crate::phone_app::{self, AppMessage};
 use crate::tablet_title::tablet_title;
+use crate::texts::AdminTexts;
 
 /// How long the page says why a call ended.
 const ENDING_MILLISECONDS: u32 = 8_000;
@@ -39,6 +40,7 @@ enum Phase {
 /// Answers `call`, and holds it until one side ends it. It hangs up when it is no longer shown.
 #[component]
 pub fn AnsweredCard(call: IncomingCall, on_end: EventHandler<()>) -> Element {
+    let texts = AdminTexts::of_reader();
     let title = tablet_title(call.tablet, call.tablet_name.as_ref());
     let mut state = use_signal(|| CallState {
         phase: Phase::Connecting,
@@ -73,43 +75,43 @@ pub fn AnsweredCard(call: IncomingCall, on_end: EventHandler<()>) -> Element {
         ..
     } = state();
     rsx! {
-        section { class: "call-card", "aria-label": "Appel",
+        section { class: "call-card", "aria-label": texts.calls.call,
             if let (Some(picture), Phase::Talking, CameraState::On) = (picture, phase, camera) {
                 video {
                     autoplay: true,
                     muted: true,
                     playsinline: true,
-                    "aria-label": "Caméra de la tablette",
+                    "aria-label": texts.calls.camera,
                     onmounted: move |event| picture.show_in(&event.as_web_event()),
                 }
             }
             h2 { "{title}" }
             p { role: "status",
                 match phase {
-                    Phase::Connecting => "Connexion…",
-                    Phase::Talking => "Appel en cours",
+                    Phase::Connecting => texts.common.connecting,
+                    Phase::Talking => texts.calls.in_progress,
                     Phase::Over(explanation) => explanation,
                 }
             }
             if camera == CameraState::Refused && phase == Phase::Talking {
-                p { role: "status", "Le navigateur de la tablette n’autorise pas sa caméra." }
+                p { role: "status", {texts.calls.camera_refused} }
             }
             div { class: "actions",
                 if phase == Phase::Talking {
                     if camera == CameraState::On {
-                        button { onclick: move |_| ask_camera(CallCamera::Off), "Couper la caméra" }
+                        button { onclick: move |_| ask_camera(CallCamera::Off), {texts.calls.turn_camera_off} }
                     } else {
                         button {
                             disabled: camera == CameraState::Asked,
                             onclick: move |_| ask_camera(CallCamera::On),
-                            "Voir la personne"
+                            {texts.calls.turn_camera_on}
                         }
                     }
                 }
                 if let Phase::Over(_) = phase {
-                    button { onclick: move |_| on_end.call(()), "Fermer" }
+                    button { onclick: move |_| on_end.call(()), {texts.calls.close} }
                 } else {
-                    button { class: "hang-up", onclick: move |_| on_end.call(()), "Raccrocher" }
+                    button { class: "hang-up", onclick: move |_| on_end.call(()), {texts.calls.hang_up} }
                 }
             }
         }
@@ -122,13 +124,13 @@ async fn talk(
     camera_requests: UnboundedReceiver<CallCamera>,
     mut state: Signal<CallState>,
 ) -> Option<&'static str> {
-    const FAILED: &str = "La connexion avec la tablette n’a pas pu s’établir.";
+    let texts = &AdminTexts::of_reader().calls;
     // The tablet rings on while the browser asks for the microphone.
     let Ok(microphone) = LocalMedia::microphone().await else {
         return Some(if phone_app::is_present() {
-            "L’application n’a pas accès au micro. Autorisez-le dans les réglages du téléphone."
+            texts.no_microphone_in_app
         } else {
-            "Le navigateur n’a pas accès au micro. Autorisez-le, puis rappelez."
+            texts.no_microphone_in_browser
         });
     };
     let ending = family_tablet_call::answer(call.id, microphone, camera_requests, |event| {
@@ -149,7 +151,7 @@ async fn talk(
     });
     match ending.await {
         Ok(Ending::HungUp) => None,
-        Ok(Ending::Unanswered) => Some("L’appel est déjà terminé."),
-        Ok(Ending::Failed) | Err(_) => Some(FAILED),
+        Ok(Ending::Unanswered) => Some(texts.already_over),
+        Ok(Ending::Failed) | Err(_) => Some(texts.failed),
     }
 }

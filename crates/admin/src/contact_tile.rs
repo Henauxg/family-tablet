@@ -6,6 +6,7 @@ use crate::api::{self, ApiError};
 use crate::app::{Session, note_error};
 use crate::contact_form::ContactForm;
 use crate::photo_picker::ACCEPTED_FILES;
+use crate::texts::AdminTexts;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TileMode {
@@ -17,6 +18,7 @@ enum TileMode {
 /// A contact's face, name and account, which its button changes.
 #[component]
 pub fn ContactTile(contact: Contact, members: Vec<Member>, on_change: EventHandler<()>) -> Element {
+    let texts = AdminTexts::of_reader();
     let session: Signal<Session> = use_context();
     let mut mode = use_signal(|| TileMode::Shown);
     let mut problem: Signal<Option<&str>> = use_signal(|| None);
@@ -34,13 +36,11 @@ pub fn ContactTile(contact: Contact, members: Vec<Member>, on_change: EventHandl
             return;
         };
         let Ok(bytes) = file.read_bytes().await else {
-            return problem.set(Some("Cette photo ne peut pas être lue."));
+            return problem.set(Some(texts.contacts.unreadable_photo));
         };
         match api::set_face(id, &bytes).await {
             Err(ApiError::Refused) => {
-                problem.set(Some(
-                    "Ce fichier n’est pas une photo lisible, ou dépasse 25 Mo.",
-                ));
+                problem.set(Some(texts.contacts.refused_photo));
             }
             answer => note(answer),
         }
@@ -65,14 +65,14 @@ pub fn ContactTile(contact: Contact, members: Vec<Member>, on_change: EventHandl
                 TileMode::Shown => rsx! {
                     h2 { "{name}" }
                     if let Some(account) = account {
-                        p { class: "hint", "Sonne sur le compte de {account}" }
+                        p { class: "hint", {(texts.contacts.rings_on)(&account)} }
                     }
-                    button { onclick: move |_| mode.set(TileMode::Edited), "Modifier" }
+                    button { onclick: move |_| mode.set(TileMode::Edited), {texts.common.edit} }
                 },
                 TileMode::Edited => rsx! {
                     label { class: "file-button",
                         input { r#type: "file", accept: ACCEPTED_FILES, onchange: choose_face }
-                        if contact.face.is_some() { "Changer la photo" } else { "Ajouter une photo" }
+                        if contact.face.is_some() { {texts.contacts.change_photo} } else { {texts.contacts.add_photo} }
                     }
                     ContactForm {
                         id: "contact-{id.get()}",
@@ -82,18 +82,18 @@ pub fn ContactTile(contact: Contact, members: Vec<Member>, on_change: EventHandl
                         on_cancel: move |()| mode.set(TileMode::Shown),
                     }
                     button { class: "remove", onclick: move |_| mode.set(TileMode::AboutToGo),
-                        "Supprimer ce contact"
+                        {texts.contacts.delete}
                     }
                 },
                 TileMode::AboutToGo => rsx! {
-                    p { "Supprimer {name} de la tablette ?" }
+                    p { {(texts.contacts.confirm_delete)(&name)} }
                     div { class: "actions",
                         button {
                             class: "danger",
                             onclick: move |_| async move { note(api::remove_contact(id).await) },
-                            "Supprimer"
+                            {texts.common.delete}
                         }
-                        button { onclick: move |_| mode.set(TileMode::Shown), "Garder" }
+                        button { onclick: move |_| mode.set(TileMode::Shown), {texts.common.keep} }
                     }
                 },
             }

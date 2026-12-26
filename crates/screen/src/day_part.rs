@@ -36,15 +36,6 @@ impl DayPart {
         next(NIGHT_START, moment)
     }
 
-    pub fn sentence(self) -> &'static str {
-        match self {
-            Self::Morning => "C’est le matin",
-            Self::Afternoon => "C’est l’après-midi",
-            Self::Evening => "C’est le soir",
-            Self::Night => "C’est la nuit",
-        }
-    }
-
     pub fn class(self) -> &'static str {
         match self {
             Self::Morning => "morning",

@@ -6,10 +6,12 @@ use crate::device::Device;
 use crate::invitation_page::{self, GuideBrand};
 use crate::open_app_button::OpenAppButton;
 use crate::steps::Steps;
+use crate::texts::AdminTexts;
 
 /// What comes after the password: the app on an Android phone, or what to expect without it.
 #[component]
 pub fn WelcomePage(welcome: Welcome) -> Element {
+    let texts = AdminTexts::of_reader();
     let device = Device::current();
     let has_app =
         use_resource(
@@ -18,12 +20,12 @@ pub fn WelcomePage(welcome: Welcome) -> Element {
     let note = (welcome.contact == InvitedContact::NoPlaceLeft).then(|| {
         rsx! {
             p { class: "card",
-                "Il n’y a plus de place pour vous parmi les contacts de la tablette. Dites-le à la personne qui vous a envoyé le lien."
+                {texts.welcome.no_place_left}
             }
         }
     });
     match has_app() {
-        None => rsx! { p { role: "status", "Chargement…" } },
+        None => rsx! { p { role: "status", {texts.common.loading} } },
         Some(true) => rsx! { InstallApp { {note} } },
         Some(false) => rsx! { Ready { name: welcome.member.name, device, {note} } },
     }
@@ -31,72 +33,74 @@ pub fn WelcomePage(welcome: Welcome) -> Element {
 
 #[component]
 fn InstallApp(children: Element) -> Element {
+    let texts = AdminTexts::of_reader();
     rsx! {
         Steps { current: 2, count: 3 }
-        h1 { "Installez l’application" }
-        p { "Votre téléphone sonnera quand la tablette vous appelle, même verrouillé." }
+        h1 { {texts.welcome.install_app} }
+        p { {texts.welcome.app_rings} }
         {children}
         ol { class: "card how",
             li {
-                a { class: "link-button primary", href: paths::PHONE_APP_INSTALLER, download: true, "Télécharger" }
-                p { class: "hint", "Ce fichier est pour vous seulement\u{a0}: ne le partagez pas." }
+                a { class: "link-button primary", href: paths::PHONE_APP_INSTALLER, download: true, {texts.common.download} }
+                p { class: "hint", {texts.welcome.for_you_only} }
             }
             li {
-                p { "Ouvrez le fichier. Android vous met en garde\u{a0}: c’est normal, l’application ne vient pas du Play Store." }
+                p { {texts.welcome.open_file} }
                 div { class: "drawn",
-                    b { "Installer des applis inconnues" }
-                    p { "Autoriser cette source " span { class: "switched-on", "activé" } }
+                    b { {texts.welcome.android.unknown_apps} }
+                    p { "{texts.welcome.android.allow_source} " span { class: "switched-on", {texts.welcome.android.allowed} } }
                 }
                 div { class: "drawn",
-                    b { "Voulez-vous installer cette application\u{a0}?" }
-                    p { class: "answer", span { "Installer" } }
+                    b { {texts.welcome.android.install_question} }
+                    p { class: "answer", span { {texts.welcome.android.install} } }
                 }
             }
             li {
-                p { "Touchez « Ouvrir » à la fin de l’installation\u{a0}: l’application vous connecte." }
+                p { {texts.welcome.touch_open} }
                 div { class: "drawn",
-                    b { "Application installée." }
-                    p { class: "answer", span { "Ouvrir" } }
+                    b { {texts.welcome.android.installed} }
+                    p { class: "answer", span { {texts.welcome.android.open} } }
                 }
             }
         }
-        p { class: "hint", "L’application est déjà installée, ou ne vous connecte pas\u{a0}?" }
+        p { class: "hint", {texts.welcome.already_installed} }
         OpenAppButton {}
         button { class: "plain", onclick: move |_| invitation_page::open_back_end(),
-            "Continuer sans l’application"
+            {texts.welcome.without_app}
         }
     }
 }
 
 #[component]
 fn Ready(name: String, device: Device, children: Element) -> Element {
+    let texts = &AdminTexts::of_reader().welcome;
     // The person keeps this address: it must open the back-end.
     use_hook(|| invitation_page::set_address(invitation_page::BACK_END));
     rsx! {
         GuideBrand {}
         Steps { current: 2, count: 2 }
-        h1 { "C’est prêt, {name}" }
+        h1 { {(texts.ready)(&name)} }
         {children}
         div { class: "card",
-            p { b { "Gardez cette page à portée de main." } }
+            p { b { {texts.keep_page} } }
             if device == Device::Iphone {
-                p { "Touchez " b { "Partager" } ", puis " b { "Sur l’écran d’accueil" } "." }
+                p { {(texts.add_to_home_screen)()} }
             } else {
-                p { "Ajoutez-la aux favoris de votre navigateur." }
+                p { {texts.add_to_favorites} }
             }
         }
         div { class: "card",
             p {
                 b {
                     if device == Device::Iphone {
-                        "Sur iPhone, les appels sonnent seulement quand cette page est ouverte."
+                        {texts.rings_when_open_on_iphone}
                     } else {
-                        "Les appels sonnent seulement quand cette page est ouverte."
+                        {texts.rings_when_open}
                     }
                 }
             }
-            p { class: "hint", "Les messages et les photos marchent tout le temps." }
+            p { class: "hint", {texts.always_works} }
         }
-        button { class: "primary", onclick: move |_| invitation_page::open_back_end(), "Aller à l’accueil" }
+        button { class: "primary", onclick: move |_| invitation_page::open_back_end(), {texts.go_home} }
     }
 }

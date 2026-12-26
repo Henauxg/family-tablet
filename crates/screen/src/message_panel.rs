@@ -1,15 +1,19 @@
 use dioxus::prelude::*;
+use family_tablet_model::Language;
 
 use crate::contact::{Contact, Face};
+use crate::texts::ScreenTexts;
 
 /// A message as the tablet shows it. `children` is its text, which the back-end writes in place.
 #[component]
 pub fn MessagePanel(
+    language: Language,
     heading: String,
     author: String,
     contacts: Vec<Contact>,
     children: Element,
 ) -> Element {
+    let texts = ScreenTexts::of(language);
     let face = contacts
         .into_iter()
         .find(|contact| contact.name() == author);
@@ -21,7 +25,7 @@ pub fn MessagePanel(
                 if let Some(face) = face {
                     Face { contact: face }
                 }
-                "Message de {author}"
+                {(texts.message_from)(&author)}
             }
         }
     }

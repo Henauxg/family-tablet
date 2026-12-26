@@ -7,6 +7,7 @@ use crate::phone_app_download::PhoneAppDownload;
 use crate::phone_app_settings::PhoneAppSettings;
 use crate::saved_settings::{SaveOutcome, use_saved_settings};
 use crate::setting_switch::SettingSwitch;
+use crate::texts::AdminTexts;
 use crate::unlock_help::UnlockHelp;
 
 /// The switch under which the page says how the save went.
@@ -18,16 +19,17 @@ enum Change {
 
 #[component]
 pub fn SettingsPage(member_name: String, on_sign_out: EventHandler<()>) -> Element {
+    let texts = AdminTexts::of_reader();
     let saved = use_saved_settings();
     let mut last_change: Signal<Option<Change>> = use_signal(|| None);
     rsx! {
-        header { class: "page-head", h1 { "Réglages" } }
+        header { class: "page-head", h1 { {texts.pages.settings} } }
         div { class: "card settings",
             if let Some(settings) = saved.current() {
                 SettingSwitch {
                     id: "night-calls",
-                    label: "Permettre d’appeler la nuit",
-                    hint: "Sinon, l’écran de nuit montre l’heure, sans bouton d’appel.",
+                    label: texts.settings.night_calls,
+                    hint: texts.settings.night_calls_hint,
                     is_on: settings.night_calls == NightCalls::Allowed,
                     on_change: move |is_on| {
                         last_change.set(Some(Change::NightCalls));
@@ -40,8 +42,8 @@ pub fn SettingsPage(member_name: String, on_sign_out: EventHandler<()>) -> Eleme
                 }
                 SettingSwitch {
                     id: "tablet-hang-up",
-                    label: "Empêcher la tablette de raccrocher",
-                    hint: "Une fois l’appel décroché, seule la personne appelée peut y mettre fin. Avant la réponse, la tablette peut toujours annuler.",
+                    label: texts.settings.no_hang_up,
+                    hint: texts.settings.no_hang_up_hint,
                     is_on: settings.tablet_hang_up == TabletHangUp::Hidden,
                     on_change: move |is_on| {
                         last_change.set(Some(Change::TabletHangUp));
@@ -62,9 +64,9 @@ pub fn SettingsPage(member_name: String, on_sign_out: EventHandler<()>) -> Eleme
             section { class: "setting",
                 div {
                     h2 { "{member_name}" }
-                    p { class: "hint", "Votre compte" }
+                    p { class: "hint", {texts.settings.your_account} }
                 }
-                button { onclick: move |_| on_sign_out.call(()), "Se déconnecter" }
+                button { onclick: move |_| on_sign_out.call(()), {texts.common.sign_out} }
             }
             AdvancedSettings {}
         }

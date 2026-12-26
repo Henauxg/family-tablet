@@ -1,5 +1,7 @@
 use dioxus::prelude::*;
 
+use crate::texts::AdminTexts;
+
 const CORNER: Asset = asset!("/assets/unlock_corner.svg");
 const WORD: Asset = asset!("/assets/unlock_word.svg");
 const SETTINGS: Asset = asset!("/assets/unlock_settings.svg");
@@ -9,23 +11,24 @@ const LOCKED: Asset = asset!("/assets/unlock_locked.svg");
 /// and this corner.
 #[component]
 pub fn UnlockHelp() -> Element {
+    let texts = &AdminTexts::of_reader().unlock;
     rsx! {
         details { class: "setting fold unlock-help",
             summary {
                 div {
-                    h2 { "Déverrouiller la tablette" }
-                    p { class: "hint", "Pour changer le Wi-Fi ou un autre réglage, sur la tablette elle-même." }
+                    h2 { {texts.title} }
+                    p { class: "hint", {texts.hint} }
                 }
             }
             ol {
-                Step { picture: CORNER, title: "1. Touchez le coin en haut à gauche", text: "Sept fois, en moins de cinq secondes." }
-                Step { picture: WORD, title: "2. Écrivez « famille »", text: "Ce n’est pas un secret : le mot évite les erreurs." }
-                Step { picture: SETTINGS, title: "3. Ouvrez les réglages d’Android", text: "Le Wi-Fi est dans « Connexions » ou « Réseau »." }
-                Step { picture: LOCKED, title: "4. Revenez à l’écran d’accueil", text: "La tablette se verrouille à nouveau toute seule." }
+                Step { picture: CORNER, title: texts.corner, text: texts.corner_text }
+                Step { picture: WORD, title: texts.word, text: texts.word_text }
+                Step { picture: SETTINGS, title: texts.settings, text: texts.settings_text }
+                Step { picture: LOCKED, title: texts.home, text: texts.home_text }
             }
             p { class: "note",
-                b { "La tablette ne répond pas ?" }
-                " Tenez le bouton d’alimentation environ dix secondes : elle redémarre, et sa page revient toute seule."
+                b { {texts.no_answer} }
+                " {texts.no_answer_text}"
             }
         }
     }

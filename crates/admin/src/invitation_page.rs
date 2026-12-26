@@ -7,6 +7,7 @@ use crate::api::{self, ApiError};
 use crate::app::APP_NAME;
 use crate::icon::{Icon, Shape};
 use crate::invitation_password::InvitationPassword;
+use crate::texts::AdminTexts;
 use crate::welcome_page::WelcomePage;
 
 /// What follows the `#` once the password is chosen, instead of the code. A phone can load the page
@@ -51,6 +52,7 @@ pub fn wanted_invitation() -> Option<WantedInvitation> {
 /// From an invitation's link to a phone that is ready to ring.
 #[component]
 pub fn InvitationPage(wanted: WantedInvitation) -> Element {
+    let texts = &AdminTexts::of_reader().common;
     use_hook(reload_on_new_link);
     let mut step = use_signal(|| Step::Loading);
     let code = match &wanted {
@@ -69,7 +71,7 @@ pub fn InvitationPage(wanted: WantedInvitation) -> Element {
     rsx! {
         main { class: "guide",
             match step() {
-                Step::Loading => rsx! { p { role: "status", "Chargement…" } },
+                Step::Loading => rsx! { p { role: "status", {texts.loading} } },
                 Step::Password { name } => rsx! {
                     InvitationPassword {
                         name,
@@ -101,15 +103,16 @@ pub fn GuideBrand() -> Element {
 
 #[component]
 fn DeadLink() -> Element {
+    let texts = AdminTexts::of_reader();
     rsx! {
         GuideBrand {}
-        h1 { "Ce lien ne marche plus" }
+        h1 { {texts.invitation.dead_link} }
         div { class: "card",
-            p { "Il sert une seule fois, pendant 6 heures." }
-            p { "Demandez-en un nouveau à la personne qui vous l’a envoyé." }
+            p { {texts.invitation.dead_link_text} }
+            p { {texts.invitation.ask_again} }
         }
-        p { class: "hint", "Vous avez déjà choisi votre mot de passe\u{a0}?" }
-        button { onclick: move |_| open_back_end(), "Se connecter" }
+        p { class: "hint", {texts.invitation.already_chosen} }
+        button { onclick: move |_| open_back_end(), {texts.common.sign_in} }
     }
 }
 

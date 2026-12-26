@@ -3,6 +3,7 @@ use family_tablet_model::TabletSettings;
 
 use crate::api;
 use crate::app::{Session, note_error};
+use crate::texts::AdminTexts;
 
 /// The tablet's settings on a page that changes some of them. Each choice is saved at once.
 #[derive(Clone, Copy, PartialEq)]
@@ -53,7 +54,9 @@ pub fn use_saved_settings() -> SavedSettings {
 #[component]
 pub fn SaveOutcome(saved: SavedSettings) -> Element {
     match (saved.outcome)() {
-        Some(Ok(())) => rsx! { p { class: "sentence", role: "status", "Enregistré." } },
+        Some(Ok(())) => {
+            rsx! { p { class: "sentence", role: "status", {AdminTexts::of_reader().common.saved} } }
+        }
         Some(Err(problem)) => rsx! { p { class: "problem", role: "alert", "{problem}" } },
         None => rsx! {},
     }

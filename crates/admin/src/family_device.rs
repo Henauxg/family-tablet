@@ -1,10 +1,10 @@
 use family_tablet_model::{AppVersion, FamilyPhone, PhoneId, Tablet, TabletId};
-use family_tablet_screen::french;
 use jiff::{SignedDuration, Timestamp};
 
 use crate::app::APP_NAME;
 use crate::phone_app_settings::FIRST_WITH_UPDATE_SEARCH;
-use crate::tablet_title::tablet_title;
+use crate::tablet_title::tablet_title_in;
+use crate::texts::{AdminTexts, DeviceTexts};
 
 const TABLET_APP_NAME: &str = "Family Screen";
 /// A phone installs an update within a day of its next connection.
@@ -53,18 +53,6 @@ pub enum AppState {
 }
 
 impl AppState {
-    pub fn words(self) -> String {
-        let words = match self {
-            Self::UpToDate => "À jour",
-            Self::UpdateToCome => "Mise à jour à venir",
-            Self::Stuck => "Mise à jour bloquée",
-            Self::Old => "Ancienne version",
-            Self::Unknown => "Version inconnue",
-            Self::Unseen { days } => return format!("Pas vu depuis {days}\u{a0}jours"),
-        };
-        words.to_owned()
-    }
-
     pub fn class(self) -> &'static str {
         match self {
             Self::UpToDate => "sentence",
@@ -96,8 +84,14 @@ impl Release {
 }
 
 impl FamilyDevice {
-    /// `seen` is when the phone last spoke to the server, in words.
-    pub fn phone(phone: FamilyPhone, seen: Option<&str>, release: Release, now: Timestamp) -> Self {
+    /// `seen` is the sentence that says when the phone last spoke to the server.
+    pub fn phone(
+        texts: &DeviceTexts,
+        phone: FamilyPhone,
+        seen: Option<&str>,
+        release: Release,
+        now: Timestamp,
+    ) -> Self {
         let silence = phone
             .last_contact
             .map(|contact| now.duration_since(contact));
@@ -112,27 +106,23 @@ impl FamilyDevice {
             _ => AppState::UpdateToCome,
         };
         let advice = match state {
-            _ if is_gone => Some("Il est éteint, sans internet, ou l’application n’y est plus."),
-            AppState::UpdateToCome => {
-                Some("Rien à faire\u{a0}: le téléphone l’installe tout seul, en un jour.")
+            _ if is_gone => Some(texts.gone),
+            AppState::UpdateToCome => Some(texts.update_to_come),
+            AppState::Stuck if phone.app_version >= Some(FIRST_WITH_UPDATE_SEARCH) => {
+                Some(texts.update_by_search)
             }
-            AppState::Stuck if phone.app_version >= Some(FIRST_WITH_UPDATE_SEARCH) => Some(
-                "ouvrez Family Desk, puis Réglages, et touchez «\u{a0}Rechercher une mise à jour\u{a0}».",
-            ),
-            AppState::Stuck => Some(
-                "ouvrez ce site dans le navigateur, puis Réglages, touchez «\u{a0}Télécharger\u{a0}», et ouvrez le fichier.",
-            ),
+            AppState::Stuck => Some(texts.update_by_download),
             AppState::UpToDate | AppState::Old | AppState::Unknown | AppState::Unseen { .. } => {
                 None
             }
         };
-        let app = app(APP_NAME, phone.app_version);
+        let app = app(texts, APP_NAME, phone.app_version);
         Self {
-            title: format!("Téléphone {}", french::of(&phone.owner)),
+            title: (texts.phone_of)(&phone.owner),
             id: DeviceId::Phone(phone.id),
             state,
             detail: match seen {
-                Some(seen) => format!("{app} Vu {seen}."),
+                Some(seen) => format!("{app} {seen}"),
                 None => app,
             },
             advice,
@@ -140,7 +130,7 @@ impl FamilyDevice {
         }
     }
 
-    pub fn tablet(tablet: &Tablet, release: Release) -> Self {
+    pub fn tablet(texts: &AdminTexts, tablet: &Tablet, release: Release) -> Self {
         let state = match tablet.app_version {
             None => AppState::Unknown,
             version if version >= release.version => AppState::UpToDate,
@@ -148,21 +138,24 @@ impl FamilyDevice {
         };
         Self {
             id: DeviceId::Tablet(tablet.id),
-            title: tablet_title(tablet.id, tablet.name.as_ref()),
+            title: tablet_title_in(texts, tablet.id, tablet.name.as_ref()),
             state,
             detail: match tablet.app_version {
-                Some(_) => format!("Tablette. {}", app(TABLET_APP_NAME, tablet.app_version)),
-                None => "Tablette, dans un navigateur ou avec une ancienne application.".to_owned(),
+                Some(_) => {
+                    let app = app(&texts.devices, TABLET_APP_NAME, tablet.app_version);
+                    format!("{} {app}", texts.devices.tablet)
+                }
+                None => texts.devices.tablet_without_app.to_owned(),
             },
-            advice: (state == AppState::Old).then_some("Elle se met à jour avec un ordinateur."),
+            advice: (state == AppState::Old).then_some(texts.devices.old_tablet),
             is_gone: false,
         }
     }
 }
 
-fn app(name: &str, version: Option<AppVersion>) -> String {
+fn app(texts: &DeviceTexts, name: &str, version: Option<AppVersion>) -> String {
     match version {
-        Some(version) => format!("{name}, version {version}."),
+        Some(version) => (texts.version)(name, version),
         None => format!("{name}."),
     }
 }
@@ -170,11 +163,15 @@ fn app(name: &str, version: Option<AppVersion>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use family_tablet_model::TabletName;
+    use family_tablet_model::{Language, TabletName};
 
     const LATEST: AppVersion = AppVersion::new(0, 2, 10);
     const OLD: AppVersion = AppVersion::new(0, 2, 9);
     const NOW: Timestamp = Timestamp::constant(1_800_000_000, 0);
+
+    fn texts() -> &'static AdminTexts {
+        AdminTexts::of(Language::French)
+    }
 
     fn hours_ago(hours: i64) -> Timestamp {
         NOW - SignedDuration::from_hours(hours)
@@ -198,7 +195,13 @@ mod tests {
 
     fn device(version: AppVersion, silent_hours: i64, release_hours: i64) -> FamilyDevice {
         let phone = phone(Some(version), Some(silent_hours));
-        FamilyDevice::phone(phone, Some("hier à 18\u{a0}h"), release(release_hours), NOW)
+        FamilyDevice::phone(
+            &texts().devices,
+            phone,
+            Some("Vu hier à 18\u{a0}h."),
+            release(release_hours),
+            NOW,
+        )
     }
 
     fn tablet(name: Option<&str>, app_version: Option<AppVersion>) -> FamilyDevice {
@@ -208,7 +211,7 @@ mod tests {
             paired_at: Timestamp::UNIX_EPOCH,
             app_version,
         };
-        FamilyDevice::tablet(&tablet, release(0))
+        FamilyDevice::tablet(texts(), &tablet, release(0))
     }
 
     #[test]
@@ -242,7 +245,7 @@ mod tests {
             ..release(0)
         };
         let phone = phone(Some(OLD), Some(1));
-        let phone = FamilyDevice::phone(phone, None, unknown_date, NOW);
+        let phone = FamilyDevice::phone(&texts().devices, phone, None, unknown_date, NOW);
         assert_eq!(phone.state, AppState::UpdateToCome);
     }
 
@@ -259,7 +262,10 @@ mod tests {
             assert!(!device(version, 48, 1000).is_gone);
             let gone = device(version, 5 * 24 + 3, 1000);
             assert!(gone.is_gone);
-            assert_eq!(gone.state.words(), "Pas vu depuis 5\u{a0}jours");
+            assert_eq!(
+                (texts().devices.state)(gone.state),
+                "Pas vu depuis 5\u{a0}jours"
+            );
             assert!(gone.advice.is_some());
         }
         assert_eq!(device(LATEST, 49, 0).state, AppState::Unseen { days: 2 });
@@ -267,7 +273,8 @@ mod tests {
 
     #[test]
     fn a_phone_that_was_never_seen_can_be_removed() {
-        let device = FamilyDevice::phone(phone(None, None), None, release(0), NOW);
+        let device =
+            FamilyDevice::phone(&texts().devices, phone(None, None), None, release(0), NOW);
         assert_eq!(device.state, AppState::Unknown);
         assert_eq!(device.detail, "Family Desk.");
         assert!(device.is_gone);

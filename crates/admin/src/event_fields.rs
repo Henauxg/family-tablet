@@ -1,13 +1,23 @@
 use std::iter;
 
 use family_tablet_model::{DisplayPeriod, EventDraft, EventText, EventTextError};
-use family_tablet_screen::{DayPart, french};
+use family_tablet_screen::{DayPart, ScreenTexts};
 use jiff::civil::{Date, DateTime, Time};
 
 use crate::stay::Stay;
+use crate::texts::EventTexts;
 
 const DAY: &str = "%Y-%m-%d";
 const MOMENT: &str = "%Y-%m-%dT%H:%M";
+
+/// A title that the message has on the tablet, from `first_day` on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShownTitle {
+    pub text: String,
+    pub first_day: Date,
+    /// It is still there on the next day.
+    pub lasts: bool,
+}
 
 /// The form's fields, as the browser's inputs hold them.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -69,24 +79,29 @@ impl EventFields {
     }
 
     /// The message's title on the tablet, when it appears.
-    pub fn heading(&self, now: DateTime) -> String {
+    pub fn heading(&self, tablet_texts: &ScreenTexts, texts: &EventTexts, now: DateTime) -> String {
         let Some(day) = parse_day(&self.day) else {
-            return "Quel jour ?".to_owned();
+            return texts.which_day.to_owned();
         };
         let appears_at = moment(&self.appears_at).map_or(now, |appears_at| appears_at.max(now));
-        french::relative_day(day, DayPart::after_night(appears_at).date())
+        (tablet_texts.relative_day)(day, DayPart::after_night(appears_at).date())
     }
 
     /// Says which titles the message has while it is on screen: they follow the date.
-    pub fn headings_sentence(&self, now: DateTime) -> Option<String> {
+    pub fn headings_sentence(
+        &self,
+        tablet_texts: &ScreenTexts,
+        texts: &EventTexts,
+        now: DateTime,
+    ) -> Option<String> {
         use jiff::ToSpan;
 
-        let (day, display) = (parse_day(&self.day)?, self.period(now).ok()?);
+        let (day, display) = (parse_day(&self.day)?, self.period(texts, now).ok()?);
         let first = first_shown(now, display).date();
         let is_shown = |date: &Date| {
             DayPart::after_night(date.to_datetime(Time::midnight())) < display.disappears_at()
         };
-        // The dates on which `french::relative_day` changes its words.
+        // The dates on which `ScreenTexts::relative_day` changes its words.
         let changes = [
             day.checked_sub(6.days()).ok(),
             day.yesterday().ok(),
@@ -101,18 +116,14 @@ impl EventFields {
             let next = start.tomorrow().ok();
             let lasts =
                 next.is_some_and(|next| starts.get(index + 1) != Some(&next) && is_shown(&next));
-            let from = if lasts { "dès le" } else { "le" };
-            let (heading, date) = (
-                french::relative_day(day, *start),
-                french::day_and_month(*start),
-            );
-            format!("« {heading} » {from} {date}")
+            ShownTitle {
+                text: (tablet_texts.relative_day)(day, *start),
+                first_day: *start,
+                lasts,
+            }
         });
-        let headings: Vec<String> = headings.collect();
-        Some(french::unbroken(&format!(
-            "Titre : {}.",
-            headings.join(", puis ")
-        )))
+        let headings: Vec<ShownTitle> = headings.collect();
+        Some((texts.titles)(&headings))
     }
 
     pub fn day(&self) -> &str {
@@ -170,37 +181,28 @@ impl EventFields {
     }
 
     /// The event, or what is wrong with the fields, for the user.
-    pub fn draft(&self, now: DateTime) -> Result<EventDraft, String> {
+    pub fn draft(&self, texts: &EventTexts, now: DateTime) -> Result<EventDraft, String> {
         let text = EventText::try_new(&self.text).map_err(|error| match error {
-            EventTextError::Empty => "Écrivez le message.".to_owned(),
-            EventTextError::TooLong => {
-                format!(
-                    "Le message dépasse {} caractères.",
-                    EventText::MAX_CHARACTERS
-                )
-            }
+            EventTextError::Empty => texts.no_text.to_owned(),
+            EventTextError::TooLong => (texts.text_too_long)(EventText::MAX_CHARACTERS),
         })?;
         Ok(EventDraft {
             text,
-            day: parse_day(&self.day).ok_or("Indiquez le jour.")?,
-            display: self.period(now)?,
+            day: parse_day(&self.day).ok_or(texts.no_day)?,
+            display: self.period(texts, now)?,
         })
     }
 
     /// When the message is on screen, or why it never is, for the user.
-    pub fn period(&self, now: DateTime) -> Result<DisplayPeriod, String> {
-        let appears_at = moment(&self.appears_at).ok_or("Indiquez quand le message apparaît.")?;
-        let disappears_at =
-            moment(&self.disappears_at).ok_or("Indiquez quand le message disparaît.")?;
+    pub fn period(&self, texts: &EventTexts, now: DateTime) -> Result<DisplayPeriod, String> {
+        let appears_at = moment(&self.appears_at).ok_or(texts.no_appearance)?;
+        let disappears_at = moment(&self.disappears_at).ok_or(texts.no_disappearance)?;
         let display = DisplayPeriod::try_new(appears_at, disappears_at)
-            .map_err(|_| "Le message doit disparaître après être apparu.")?;
+            .map_err(|_| texts.disappears_first)?;
         if disappears_at <= now {
-            Err("Cette période est passée : le message ne s’affichera pas.".to_owned())
+            Err(texts.is_over.to_owned())
         } else if first_shown(now, display) >= disappears_at {
-            Err(
-                "La tablette est en mode nuit à ce moment : le message ne s’affichera pas."
-                    .to_owned(),
-            )
+            Err(texts.is_at_night.to_owned())
         } else {
             Ok(display)
         }
@@ -245,14 +247,6 @@ pub enum Phase {
 }
 
 impl Phase {
-    pub fn title(self) -> &'static str {
-        match self {
-            Self::Now => "À l’écran maintenant",
-            Self::Later => "À venir",
-            Self::Over => "Passés",
-        }
-    }
-
     pub fn at(now: DateTime, display: DisplayPeriod) -> Self {
         if display.disappears_at() <= now {
             Self::Over
@@ -265,21 +259,29 @@ impl Phase {
 }
 
 /// Says when the message will be on screen once saved.
-pub fn display_sentence(now: DateTime, display: DisplayPeriod) -> String {
+pub fn display_sentence(texts: &EventTexts, now: DateTime, display: DisplayPeriod) -> String {
     let start = first_shown(now, display);
-    let end = french::moment(display.disappears_at(), start.date());
     if start <= now {
-        format!("S’affichera tout de suite, jusqu’à {end}.")
+        (texts.shows_now)(display.disappears_at(), now.date())
     } else {
-        let start = french::moment(start, now.date());
-        format!("S’affichera à partir de : {start}, jusqu’à {end}.")
+        (texts.shows_later)(start, display.disappears_at(), now.date())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::texts::AdminTexts;
+    use family_tablet_model::Language;
     use jiff::civil;
+
+    fn texts() -> &'static EventTexts {
+        &AdminTexts::of(Language::French).events
+    }
+
+    fn tablet_texts() -> &'static ScreenTexts {
+        ScreenTexts::of(Language::French)
+    }
 
     fn on(day: i8, hour: i8, minute: i8) -> DateTime {
         civil::date(2026, 12, day).at(hour, minute, 0, 0)
@@ -319,10 +321,15 @@ mod tests {
         fields.set_day("9999-12-31".to_owned(), now);
         for stay in Stay::ALL {
             fields.set_stay(Some(stay));
-            assert!(fields.headings_sentence(now).is_some(), "{stay:?}");
+            assert!(
+                fields
+                    .headings_sentence(tablet_texts(), texts(), now)
+                    .is_some(),
+                "{stay:?}"
+            );
         }
         fields.set_appears_at("9999-12-31T23:00".to_owned());
-        assert!(fields.period(now).is_err());
+        assert!(fields.period(texts(), now).is_err());
     }
 
     #[test]
@@ -335,7 +342,7 @@ mod tests {
         };
         let mut fields = EventFields::from_draft(&draft);
         assert_eq!(fields.stay(), Some(Stay::ThreeDays));
-        assert_eq!(fields.draft(now).unwrap(), draft);
+        assert_eq!(fields.draft(texts(), now).unwrap(), draft);
         fields.set_day("2026-12-27".to_owned(), now);
         assert_eq!(period(&fields), ("2026-12-25T09:00", "2026-12-28T09:00"));
     }
@@ -360,35 +367,41 @@ mod tests {
     fn a_period_that_never_shows_is_refused() {
         let now = on(22, 13, 20);
         let mut fields = EventFields::new(now);
-        assert!(fields.draft(now).is_err(), "the text is empty");
+        assert!(fields.draft(texts(), now).is_err(), "the text is empty");
         fields.text = "Bonjour".to_owned();
-        assert!(fields.draft(now).is_ok());
+        assert!(fields.draft(texts(), now).is_ok());
 
         fields.set_disappears_at("2026-12-22T13:20".to_owned());
-        assert!(fields.draft(now).is_err(), "it disappears as it appears");
+        assert!(
+            fields.draft(texts(), now).is_err(),
+            "it disappears as it appears"
+        );
 
         fields.set_appears_at("2026-12-22T09:00".to_owned());
-        assert!(fields.draft(now).is_err(), "the period is over");
+        assert!(fields.draft(texts(), now).is_err(), "the period is over");
 
         fields.set_appears_at("2026-12-22T23:00".to_owned());
         fields.set_disappears_at("2026-12-23T07:00".to_owned());
-        assert!(fields.draft(now).is_err(), "it is night");
+        assert!(fields.draft(texts(), now).is_err(), "it is night");
         fields.set_disappears_at("2026-12-23T07:01".to_owned());
-        assert!(fields.draft(now).is_ok());
+        assert!(fields.draft(texts(), now).is_ok());
     }
 
     #[test]
     fn the_heading_is_the_one_seen_when_the_message_appears() {
         let now = on(22, 13, 20);
         let mut fields = EventFields::new(now);
-        assert_eq!(fields.heading(now), "Aujourd’hui");
+        assert_eq!(fields.heading(tablet_texts(), texts(), now), "Aujourd’hui");
         fields.set_appears_at("2026-12-22T13:00".to_owned());
         fields.set_day("2026-12-23".to_owned(), now);
-        assert_eq!(fields.heading(now), "Demain, mercredi");
+        assert_eq!(
+            fields.heading(tablet_texts(), texts(), now),
+            "Demain, mercredi"
+        );
         fields.set_appears_at("2026-12-22T22:30".to_owned());
-        assert_eq!(fields.heading(now), "Aujourd’hui");
+        assert_eq!(fields.heading(tablet_texts(), texts(), now), "Aujourd’hui");
         fields.set_day(String::new(), now);
-        assert_eq!(fields.heading(now), "Quel jour ?");
+        assert_eq!(fields.heading(tablet_texts(), texts(), now), "Quel jour ?");
     }
 
     #[test]
@@ -396,7 +409,9 @@ mod tests {
         let now = on(22, 13, 20);
         let mut fields = EventFields::new(now);
         let sentence = |fields: &EventFields| {
-            let sentence = fields.headings_sentence(now).unwrap();
+            let sentence = fields
+                .headings_sentence(tablet_texts(), texts(), now)
+                .unwrap();
             sentence.replace('\u{a0}', " ")
         };
         assert_eq!(sentence(&fields), "Titre : « Aujourd’hui » le 22 décembre.");
@@ -418,18 +433,18 @@ mod tests {
              puis « Aujourd’hui » le 30 décembre."
         );
         fields.set_day(String::new(), now);
-        assert_eq!(fields.headings_sentence(now), None);
+        assert_eq!(fields.headings_sentence(tablet_texts(), texts(), now), None);
     }
 
     #[test]
     fn the_sentence_and_the_phase_know_the_night() {
         let display = DisplayPeriod::try_new(on(22, 21, 2), on(23, 9, 0)).unwrap();
         assert_eq!(
-            display_sentence(on(22, 21, 30), display),
+            display_sentence(texts(), on(22, 21, 30), display),
             "S’affichera tout de suite, jusqu’à mercredi 23 décembre à 9\u{a0}h."
         );
         assert_eq!(
-            display_sentence(on(22, 23, 2), display),
+            display_sentence(texts(), on(22, 23, 2), display),
             "S’affichera à partir de : mercredi 23 décembre à 7\u{a0}h, jusqu’à 9\u{a0}h."
         );
         assert_eq!(Phase::at(on(22, 21, 30), display), Phase::Now);

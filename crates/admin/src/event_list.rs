@@ -1,10 +1,11 @@
 use dioxus::prelude::*;
 use family_tablet_model::{Event, EventId};
-use family_tablet_screen::{french, local_time};
+use family_tablet_screen::local_time;
 
 use crate::event_fields::Phase;
 use crate::icon::{Icon, Shape};
 use crate::saved_events::SavedEvents;
+use crate::texts::AdminTexts;
 
 /// The messages in one of `phases`, under a title for each phase.
 #[component]
@@ -15,6 +16,7 @@ pub fn EventList(
     /// Told once the server removed it.
     on_remove: Option<EventHandler<EventId>>,
 ) -> Element {
+    let texts = &AdminTexts::of_reader().events;
     let now = local_time::now();
     let events = (saved.events)();
     let sections: Vec<(Phase, Vec<Event>)> = phases
@@ -39,11 +41,11 @@ pub fn EventList(
                 p { class: "problem", role: "alert", "{problem}" }
             }
             if events.is_some() && sections.is_empty() {
-                p { class: "nothing", "Aucun message prévu." }
+                p { class: "nothing", {texts.none} }
             }
             for (phase, events) in sections {
-                section { key: "{phase.title()}",
-                    h2 { class: "group", "{phase.title()}" }
+                section { key: "{phase:?}",
+                    h2 { class: "group", {(texts.phase)(phase)} }
                     for event in events {
                         EventRow { key: "{event.id.get()}", event, phase, on_edit, on_remove: remove }
                     }
@@ -60,47 +62,46 @@ fn EventRow(
     on_edit: EventHandler<Event>,
     on_remove: EventHandler<EventId>,
 ) -> Element {
+    let texts = AdminTexts::of_reader();
     let mut is_confirming = use_signal(|| false);
     let today = local_time::now().date();
     let draft = &event.draft;
     let (appears_at, disappears_at) = (draft.display.appears_at(), draft.display.disappears_at());
     let period = if phase == Phase::Now {
-        format!("À l’écran jusqu’à {}", french::moment(disappears_at, today))
+        (texts.events.on_screen_until)(disappears_at, today)
     } else {
-        let start = french::moment(appears_at, today);
-        let end = french::moment(disappears_at, appears_at.date());
-        format!("Affiché : {start}, jusqu’à {end}")
+        (texts.events.on_screen_between)(appears_at, disappears_at, today)
     };
     let id = event.id;
     let edited = event.clone();
     rsx! {
         article { class: "card event-row", class: if phase == Phase::Now { "on-air" },
-            p { class: "day-tile", title: french::day_and_month(draft.day),
-                "{french::short_weekday(draft.day)}"
+            p { class: "day-tile", title: (texts.events.day_and_month)(draft.day),
+                {(texts.events.short_weekday)(draft.day)}
                 b { "{draft.day.day()}" }
             }
             div {
-                p { class: "event-text", "{french::unbroken(draft.text.as_str())}" }
-                p { class: "hint", "{period}. Écrit par {event.author}." }
+                p { class: "event-text", {(texts.events.unbroken)(draft.text.as_str())} }
+                p { class: "hint", "{period} {(texts.events.written_by)(&event.author)}" }
             }
             if is_confirming() {
                 div { class: "actions",
-                    button { class: "danger", onclick: move |_| on_remove.call(id), "Supprimer" }
-                    button { onclick: move |_| is_confirming.set(false), "Garder" }
+                    button { class: "danger", onclick: move |_| on_remove.call(id), {texts.common.delete} }
+                    button { onclick: move |_| is_confirming.set(false), {texts.common.keep} }
                 }
             } else {
                 div { class: "tools",
                     button {
                         class: "icon-button",
-                        "aria-label": "Modifier le message",
-                        title: "Modifier",
+                        "aria-label": texts.events.edit,
+                        title: texts.common.edit,
                         onclick: move |_| on_edit.call(edited.clone()),
                         Icon { shape: Shape::Pencil }
                     }
                     button {
                         class: "icon-button",
-                        "aria-label": "Supprimer le message",
-                        title: "Supprimer",
+                        "aria-label": texts.events.delete,
+                        title: texts.common.delete,
                         onclick: move |_| is_confirming.set(true),
                         Icon { shape: Shape::Bin }
                     }

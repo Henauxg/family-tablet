@@ -1,7 +1,8 @@
 use std::time::Duration;
 
 use family_tablet_model::{
-    Event, NightCalls, Photo, PhotoInterval, TabletHangUp, TabletReport, TabletState, paths,
+    Event, Language, NightCalls, Photo, PhotoInterval, TabletHangUp, TabletReport, TabletState,
+    paths,
 };
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
@@ -16,6 +17,7 @@ const MESSAGE_INTERVAL: Duration = Duration::from_secs(20);
 /// Everything the screen shows.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Schedule {
+    pub language: Language,
     pub contacts: Vec<Contact>,
     /// By day.
     pub events: Vec<Event>,
@@ -50,8 +52,9 @@ pub enum Panel<'schedule> {
 }
 
 impl Schedule {
-    pub fn from_state(state: TabletState) -> Self {
+    pub fn from_state(state: TabletState, language: Language) -> Self {
         Self {
+            language,
             contacts: state.contacts.into_iter().map(Contact::from).collect(),
             events: state.events,
             photos: state.photos.into_iter().map(ScreenPhoto::from).collect(),
@@ -62,8 +65,9 @@ impl Schedule {
     }
 
     /// Only what was on the screen that `report` tells of, so at its time it shows the same.
-    pub fn from_report(report: &TabletReport) -> Self {
+    pub fn from_report(report: &TabletReport, language: Language) -> Self {
         Self {
+            language,
             contacts: report.contacts.iter().cloned().map(Contact::from).collect(),
             events: report.message.clone().into_iter().collect(),
             photos: report
@@ -149,15 +153,16 @@ mod tests {
             id: PhotoId::new(id),
             caption: Caption::default(),
         };
-        Schedule::from_state(TabletState {
-            events: sample::events(today()),
+        let state = TabletState {
+            events: sample::events(Language::French, today()),
             contacts: sample::contacts()
                 .into_iter()
                 .map(|contact| contact.card)
                 .collect(),
             photos: [1, 2, 3].map(photo).to_vec(),
             settings: TabletSettings::default(),
-        })
+        };
+        Schedule::from_state(state, Language::French)
     }
 
     #[test]
@@ -224,7 +229,7 @@ mod tests {
         for minute in 0..24 * 60 {
             let now = at(0, 0) + minute.minutes();
             let report = schedule.report(now, None);
-            let shown = Schedule::from_report(&report);
+            let shown = Schedule::from_report(&report, schedule.language);
             assert_eq!(shown.report(now, None), report, "at {now}");
             if DayPart::at(now.time()) != DayPart::Night {
                 assert_eq!(shown.panel_at(now), schedule.panel_at(now), "at {now}");

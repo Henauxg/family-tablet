@@ -7,9 +7,11 @@ use crate::app::{Session, note_error};
 use crate::contact_form::ContactForm;
 use crate::contact_tile::ContactTile;
 use crate::icon::{Icon, Shape};
+use crate::texts::AdminTexts;
 
 #[component]
 pub fn ContactsPage() -> Element {
+    let texts = AdminTexts::of_reader();
     let session: Signal<Session> = use_context();
     let mut contacts: Signal<Option<Vec<Contact>>> = use_signal(|| None);
     let mut members: Signal<Vec<Member>> = use_signal(Vec::new);
@@ -44,8 +46,8 @@ pub fn ContactsPage() -> Element {
     rsx! {
         document::Stylesheet { href: SCREEN_STYLE }
         header { class: "page-head",
-            h1 { "Contacts" }
-            p { class: "hint", "{count} sur {MAX_CONTACTS}, pour garder de grands boutons sur la tablette" }
+            h1 { {texts.pages.contacts} }
+            p { class: "hint", {(texts.contacts.count)(count, MAX_CONTACTS)} }
         }
         if let Some(problem) = problem() {
             p { class: "problem", role: "alert", "{problem}" }
@@ -63,8 +65,8 @@ pub fn ContactsPage() -> Element {
                 if count < MAX_CONTACTS {
                     if is_adding() {
                         section { class: "card contact-tile",
-                            h2 { "Nouveau contact" }
-                            p { class: "hint", "Chaque personne à appeler a besoin d’un compte, qui se crée sur le serveur." }
+                            h2 { {texts.contacts.new} }
+                            p { class: "hint", {texts.contacts.needs_account} }
                             ContactForm {
                                 id: "new",
                                 edited: None,
@@ -76,7 +78,7 @@ pub fn ContactsPage() -> Element {
                     } else {
                         button { class: "add-tile", onclick: move |_| is_adding.set(true),
                             Icon { shape: Shape::Plus }
-                            "Ajouter un contact"
+                            {texts.contacts.add}
                         }
                     }
                 }

@@ -1,30 +1,35 @@
 use dioxus::prelude::*;
-use family_tablet_model::Event;
+use family_tablet_model::{Event, Language};
 use jiff::civil::{Date, DateTime};
 
 use crate::clock_face::ClockFace;
 use crate::contact::Contact;
 use crate::contact_bar::ContactBar;
 use crate::day_part::DayPart;
-use crate::french;
 use crate::message_panel::MessagePanel;
 use crate::schedule::{Panel, Schedule, ScreenPhoto};
+use crate::texts::ScreenTexts;
 
 const SUN: Asset = asset!("/assets/sun.svg");
 const MOON: Asset = asset!("/assets/moon.svg");
 
 #[component]
 pub fn HomeScreen(now: DateTime, schedule: Schedule, on_call: EventHandler<Contact>) -> Element {
+    let language = schedule.language;
+    let texts = ScreenTexts::of(language);
     let part = DayPart::at(now.time());
     let sky = match part {
         DayPart::Morning | DayPart::Afternoon => SUN,
         DayPart::Evening | DayPart::Night => MOON,
     };
-    let weekday = french::weekday(now.date());
-    let day = french::day_and_month(now.date());
 
     let panel = match schedule.panel_at(now) {
-        Panel::Message(message) => Some(message_panel(message, &schedule.contacts, now.date())),
+        Panel::Message(message) => Some(message_panel(
+            language,
+            message,
+            &schedule.contacts,
+            now.date(),
+        )),
         Panel::Photo(photo) => Some(photo_panel(photo)),
         Panel::Empty => None,
     };
@@ -36,23 +41,24 @@ pub fn HomeScreen(now: DateTime, schedule: Schedule, on_call: EventHandler<Conta
             section { class: "now",
                 img { class: "sky", src: sky, alt: "" }
                 ClockFace { time: now.time() }
-                p { class: "day-part", "{part.sentence()}" }
-                p { class: "date", "{weekday} {day}" }
+                p { class: "day-part", {(texts.part_of_day)(part)} }
+                p { class: "date", {(texts.date)(now.date())} }
             }
             if let Some(panel) = &panel {
                 section { class: "panel", {panel} }
             }
-            ContactBar { contacts: schedule.contacts.clone(), on_call }
+            ContactBar { language, contacts: schedule.contacts.clone(), on_call }
         }
     }
 }
 
-fn message_panel(event: &Event, contacts: &[Contact], today: Date) -> Element {
-    let day = french::relative_day(event.draft.day, today);
+fn message_panel(language: Language, event: &Event, contacts: &[Contact], today: Date) -> Element {
+    let texts = ScreenTexts::of(language);
+    let day = (texts.relative_day)(event.draft.day, today);
     let author = event.author.clone();
     rsx! {
-        MessagePanel { heading: day, author, contacts: contacts.to_vec(),
-            p { "{french::unbroken(event.draft.text.as_str())}" }
+        MessagePanel { language, heading: day, author, contacts: contacts.to_vec(),
+            p { {(texts.unbroken)(event.draft.text.as_str())} }
         }
     }
 }

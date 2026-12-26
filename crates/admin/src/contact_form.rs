@@ -1,6 +1,8 @@
 use dioxus::prelude::*;
 use family_tablet_model::{ContactDraft, ContactName, Member, MemberId};
 
+use crate::texts::{AdminTexts, ContactTexts};
+
 /// Writes a contact, or changes `edited`.
 #[component]
 pub fn ContactForm(
@@ -11,6 +13,7 @@ pub fn ContactForm(
     on_save: EventHandler<ContactDraft>,
     on_cancel: Option<EventHandler<()>>,
 ) -> Element {
+    let texts = AdminTexts::of_reader();
     let mut name = use_signal(|| match &edited {
         Some(draft) => draft.name.as_str().to_owned(),
         None => String::new(),
@@ -20,7 +23,7 @@ pub fn ContactForm(
 
     let save = move |event: FormEvent| {
         event.prevent_default();
-        match draft(&name.peek(), *member.peek()) {
+        match draft(&texts.contacts, &name.peek(), *member.peek()) {
             Ok(draft) => {
                 problem.set(None);
                 on_save.call(draft);
@@ -45,9 +48,9 @@ pub fn ContactForm(
         form { onsubmit: save,
             div { class: "pair",
                 div {
-                    label { r#for: "{id}-member", "Compte à appeler" }
+                    label { r#for: "{id}-member", {texts.contacts.account} }
                     select { id: "{id}-member", onchange: choose_account,
-                        option { value: "", disabled: true, selected: member().is_none(), "Choisissez…" }
+                        option { value: "", disabled: true, selected: member().is_none(), {texts.contacts.choose_account} }
                         for account in members {
                             option {
                                 key: "{account.id.get()}",
@@ -59,7 +62,7 @@ pub fn ContactForm(
                     }
                 }
                 div {
-                    label { r#for: "{id}-name", "Nom sur le bouton" }
+                    label { r#for: "{id}-name", {texts.contacts.name} }
                     input {
                         id: "{id}-name",
                         value: "{name}",
@@ -73,9 +76,9 @@ pub fn ContactForm(
                 p { class: "problem", role: "alert", "{problem}" }
             }
             div { class: "actions",
-                button { class: "primary", r#type: "submit", "Enregistrer" }
+                button { class: "primary", r#type: "submit", {texts.common.save} }
                 if let Some(on_cancel) = on_cancel {
-                    button { r#type: "button", onclick: move |_| on_cancel.call(()), "Annuler" }
+                    button { r#type: "button", onclick: move |_| on_cancel.call(()), {texts.common.cancel} }
                 }
             }
         }
@@ -83,13 +86,13 @@ pub fn ContactForm(
 }
 
 /// The contact, or what is wrong with it, for the user.
-fn draft(name: &str, member: Option<MemberId>) -> Result<ContactDraft, String> {
-    let member = member.ok_or("Choisissez le compte à appeler.")?;
-    let name = ContactName::try_new(name).map_err(|_| {
-        format!(
-            "Le nom a de 1 à {} caractères.",
-            ContactName::MAX_CHARACTERS
-        )
-    })?;
+fn draft(
+    texts: &ContactTexts,
+    name: &str,
+    member: Option<MemberId>,
+) -> Result<ContactDraft, String> {
+    let member = member.ok_or(texts.no_account)?;
+    let name =
+        ContactName::try_new(name).map_err(|_| (texts.wrong_name)(ContactName::MAX_CHARACTERS))?;
     Ok(ContactDraft { name, member })
 }

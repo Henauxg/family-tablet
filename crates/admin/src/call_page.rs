@@ -6,6 +6,7 @@ use web_sys::UrlSearchParams;
 use crate::answered_card::AnsweredCard;
 use crate::feed::use_feed;
 use crate::phone_app::{self, AppMessage};
+use crate::texts::AdminTexts;
 
 const MISSED_MILLISECONDS: u32 = 4_000;
 
@@ -27,6 +28,7 @@ pub fn wanted_call() -> Option<CallId> {
 /// One call and nothing else: a locked phone shows it, to whoever holds the phone.
 #[component]
 pub fn CallPage(wanted: CallId) -> Element {
+    let texts = AdminTexts::of_reader();
     let mut answer = use_signal(|| Answer::Waiting);
     use_feed(paths::CALLS, move |calls: Option<Vec<IncomingCall>>| {
         let Some(calls) = calls.filter(|_| *answer.peek() == Answer::Waiting) else {
@@ -45,7 +47,7 @@ pub fn CallPage(wanted: CallId) -> Element {
     rsx! {
         main { class: "call-page",
             match answer() {
-                Answer::Waiting => rsx! { p { role: "status", "Connexion…" } },
+                Answer::Waiting => rsx! { p { role: "status", {texts.common.connecting} } },
                 Answer::Talking(call) => rsx! {
                     AnsweredCard {
                         call,
@@ -55,8 +57,8 @@ pub fn CallPage(wanted: CallId) -> Element {
                         },
                     }
                 },
-                Answer::Missed => rsx! { p { role: "status", "L’appel est déjà terminé." } },
-                Answer::Over => rsx! { p { role: "status", "Appel terminé" } },
+                Answer::Missed => rsx! { p { role: "status", {texts.calls.already_over} } },
+                Answer::Over => rsx! { p { role: "status", {texts.calls.over} } },
             }
         }
     }

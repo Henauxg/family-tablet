@@ -50,4 +50,4 @@ The tablet, the back-end and both Android apps speak French only, and their text
 
 - **Who chooses:** the family chooses the tablet's language in the back-end. The back-end and the phone app follow the browser or the phone.
 - **Where the texts go:** one file per language, checked as the code compiles, so that no text is missing in one of them.
-- **More than words:** the dates and the parts of the day (`crates/screen/src/french.rs`), the word that opens the way out of the tablet's app, and the length of each text on a screen in large letters.
+- **More than words:** the dates and the parts of the day (`crates/screen/src/texts/french.rs`), the word that opens the way out of the tablet's app, and the length of each text on a screen in large letters.

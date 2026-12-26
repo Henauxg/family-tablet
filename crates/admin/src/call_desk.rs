@@ -5,6 +5,7 @@ use crate::answered_card::AnsweredCard;
 use crate::app::{APP_NAME, Session, note_error};
 use crate::feed::use_feed;
 use crate::tablet_title::tablet_title;
+use crate::texts::AdminTexts;
 use crate::{api, phone_app};
 
 const RING: Asset = asset!("/assets/ring.wav");
@@ -12,6 +13,7 @@ const RING: Asset = asset!("/assets/ring.wav");
 /// Rings when a tablet calls the member, whichever page is shown, and holds the call.
 #[component]
 pub fn CallDesk() -> Element {
+    let texts = &AdminTexts::of_reader().calls;
     let session: Signal<Session> = use_context();
     let mut ringing: Signal<Vec<IncomingCall>> = use_signal(Vec::new);
     let mut answered: Signal<Option<IncomingCall>> = use_signal(|| None);
@@ -38,7 +40,7 @@ pub fn CallDesk() -> Element {
             || APP_NAME.to_owned(),
             |call| {
                 let title = tablet_title(call.tablet, call.tablet_name.as_ref());
-                format!("☎ {title} appelle")
+                (texts.page_title)(&title)
             },
         ));
     });
@@ -60,20 +62,21 @@ fn RingingCard(
     on_answer: EventHandler<IncomingCall>,
     on_decline: EventHandler<IncomingCall>,
 ) -> Element {
+    let texts = &AdminTexts::of_reader().calls;
     let title = tablet_title(call.tablet, call.tablet_name.as_ref());
     let answered = call.clone();
     let is_audible = use_hook(|| !is_behind_the_app());
     rsx! {
-        section { class: "call-card ringing", role: "alertdialog", "aria-label": "Appel entrant",
+        section { class: "call-card ringing", role: "alertdialog", "aria-label": texts.incoming,
             if is_audible {
                 // Browsers keep it silent on a page that nobody touched yet.
                 audio { src: RING, autoplay: true, r#loop: true }
             }
             h2 { "{title}" }
-            p { "vous appelle" }
+            p { {texts.calls_you} }
             div { class: "actions",
-                button { class: "answer", onclick: move |_| on_answer.call(answered.clone()), "Répondre" }
-                button { class: "hang-up", onclick: move |_| on_decline.call(call.clone()), "Refuser" }
+                button { class: "answer", onclick: move |_| on_answer.call(answered.clone()), {texts.answer} }
+                button { class: "hang-up", onclick: move |_| on_decline.call(call.clone()), {texts.decline} }
             }
         }
     }

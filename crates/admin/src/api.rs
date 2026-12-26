@@ -10,6 +10,8 @@ use gloo_net::http::{Request, RequestBuilder, Response};
 use js_sys::Uint8Array;
 use serde::Serialize;
 
+use crate::texts::AdminTexts;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ApiError {
     SignedOut,
@@ -20,13 +22,15 @@ pub enum ApiError {
 }
 
 impl ApiError {
+    /// What the reader of the page must know.
     pub fn message(self) -> &'static str {
+        let texts = &AdminTexts::of_reader().errors;
         match self {
-            Self::SignedOut => "Vous n’êtes plus connecté.",
-            Self::AppTooOld => "Mettez à jour l’application.",
-            Self::TooManyAttempts => "Trop d’essais. Réessayez dans 15 minutes.",
-            Self::Refused => "Le serveur a refusé. Rechargez la page et réessayez.",
-            Self::Unreachable => "Le serveur ne répond pas. Rien n’a été enregistré.",
+            Self::SignedOut => texts.signed_out,
+            Self::AppTooOld => texts.app_too_old,
+            Self::TooManyAttempts => texts.too_many_attempts,
+            Self::Refused => texts.refused,
+            Self::Unreachable => texts.unreachable,
         }
     }
 }

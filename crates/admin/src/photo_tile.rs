@@ -4,6 +4,7 @@ use family_tablet_model::{Caption, Photo, PhotoId, paths};
 use crate::api;
 use crate::app::{Session, note_error};
 use crate::icon::{Icon, Shape};
+use crate::texts::AdminTexts;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum TileMode {
@@ -15,6 +16,7 @@ enum TileMode {
 /// A photo with its caption on it, as on the tablet.
 #[component]
 pub fn PhotoTile(photo: Photo, is_on_screen: bool, on_remove: EventHandler<PhotoId>) -> Element {
+    let texts = AdminTexts::of_reader();
     let session: Signal<Session> = use_context();
     let id = photo.id;
     let mut mode = use_signal(|| TileMode::Shown);
@@ -51,7 +53,7 @@ pub fn PhotoTile(photo: Photo, is_on_screen: bool, on_remove: EventHandler<Photo
         article { class: "photo-tile",
             img { src: paths::photo_image(id), alt: "{caption.read().as_str()}", loading: "lazy" }
             if is_on_screen {
-                p { class: "on-screen", "À l’écran" }
+                p { class: "on-screen", {texts.photos.on_screen} }
             }
             if let Some(problem) = problem() {
                 p { class: "problem", role: "alert", "{problem}" }
@@ -59,20 +61,20 @@ pub fn PhotoTile(photo: Photo, is_on_screen: bool, on_remove: EventHandler<Photo
             match mode() {
                 TileMode::Shown => rsx! {
                     div { class: "tools",
-                        button { class: "icon-button", "aria-label": "Modifier la légende", title: "Modifier la légende", onclick: write,
+                        button { class: "icon-button", "aria-label": texts.photos.edit_caption, title: texts.photos.edit_caption, onclick: write,
                             Icon { shape: Shape::Pencil }
                         }
                         button {
                             class: "icon-button",
-                            "aria-label": "Supprimer la photo",
-                            title: "Supprimer la photo",
+                            "aria-label": texts.photos.delete,
+                            title: texts.photos.delete,
                             onclick: move |_| mode.set(TileMode::AboutToGo),
                             Icon { shape: Shape::Bin }
                         }
                     }
                     button { class: "caption", onclick: write,
                         if caption.read().as_str().is_empty() {
-                            em { "+ Ajouter une légende" }
+                            em { {texts.photos.add_caption} }
                         } else {
                             "{caption.read().as_str()}"
                         }
@@ -86,10 +88,10 @@ pub fn PhotoTile(photo: Photo, is_on_screen: bool, on_remove: EventHandler<Photo
                             save()
                         },
                         input {
-                            "aria-label": "Légende",
+                            "aria-label": texts.photos.caption,
                             value: "{typed}",
                             maxlength: Caption::MAX_CHARACTERS as i64,
-                            placeholder: "Légende",
+                            placeholder: texts.photos.caption,
                             autocomplete: "off",
                             oninput: move |event| typed.set(event.value()),
                             onkeydown: move |event| {
@@ -107,10 +109,10 @@ pub fn PhotoTile(photo: Photo, is_on_screen: bool, on_remove: EventHandler<Photo
                 },
                 TileMode::AboutToGo => rsx! {
                     div { class: "confirm",
-                        p { "Supprimer cette photo ?" }
+                        p { {texts.photos.confirm_delete} }
                         div {
-                            button { class: "danger", onclick: move |_| on_remove.call(id), "Supprimer" }
-                            button { onclick: move |_| mode.set(TileMode::Shown), "Garder" }
+                            button { class: "danger", onclick: move |_| on_remove.call(id), {texts.common.delete} }
+                            button { onclick: move |_| mode.set(TileMode::Shown), {texts.common.keep} }
                         }
                     }
                 },

@@ -24,7 +24,13 @@ pub fn TabletScreen(
         document::Stylesheet { href: STYLE }
         div { class: "tablet",
             if let Some(call) = call {
-                CallScreen { call, tablet_hang_up: schedule.tablet_hang_up, now, on_end }
+                CallScreen {
+                    language: schedule.language,
+                    call,
+                    tablet_hang_up: schedule.tablet_hang_up,
+                    now,
+                    on_end,
+                }
             } else if DayPart::at(now.time()) == DayPart::Night {
                 NightScreen { now, schedule, on_call }
             } else {

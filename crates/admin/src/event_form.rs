@@ -1,11 +1,12 @@
 use dioxus::prelude::*;
-use family_tablet_model::{ContactCard, Event, EventText, Member};
-use family_tablet_screen::{Contact, MessagePanel, STYLE as SCREEN_STYLE, local_time};
+use family_tablet_model::{ContactCard, Event, EventText, Language, Member};
+use family_tablet_screen::{Contact, MessagePanel, STYLE as SCREEN_STYLE, ScreenTexts, local_time};
 
 use crate::api;
 use crate::app::{Session, note_error};
 use crate::event_fields::{self, EventFields};
 use crate::stay::Stay;
+use crate::texts::AdminTexts;
 
 /// Adds an event, or changes `edited`. The text is written in the message as the tablet shows it.
 #[component]
@@ -15,6 +16,9 @@ pub fn EventForm(
     contacts: Vec<ContactCard>,
     on_done: EventHandler<()>,
 ) -> Element {
+    let texts = AdminTexts::of_reader();
+    let language = Language::French;
+    let tablet_texts = ScreenTexts::of(language);
     let session: Signal<Session> = use_context();
     let edited_id = edited.as_ref().map(|event| event.id);
     let author = edited
@@ -29,7 +33,7 @@ pub fn EventForm(
 
     let save = move |event: FormEvent| async move {
         event.prevent_default();
-        let draft = match fields.peek().draft(local_time::now()) {
+        let draft = match fields.peek().draft(&texts.events, local_time::now()) {
             Ok(draft) => draft,
             Err(text) => return problem.set(Some(text)),
         };
@@ -47,29 +51,35 @@ pub fn EventForm(
 
     let now = local_time::now();
     let characters = fields.read().text.trim().chars().count();
-    let period = fields.read().period(now);
+    let period = fields.read().period(&texts.events, now);
     let is_never_shown = period.is_err();
     let sentence = period.map_or_else(
         |text| text,
-        |display| event_fields::display_sentence(now, display),
+        |display| event_fields::display_sentence(&texts.events, now, display),
     );
-    let headings = fields.read().headings_sentence(now);
+    let headings = fields
+        .read()
+        .headings_sentence(tablet_texts, &texts.events, now);
     let stay = fields.read().stay();
     let contacts: Vec<Contact> = contacts.into_iter().map(Contact::from).collect();
 
     rsx! {
         document::Stylesheet { href: SCREEN_STYLE }
         form { class: "card", onsubmit: save,
-            h2 { if edited_id.is_some() { "Modifier le message" } else { "Nouveau message" } }
+            h2 { if edited_id.is_some() { {texts.events.edit} } else { {texts.events.new} } }
             div { class: "poster",
-                MessagePanel { heading: fields.read().heading(now), author, contacts,
+                MessagePanel {
+                    language,
+                    heading: fields.read().heading(tablet_texts, &texts.events, now),
+                    author,
+                    contacts,
                     div { class: "writing",
                         // It has the text's size, which a text area does not take by itself.
                         div { class: "text-size", "aria-hidden": "true", "{fields.read().text} " }
                         textarea {
-                            "aria-label": "Message",
+                            "aria-label": texts.events.text,
                             "aria-describedby": "characters",
-                            placeholder: "Écrivez votre message ici…",
+                            placeholder: texts.events.placeholder,
                             value: "{fields.read().text}",
                             oninput: move |event| fields.write().set_text(&event.value()),
                             onmounted: move |event| async move {
@@ -86,10 +96,10 @@ pub fn EventForm(
                 id: "characters",
                 class: "hint count",
                 class: if characters > EventText::MAX_CHARACTERS { "over" },
-                "{characters} caractères sur {EventText::MAX_CHARACTERS}"
+                {(texts.events.characters)(characters, EventText::MAX_CHARACTERS)}
             }
             div { class: "rows",
-                label { r#for: "day", "Jour" }
+                label { r#for: "day", {texts.events.day} }
                 input {
                     id: "day",
                     r#type: "date",
@@ -98,31 +108,32 @@ pub fn EventForm(
                         fields.write().set_day(event.value(), local_time::now());
                     },
                 }
-                label { r#for: "appears", "Apparaît" }
+                label { r#for: "appears", {texts.events.appears} }
                 input {
                     id: "appears",
                     r#type: "datetime-local",
                     value: "{fields.read().appears_at()}",
                     oninput: move |event| fields.write().set_appears_at(event.value()),
                 }
-                label { r#for: "stay", "Disparaît" }
+                label { r#for: "stay", {texts.events.disappears} }
                 select {
                     id: "stay",
                     oninput: move |event| {
-                        let chosen = Stay::ALL.into_iter().find(|stay| stay.label() == event.value());
+                        let value = event.value();
+                        let chosen = Stay::ALL.into_iter().find(|stay| format!("{stay:?}") == value);
                         fields.write().set_stay(chosen);
                     },
                     for choice in Stay::ALL {
                         option {
-                            value: choice.label(),
+                            value: "{choice:?}",
                             selected: stay == Some(choice),
-                            "{choice.label()}"
+                            {(texts.events.stay)(choice)}
                         }
                     }
-                    option { value: "", selected: stay.is_none(), "Une date précise…" }
+                    option { value: "", selected: stay.is_none(), {texts.events.exact_date} }
                 }
                 if stay.is_none() {
-                    label { r#for: "disappears", "Le" }
+                    label { r#for: "disappears", {texts.events.exact_date_label} }
                     input {
                         id: "disappears",
                         r#type: "datetime-local",
@@ -144,9 +155,9 @@ pub fn EventForm(
                 p { class: "problem", role: "alert", "{problem}" }
             }
             div { class: "actions",
-                button { class: "primary", r#type: "submit", disabled: is_busy() || is_never_shown, "Enregistrer" }
+                button { class: "primary", r#type: "submit", disabled: is_busy() || is_never_shown, {texts.common.save} }
                 if edited_id.is_some() {
-                    button { r#type: "button", onclick: move |_| on_done.call(()), "Annuler" }
+                    button { r#type: "button", onclick: move |_| on_done.call(()), {texts.common.cancel} }
                 }
             }
         }

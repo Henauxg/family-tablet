@@ -1,11 +1,12 @@
 use dioxus::prelude::*;
 use family_tablet_model::{PairingCode, Tablet, TabletId, TabletName, paths};
-use family_tablet_screen::{french, local_time};
+use family_tablet_screen::local_time;
 use gloo_timers::future::TimeoutFuture;
 
 use crate::api;
 use crate::app::{Session, note_error};
 use crate::tablet_title::tablet_title;
+use crate::texts::AdminTexts;
 
 /// A tablet that connects appears in the list by itself.
 const REFRESH_MILLISECONDS: u32 = 3_000;
@@ -13,6 +14,7 @@ const REFRESH_MILLISECONDS: u32 = 3_000;
 /// The settings that connect, name and disconnect the tablets.
 #[component]
 pub fn PairedTablets() -> Element {
+    let texts = &AdminTexts::of_reader().tablets;
     let session: Signal<Session> = use_context();
     let mut tablets: Signal<Option<Vec<Tablet>>> = use_signal(|| None);
     let mut code: Signal<Option<PairingCode>> = use_signal(|| None);
@@ -52,18 +54,16 @@ pub fn PairedTablets() -> Element {
         }
         section { class: "setting",
             div {
-                h2 { "Connecter une tablette" }
+                h2 { {texts.connect} }
                 p { class: "hint",
-                    "Sur la tablette, ouvrez cette page à l’adresse "
-                    code { "{paths::TABLET_PAGE}" }
-                    ", puis tapez le code."
+                    {(texts.connect_hint)(paths::TABLET_PAGE)}
                 }
                 if let Some(code) = code() {
                     p { class: "code", "{code.code}" }
-                    p { class: "hint", "Il sert une seule fois, dans les 10 minutes." }
+                    p { class: "hint", {texts.code_hint} }
                 }
             }
-            button { onclick: create_code, "Obtenir un code" }
+            button { onclick: create_code, {texts.get_code} }
             if let Some(problem) = problem() {
                 p { class: "problem", role: "alert", "{problem}" }
             }
@@ -84,6 +84,7 @@ fn TabletRow(
     on_rename: EventHandler<()>,
     on_remove: EventHandler<TabletId>,
 ) -> Element {
+    let texts = AdminTexts::of_reader();
     let session: Signal<Session> = use_context();
     let mut mode = use_signal(|| RowMode::Shown);
     let mut name = use_signal(String::new);
@@ -92,7 +93,7 @@ fn TabletRow(
     let title = tablet_title(id, tablet.name.as_ref());
     let current_name = tablet.name.map_or(String::new(), String::from);
     let paired_at = local_time::at(tablet.paired_at);
-    let since = french::moment(paired_at, local_time::now().date());
+    let since = (texts.tablets.connected_since)(paired_at, local_time::now().date());
 
     let rename = move |event: FormEvent| async move {
         event.prevent_default();
@@ -111,38 +112,38 @@ fn TabletRow(
         section { class: "setting",
             if mode() == RowMode::Renamed {
                 form { class: "rename", onsubmit: rename,
-                    label { r#for: "tablet-{id.get()}", "Nom de la tablette" }
+                    label { r#for: "tablet-{id.get()}", {texts.tablets.name} }
                     input {
                         id: "tablet-{id.get()}",
                         value: "{name}",
                         maxlength: TabletName::MAX_CHARACTERS as i64,
-                        placeholder: "Salon",
+                        placeholder: texts.tablets.name_example,
                         autocomplete: "off",
                         oninput: move |event| name.set(event.value()),
                     }
                     div { class: "actions",
-                        button { class: "primary", r#type: "submit", "Enregistrer" }
-                        button { r#type: "button", onclick: move |_| mode.set(RowMode::Shown), "Annuler" }
+                        button { class: "primary", r#type: "submit", {texts.common.save} }
+                        button { r#type: "button", onclick: move |_| mode.set(RowMode::Shown), {texts.common.cancel} }
                     }
                 }
             } else {
                 div {
                     h2 { "{title}" }
-                    p { class: "hint", "Tablette connectée depuis : {since}" }
+                    p { class: "hint", "{since}" }
                 }
                 div { class: "actions",
                     if mode() == RowMode::AboutToGo {
-                        button { class: "danger", onclick: move |_| on_remove.call(id), "Déconnecter" }
-                        button { onclick: move |_| mode.set(RowMode::Shown), "Garder" }
+                        button { class: "danger", onclick: move |_| on_remove.call(id), {texts.tablets.disconnect} }
+                        button { onclick: move |_| mode.set(RowMode::Shown), {texts.common.keep} }
                     } else {
                         button {
                             onclick: move |_| {
                                 name.set(current_name.clone());
                                 mode.set(RowMode::Renamed);
                             },
-                            "Renommer"
+                            {texts.tablets.rename}
                         }
-                        button { onclick: move |_| mode.set(RowMode::AboutToGo), "Déconnecter" }
+                        button { onclick: move |_| mode.set(RowMode::AboutToGo), {texts.tablets.disconnect} }
                     }
                 }
             }

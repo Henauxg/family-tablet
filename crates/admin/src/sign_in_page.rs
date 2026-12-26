@@ -4,9 +4,11 @@ use family_tablet_model::Credentials;
 use crate::api::{self, ApiError};
 use crate::app::{APP_NAME, Session};
 use crate::icon::{Icon, Shape};
+use crate::texts::AdminTexts;
 
 #[component]
 pub fn SignInPage() -> Element {
+    let texts = AdminTexts::of_reader();
     let mut session: Signal<Session> = use_context();
     let mut name = use_signal(String::new);
     let mut password = use_signal(String::new);
@@ -25,7 +27,7 @@ pub fn SignInPage() -> Element {
         match answer {
             Ok(member) => session.set(Session::SignedIn(member)),
             Err(ApiError::SignedOut) => {
-                problem.set(Some("Le prénom ou le mot de passe est incorrect."));
+                problem.set(Some(texts.sign_in.wrong));
             }
             Err(error) => problem.set(Some(error.message())),
         }
@@ -37,15 +39,15 @@ pub fn SignInPage() -> Element {
                     Icon { shape: Shape::Tablet }
                     {APP_NAME}
                 }
-                h1 { "Se connecter" }
-                label { r#for: "name", "Prénom" }
+                h1 { {texts.common.sign_in} }
+                label { r#for: "name", {texts.sign_in.first_name} }
                 input {
                     id: "name",
                     autocomplete: "username",
                     value: "{name}",
                     oninput: move |event| name.set(event.value()),
                 }
-                label { r#for: "password", "Mot de passe" }
+                label { r#for: "password", {texts.sign_in.password} }
                 input {
                     id: "password",
                     r#type: "password",
@@ -56,7 +58,7 @@ pub fn SignInPage() -> Element {
                 if let Some(problem) = problem() {
                     p { class: "problem", role: "alert", "{problem}" }
                 }
-                button { class: "primary", r#type: "submit", disabled: is_busy(), "Se connecter" }
+                button { class: "primary", r#type: "submit", disabled: is_busy(), {texts.common.sign_in} }
             }
         }
     }

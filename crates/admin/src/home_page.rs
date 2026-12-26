@@ -8,10 +8,12 @@ use crate::icon::{Icon, Shape};
 use crate::live_screens::LiveScreens;
 use crate::page::Page;
 use crate::saved_events::use_saved_events;
+use crate::texts::AdminTexts;
 
 /// What the tablet shows now, what it shows next, and its last calls.
 #[component]
 pub fn HomePage(on_open: EventHandler<Page>, on_edit: EventHandler<Event>) -> Element {
+    let texts = AdminTexts::of_reader();
     let saved = use_saved_events();
     rsx! {
         div { class: "columns wide-first",
@@ -20,11 +22,11 @@ pub fn HomePage(on_open: EventHandler<Page>, on_edit: EventHandler<Event>) -> El
                 div { class: "shortcuts",
                     button { class: "primary", onclick: move |_| on_open.call(Page::Events),
                         Icon { shape: Shape::Bubble }
-                        "Écrire un message"
+                        {texts.home.write_message}
                     }
                     button { onclick: move |_| on_open.call(Page::Photos),
                         Icon { shape: Shape::Picture }
-                        "Ajouter des photos"
+                        {texts.photos.add}
                     }
                 }
             }

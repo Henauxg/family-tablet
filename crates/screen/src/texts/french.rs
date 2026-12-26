@@ -1,6 +1,62 @@
-//! Dates and times in French words.
+//! The tablet's texts in French, and how French writes dates and times.
 
 use jiff::civil::{Date, DateTime, Time, Weekday};
+
+use crate::day_part::DayPart;
+use crate::texts::capitalized;
+use crate::texts::screen_texts::{CallTexts, PairingTexts, SampleTexts, ScreenTexts};
+
+pub(super) static TEXTS: ScreenTexts = ScreenTexts {
+    part_of_day: |part| match part {
+        DayPart::Morning => "C’est le matin",
+        DayPart::Afternoon => "C’est l’après-midi",
+        DayPart::Evening => "C’est le soir",
+        DayPart::Night => "C’est la nuit",
+    },
+    date: weekday_and_day,
+    relative_day,
+    unbroken,
+    message_from: |author| format!("Message de {author}"),
+    call: CallTexts {
+        start: "Appeler",
+        ringing: |name| format!("J’appelle {name}…"),
+        ringing_detail: |name| format!("{name} va bientôt répondre."),
+        answered: |name| format!("{name} a répondu"),
+        answered_detail: "Un instant…",
+        talking: |name| format!("Tu parles avec {name}"),
+        talk_time: |minutes| match minutes {
+            0 => "Appel en cours".to_owned(),
+            1 => "Appel en cours, 1 minute".to_owned(),
+            _ => format!("Appel en cours, {minutes} minutes"),
+        },
+        unanswered: |name| format!("{name} ne répond pas"),
+        failed: "L’appel ne marche pas",
+        try_later: "Tu peux réessayer un peu plus tard.",
+        sees_you: |name| format!("{name} te voit"),
+        cancel: "Annuler",
+        hang_up: "Raccrocher",
+        back: "Retour",
+    },
+    pairing: PairingTexts {
+        connecting: "Connexion…",
+        title: "Connecter cette tablette",
+        code: "Code donné par la page de la famille",
+        connect: "Connecter",
+        unreachable: "Le serveur ne répond pas. Vérifiez le Wi-Fi.",
+        too_many_attempts: "Trop d’essais. Demandez un nouveau code.",
+        wrong_code: "Ce code n’est pas valable, ou il a expiré.",
+    },
+    sample: SampleTexts {
+        sea: "Vacances à la mer",
+        chalet: "Le chalet",
+        garden: "Ton jardin",
+        birthday: "Anniversaire de Marie",
+        visit: "Marie vient te voir à 15 h. On fera un gâteau, puis on dînera ensemble.",
+        call: "Marie t’appelle à 10 h",
+        shopping: "Marie t’apporte les courses à 16 h",
+        dinner: "Dîner chez Marie. On vient te chercher.",
+    },
+};
 
 pub fn weekday(date: Date) -> &'static str {
     match date.weekday() {
@@ -42,6 +98,11 @@ pub fn day_and_month(date: Date) -> String {
     }
 }
 
+/// The weekday, the day and the month, such as `mardi 22 décembre`.
+pub fn weekday_and_day(date: Date) -> String {
+    format!("{} {}", weekday(date), day_and_month(date))
+}
+
 /// A time as it is spoken, such as `15 h` or `15 h 30`.
 pub fn time(time: Time) -> String {
     match (time.hour(), time.minute()) {
@@ -57,7 +118,7 @@ pub fn relative_day(date: Date, today: Date) -> String {
         0 => "Aujourd’hui".to_owned(),
         1 => format!("Demain, {weekday}"),
         2..=6 => capitalized(weekday),
-        _ => format!("{} {}", capitalized(weekday), day_and_month(date)),
+        _ => capitalized(&weekday_and_day(date)),
     }
 }
 
@@ -67,7 +128,7 @@ pub fn moment(moment: DateTime, today: Date) -> String {
     if date == today {
         time
     } else {
-        format!("{} {} à {time}", weekday(date), day_and_month(date))
+        format!("{} à {time}", weekday_and_day(date))
     }
 }
 
@@ -79,7 +140,7 @@ pub fn past_moment(moment: DateTime, today: Date) -> String {
     } else if date.tomorrow().ok() == Some(today) {
         format!("hier à {time}")
     } else {
-        format!("{} {} à {time}", weekday(date), day_and_month(date))
+        format!("{} à {time}", weekday_and_day(date))
     }
 }
 
@@ -113,14 +174,6 @@ pub fn unbroken(text: &str) -> String {
         }
     }
     result
-}
-
-pub fn capitalized(word: &str) -> String {
-    let mut letters = word.chars();
-    match letters.next() {
-        Some(first) => format!("{}{}", first.to_uppercase(), letters.as_str()),
-        None => String::new(),
-    }
 }
 
 #[cfg(test)]

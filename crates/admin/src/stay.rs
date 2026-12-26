@@ -34,15 +34,4 @@ impl Stay {
             Self::OneWeek => appears_at.saturating_add(1.week()),
         }
     }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::EndOfDay => "À la fin de la journée",
-            Self::OneHour => "Après 1 heure",
-            Self::ThreeHours => "Après 3 heures",
-            Self::OneDay => "Après 1 jour",
-            Self::ThreeDays => "Après 3 jours",
-            Self::OneWeek => "Après 1 semaine",
-        }
-    }
 }

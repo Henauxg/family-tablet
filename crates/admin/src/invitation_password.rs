@@ -6,6 +6,7 @@ use crate::device::Device;
 use crate::invitation_page::GuideBrand;
 use crate::proposed_password;
 use crate::steps::Steps;
+use crate::texts::AdminTexts;
 
 /// So many characters always fit in `NewPassword::MAX_BYTES`: one takes 3 bytes at most.
 const MAX_TYPED: usize = NewPassword::MAX_BYTES / 3;
@@ -24,6 +25,7 @@ pub fn InvitationPassword(
     on_welcome: EventHandler<Welcome>,
     on_dead_link: EventHandler<()>,
 ) -> Element {
+    let texts = &AdminTexts::of_reader().invitation;
     let mut proposed = use_signal(proposed_password::propose);
     // Without randomness, there is nothing to propose.
     let mut choice = use_signal(|| {
@@ -68,7 +70,7 @@ pub fn InvitationPassword(
     rsx! {
         GuideBrand {}
         Steps { current: 1, count: Device::current().invitation_steps() }
-        h1 { "Bonjour {name}" }
+        h1 { {(texts.hello)(&name)} }
         form { onsubmit: send,
             // A password manager finds the name and the password here, in both cases.
             div { class: "for-manager", "aria-hidden": "true",
@@ -86,24 +88,24 @@ pub fn InvitationPassword(
                 }
             }
             if choice() == Choice::Proposed {
-                p { "Vous pourrez envoyer des messages et des photos sur la tablette, et répondre à ses appels." }
+                p { {texts.purpose} }
                 div { class: "card",
-                    h2 { "Votre mot de passe" }
+                    h2 { {texts.your_password} }
                     p { class: "proposed", "{text}" }
                     button {
                         r#type: "button",
                         onclick: move |_| proposed.set(proposed_password::propose()),
-                        "Proposer un autre"
+                        {texts.propose_another}
                     }
                     p { class: "hint",
-                        b { "Gardez-le dans un gestionnaire de mots de passe." }
-                        " Si votre téléphone propose de l’enregistrer, acceptez."
+                        b { {texts.keep_it_safe} }
+                        " {texts.accept_saving}"
                     }
                 }
             } else {
-                p { "Choisissez votre mot de passe." }
+                p { {texts.choose_yours} }
                 div { class: "card",
-                    label { r#for: "own-password", "Mot de passe" }
+                    label { r#for: "own-password", {texts.password} }
                     input {
                         id: "own-password",
                         r#type: "text",
@@ -120,8 +122,8 @@ pub fn InvitationPassword(
                         }
                     }
                     p { class: "hint",
-                        "Une petite phrase est facile à retenir. "
-                        b { "Gardez-la dans un gestionnaire de mots de passe." }
+                        "{texts.phrase_hint} "
+                        b { {texts.keep_phrase_safe} }
                     }
                 }
             }
@@ -129,15 +131,15 @@ pub fn InvitationPassword(
                 p { class: "problem", role: "alert", "{problem}" }
             }
             button { class: "primary", r#type: "submit", disabled: !can_send,
-                if choice() == Choice::Proposed { "Utiliser ce mot de passe" } else { "Continuer" }
+                if choice() == Choice::Proposed { {texts.use_it} } else { {texts.proceed} }
             }
             if choice() == Choice::Proposed {
                 button { class: "plain", r#type: "button", onclick: move |_| choice.set(Choice::Own),
-                    "Choisir le mien"
+                    {texts.choose_own}
                 }
             } else if proposed.read().is_some() {
                 button { class: "plain", r#type: "button", onclick: move |_| choice.set(Choice::Proposed),
-                    "M’en proposer un"
+                    {texts.propose_one}
                 }
             }
         }
@@ -146,23 +148,17 @@ pub fn InvitationPassword(
 
 #[component]
 fn Rule(rule: PasswordRule, password: String) -> Element {
+    let texts = &AdminTexts::of_reader().invitation;
     let is_met = rule.accepts(&password);
-    let text = match rule {
-        PasswordRule::Length => format!("{} caractères au moins", NewPassword::MIN_CHARACTERS),
-        PasswordRule::Uppercase => "une majuscule".to_owned(),
-        PasswordRule::Lowercase => "une minuscule".to_owned(),
-        PasswordRule::Digit => "un chiffre".to_owned(),
-        PasswordRule::Sign => "un signe ou un espace".to_owned(),
-    };
     let count = password.chars().count();
     rsx! {
         li { class: if is_met { "met" },
-            "{text}"
+            {(texts.rule)(rule)}
             if rule == PasswordRule::Length && !is_met && count > 0 {
-                small { " ({count} pour l’instant)" }
+                small { " {(texts.so_far)(count)}" }
             }
             if is_met {
-                span { class: "for-reader", " : c’est bon" }
+                span { class: "for-reader", {texts.rule_met} }
             }
         }
     }

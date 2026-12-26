@@ -1,19 +1,21 @@
 use dioxus::prelude::*;
 use family_tablet_call::LocalMedia;
-use family_tablet_model::{PairingCode, paths};
+use family_tablet_model::{Language, PairingCode, paths};
+use family_tablet_screen::{PairingTexts, ScreenTexts};
 use gloo_net::http::Request;
 
 const TOO_MANY_REQUESTS: u16 = 429;
 
 /// Asks for the code that the back-end gives, once, when the tablet is set up.
 #[component]
-pub fn PairingForm(on_paired: EventHandler<()>) -> Element {
+pub fn PairingForm(language: Language, on_paired: EventHandler<()>) -> Element {
+    let texts = &ScreenTexts::of(language).pairing;
     let mut code = use_signal(String::new);
     let mut problem: Signal<Option<&str>> = use_signal(|| None);
 
     let connect = move |event: FormEvent| async move {
         event.prevent_default();
-        match pair(code()).await {
+        match pair(texts, code()).await {
             Ok(()) => {
                 // The browser asks now, with the family there, and not during the first call. What is
                 // refused shows then.
@@ -26,8 +28,8 @@ pub fn PairingForm(on_paired: EventHandler<()>) -> Element {
     };
     rsx! {
         form { class: "pairing", onsubmit: connect,
-            h1 { "Connecter cette tablette" }
-            label { r#for: "code", "Code donné par la page de la famille" }
+            h1 { {texts.title} }
+            label { r#for: "code", {texts.code} }
             input {
                 id: "code",
                 value: "{code}",
@@ -39,23 +41,22 @@ pub fn PairingForm(on_paired: EventHandler<()>) -> Element {
             if let Some(problem) = problem() {
                 p { role: "alert", "{problem}" }
             }
-            button { r#type: "submit", "Connecter" }
+            button { r#type: "submit", {texts.connect} }
         }
     }
 }
 
-async fn pair(code: String) -> Result<(), &'static str> {
-    const UNREACHABLE: &str = "Le serveur ne répond pas. Vérifiez le Wi-Fi.";
+async fn pair(texts: &PairingTexts, code: String) -> Result<(), &'static str> {
     let request = Request::post(paths::PAIRING).json(&PairingCode { code });
     let answer = request
-        .map_err(|_| UNREACHABLE)?
+        .map_err(|_| texts.unreachable)?
         .send()
         .await
-        .map_err(|_| UNREACHABLE)?;
+        .map_err(|_| texts.unreachable)?;
     match answer.status() {
         200..300 => Ok(()),
-        TOO_MANY_REQUESTS => Err("Trop d’essais. Demandez un nouveau code."),
-        400..500 => Err("Ce code n’est pas valable, ou il a expiré."),
-        _ => Err(UNREACHABLE),
+        TOO_MANY_REQUESTS => Err(texts.too_many_attempts),
+        400..500 => Err(texts.wrong_code),
+        _ => Err(texts.unreachable),
     }
 }

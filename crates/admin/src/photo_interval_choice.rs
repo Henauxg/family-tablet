@@ -2,24 +2,52 @@ use dioxus::prelude::*;
 use family_tablet_model::{PhotoInterval, TabletSettings};
 
 use crate::saved_settings::{SaveOutcome, use_saved_settings};
+use crate::texts::AdminTexts;
 
-const CHOICES: [(u32, &str); 7] = [
-    (30, "30 secondes"),
-    (60, "1 minute"),
-    (5 * 60, "5 minutes"),
-    (15 * 60, "15 minutes"),
-    (60 * 60, "1 heure"),
-    (6 * 60 * 60, "6 heures"),
-    (24 * 60 * 60, "1 jour"),
-];
+/// How long each photo stays, among what the family can choose.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IntervalChoice {
+    ThirtySeconds,
+    OneMinute,
+    FiveMinutes,
+    FifteenMinutes,
+    OneHour,
+    SixHours,
+    OneDay,
+}
+
+impl IntervalChoice {
+    const ALL: [Self; 7] = [
+        Self::ThirtySeconds,
+        Self::OneMinute,
+        Self::FiveMinutes,
+        Self::FifteenMinutes,
+        Self::OneHour,
+        Self::SixHours,
+        Self::OneDay,
+    ];
+
+    fn seconds(self) -> u32 {
+        match self {
+            Self::ThirtySeconds => 30,
+            Self::OneMinute => 60,
+            Self::FiveMinutes => 5 * 60,
+            Self::FifteenMinutes => 15 * 60,
+            Self::OneHour => 60 * 60,
+            Self::SixHours => 6 * 60 * 60,
+            Self::OneDay => 24 * 60 * 60,
+        }
+    }
+}
 
 #[component]
 pub fn PhotoIntervalChoice() -> Element {
+    let texts = &AdminTexts::of_reader().photos;
     let saved = use_saved_settings();
     rsx! {
         div { class: "interval",
             if let Some(settings) = saved.current() {
-                label { r#for: "interval", "Chaque photo reste" }
+                label { r#for: "interval", {texts.interval} }
                 select {
                     id: "interval",
                     onchange: move |event: FormEvent| async move {
@@ -29,12 +57,12 @@ pub fn PhotoIntervalChoice() -> Element {
                             saved.save(TabletSettings { photo_interval, ..settings }).await;
                         }
                     },
-                    for (seconds, name) in CHOICES {
+                    for choice in IntervalChoice::ALL {
                         option {
-                            key: "{seconds}",
-                            value: "{seconds}",
-                            selected: seconds == settings.photo_interval.seconds(),
-                            "{name}"
+                            key: "{choice:?}",
+                            value: "{choice.seconds()}",
+                            selected: choice.seconds() == settings.photo_interval.seconds(),
+                            {(texts.interval_choice)(choice)}
                         }
                     }
                 }

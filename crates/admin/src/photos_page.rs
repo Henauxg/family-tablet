@@ -9,6 +9,7 @@ use crate::live_tablets::use_live_tablets;
 use crate::photo_interval_choice::PhotoIntervalChoice;
 use crate::photo_picker::PhotoPicker;
 use crate::photo_tile::PhotoTile;
+use crate::texts::AdminTexts;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Upload {
@@ -19,6 +20,7 @@ struct Upload {
 /// The tablet's photos. Files can be dropped anywhere on the page.
 #[component]
 pub fn PhotosPage() -> Element {
+    let texts = AdminTexts::of_reader();
     let session: Signal<Session> = use_context();
     let live = use_live_tablets();
     let mut photos: Signal<Option<Vec<Photo>>> = use_signal(|| None);
@@ -45,10 +47,7 @@ pub fn PhotosPage() -> Element {
             upload.set(Some(Upload { current, count }));
             match send(&file).await {
                 Ok(()) => load().await,
-                Err(ApiError::Refused) => problems.push(format!(
-                    "« {} » n’est pas une photo JPEG, PNG ou WebP lisible, ou dépasse 25 Mo.",
-                    file.name()
-                )),
+                Err(ApiError::Refused) => problems.push((texts.photos.refused)(&file.name())),
                 Err(error) => {
                     problems.push(note_error(session, error).to_owned());
                     break;
@@ -64,8 +63,7 @@ pub fn PhotosPage() -> Element {
             Err(error) => problems.push(note_error(session, error).to_owned()),
         }
     };
-    let progress = upload()
-        .map(|Upload { current, count }| format!("Envoi de la photo {current} sur {count}…"));
+    let progress = upload().map(|Upload { current, count }| (texts.photos.sending)(current, count));
 
     rsx! {
         section {
@@ -83,11 +81,10 @@ pub fn PhotosPage() -> Element {
                 add(event.files())
             },
             header { class: "page-head",
-                h1 { "Photos" }
+                h1 { {texts.pages.photos} }
                 match photos.read().as_ref().map(Vec::len) {
                     None | Some(0) => rsx! {},
-                    Some(1) => rsx! { span { class: "hint", "1 photo" } },
-                    Some(count) => rsx! { span { class: "hint", "{count} photos" } },
+                    Some(count) => rsx! { span { class: "hint", {(texts.photos.count)(count)} } },
                 }
                 PhotoIntervalChoice {}
             }
@@ -98,9 +95,9 @@ pub fn PhotosPage() -> Element {
                 if photos.is_empty() && progress.is_none() {
                     PhotoPicker { class: "empty-gallery", on_choose: add,
                         Icon { shape: Shape::Picture }
-                        strong { "Aucune photo pour l’instant" }
-                        span { class: "hint", "La tablette montre l’horloge seule. Glissez des photos ici, ou choisissez-les." }
-                        span { class: "choose", "Choisir des photos" }
+                        strong { {texts.photos.none} }
+                        span { class: "hint", {texts.photos.none_hint} }
+                        span { class: "choose", {texts.photos.choose} }
                     }
                 } else {
                     div { class: "gallery",
@@ -109,8 +106,8 @@ pub fn PhotosPage() -> Element {
                         } else {
                             PhotoPicker { class: "add-tile", on_choose: add,
                                 Icon { shape: Shape::Plus }
-                                "Ajouter des photos"
-                                small { "ou glissez-les ici" }
+                                {texts.photos.add}
+                                small { {texts.photos.drop} }
                             }
                         }
                         for photo in photos.into_iter().rev() {
@@ -123,7 +120,7 @@ pub fn PhotosPage() -> Element {
                         }
                     }
                 }
-                p { class: "hint", "Le lieu et la date enregistrés dans les photos sont effacés à l’envoi." }
+                p { class: "hint", {texts.photos.privacy} }
             }
         }
     }

@@ -7,6 +7,7 @@ mod calls;
 mod contact;
 mod event;
 mod invitation;
+mod language;
 mod password;
 mod past_call;
 pub mod paths;
@@ -30,6 +31,7 @@ pub use event::{
 pub use invitation::{
     Invitation, InvitationAnswer, InvitationCode, InvitedContact, SignInCode, Welcome,
 };
+pub use language::Language;
 pub use password::{NewPassword, NewPasswordError, PasswordRule};
 pub use past_call::{CallEnding, PastCall};
 pub use phone::{FamilyPhone, FirebaseOptions, PhoneApp, PhoneId, PhoneRegistration};
