@@ -6,9 +6,10 @@ includes API design and implementation choices.
 
 It is our own adaptation of the
 [Google Rust Style Guide](https://google.github.io/styleguide/rustguide.html).
-The rules specific to Chromium and Fuchsia are left out, the flat file layout
-rule is replaced, and our own rules are added (strong types in
-[api_design.md](api_design.md)).
+The rules specific to Chromium and Fuchsia are left out, the rules on the flat
+file layout and on public enums are replaced, and our own rules are added
+(strong types in [api_design.md](api_design.md),
+[dependencies.md](dependencies.md), and [build_speed.md](build_speed.md)).
 
 | file | covers |
 | --- | --- |
@@ -16,6 +17,8 @@ rule is replaced, and our own rules are added (strong types in
 | [api_design.md](api_design.md) | ownership, function inputs and outputs, errors, types, traits, naming, accessors, attributes |
 | [implementation.md](implementation.md) | implementation concerns, concurrency, databases, macros, unsafe code, unstable features, tests |
 | [documentation.md](documentation.md) | doc comments and code comments |
+| [dependencies.md](dependencies.md) | when to ask before adding a crate, what to check, and the crates allowed without asking |
+| [build_speed.md](build_speed.md) | the linker, dynamic linking, the debug info, the optimization of the libraries, and how to avoid compiling a library twice |
 
 ## Goals
 

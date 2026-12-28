@@ -1,4 +1,1 @@
-[env]
-# The standard's clippy.toml, which exempts tests from the panic lints.
-# Forced, so a CLIPPY_CONF_DIR set for another project does not replace it.
-CLIPPY_CONF_DIR = { value = "docs/standards/rust", relative = true, force = true }
+include = ["../docs/standards/rust/cargo_config.toml"]

@@ -14,6 +14,9 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The check of the migrations compares them with those of `main`.
+          fetch-depth: 0
       - run: rustup toolchain install stable --profile minimal --component clippy
       - run: rustup toolchain install nightly --profile minimal --component rustfmt
       - run: rustup default stable
@@ -21,6 +24,9 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: just,uv
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
       - run: just check
 
   android:

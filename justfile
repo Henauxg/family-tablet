@@ -6,6 +6,7 @@ import 'docs/standards/just/python.just'
 
 set dotenv-load
 
+migrations := "crates/server/migrations"
 schema_database := "sqlite:target/schema.db"
 gradle := if os_family() == "windows" { ".\\gradlew.bat" } else { "./gradlew" }
 # On Windows, plain `bash` can be the one of WSL.

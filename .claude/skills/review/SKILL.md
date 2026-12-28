@@ -12,7 +12,8 @@ misbehave. With `fix`, it also fixes the bugs it finds.
 
 Style and the coding standard are out of scope, because `/review-standard` checks
 them. Report a violation of the standard here only if it causes a bug, such as a
-panic on input that a user can supply.
+panic on input that a user can supply. The rule on new dependencies is the exception:
+check it here (step 5).
 
 ## Arguments
 
@@ -58,11 +59,10 @@ assume, and mark the findings that depend on this assumption.
 
 ## 2. Collect the code to review
 
-`scope.py`, in this skill's folder, lists the files to review, the command that shows
+`scope.ts`, in this skill's folder, lists the files to review, the command that shows
 their changes, the crates that contain them, and the workspace crates that depend on
-those crates. Run it with `python3` (or `python`, depending on your system) and the
-target. Omit the target to review the current branch. It requires Python 3.11 or
-later.
+those crates. Run `deno run -A --no-config <path of scope.ts> [target]`. Omit the target
+to review the current branch. The script requires Deno 2.9 or later.
 
 Read each changed file completely, in addition to the diff. Find the code that
 depends on the changes by searching for the names of the changed functions, types and
@@ -84,6 +84,10 @@ exactly this code, do not run them again. For each crate listed in step 2:
 Then run the code if possible: a command-line tool on real input, or the app through
 the repository's scripts or `justfile` recipes. This can reveal bugs that are hard to
 see by reading.
+
+When you check the fixes of an earlier pass, build and lint only the crates that the fixes
+change, and run only the tests that the fixes affect. The `implementation` skill runs
+every check again before it merges.
 
 If you cannot run a step, for example because a tool is missing or the base does not
 build, say so in the report.
@@ -185,9 +189,11 @@ Check at least:
   WASM host), the reasoning in the `SAFETY:` comment is correct for every input that
   can reach it.
 - **Dependencies:** a new dependency is maintained, comes from a known source, and
-  enables only the necessary features. Run `cargo audit` or
-  `cargo deny check advisories` if one is installed. Otherwise, say in the report that
-  you did not check the advisories.
+  enables only the necessary features. Always report a new Rust crate that needs the
+  user's agreement according to the Rust standard's `dependencies.md`, unless you can
+  see that the user agreed to it. Skip this if the project has no such file. Run
+  `cargo audit` or `cargo deny check advisories` if one is installed. Otherwise, say in
+  the report that you did not check the advisories.
 
 ## 6. Verify each finding
 
@@ -257,8 +263,8 @@ With `fix`, repeat these steps:
    3. Check that the test passes.
 
    If no test can reproduce the bug (timing, the UI), say how you checked the fix. If
-   a security finding has two possible fixes, choose the safer one. Rust and Python
-   fixes follow their coding standard (`/review-standard` says where to find it).
+   a security finding has two possible fixes, choose the safer one. Fixes
+   follow the coding standard of their language (`/review-standard` says where to find it).
 4. **Verify:** build, and run the tests of the changed crates and of the crates that
    depend on them. Format your changes as described in `/review-standard`. If
    something broke, fix it before the next pass.
@@ -274,8 +280,9 @@ Report these without fixing them:
 
 - the intent is unclear, or the code and the spec disagree: ask which one is right;
 - the fix changes behavior that other code, saved data or users rely on;
-- the fix needs a design change, a new dependency, or a change to the public API of a
-  library crate;
+- a new Rust crate needs the user's agreement, and you cannot see that they gave it;
+- the fix needs a design change, a new dependency that the standard does not allow, or
+  a change to the public API of a library crate;
 - the spec does not cover an edge case, such as the average of an empty list: propose
   an answer;
 - a security fix removes or restricts a feature, or needs a limit that the spec does
