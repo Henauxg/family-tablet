@@ -1,1 +1,1 @@
-include = ["../docs/standards/rust/cargo_config.toml"]
+include = [{ path = "../docs/standards/rust/cargo_config.toml", optional = true }]

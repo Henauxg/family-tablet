@@ -27,6 +27,8 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - run: git submodule update --init dev-standards
+      - run: just install-dev-standards
       - run: just check
 
   android:
@@ -42,6 +44,11 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: just
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: git submodule update --init dev-standards
+      - run: just install-dev-standards
       - run: just check-phone-app
       # Each run signs them with a new key, so they do not install over an existing app.
       - run: ./gradlew assembleDebug
