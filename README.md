@@ -48,7 +48,7 @@ Calls only go from the tablet to the family. They are free.
 
 You need Rust, [just](https://just.systems) and [Deno](https://docs.deno.com/runtime/) 2.9 or later.
 
-The shared commands and the coding standards come from the git submodule [dev-standards](https://github.com/Henauxg/dev-standards). `just` does not start without it. In a new clone, run:
+Some of the `just` commands and the coding standards come from the git submodule [dev-standards](https://github.com/Henauxg/dev-standards). `just` does not start without it. In a new clone, run:
 
 ```sh
 git submodule update --init dev-standards

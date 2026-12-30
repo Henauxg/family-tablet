@@ -1,5 +1,5 @@
 # `just` lists the recipes. The settings in `.env` reach every recipe: see `.env.example`.
-# `clippy`, `docs`, `test`, `check-python` and `update-standard` come from the shared files.
+# `clippy`, `docs`, `test`, `check-python`, `install-dev-standards` and `update-standard` come from the shared files.
 
 # If these files are missing, run `git submodule update --init dev-standards`.
 import 'dev-standards/standards/just/rust.just'
