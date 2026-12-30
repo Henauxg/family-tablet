@@ -17,7 +17,7 @@ When a new version starts, it updates the database. [Copy the data](#back-up) be
 
 ## Build
 
-To run the server on another system, build it on that machine or on one like it:
+To run the server on another system, build it on that machine or on one like it. In a new clone, first run the two commands that the [README](../README.md#run) gives for it. Then run:
 
 ```sh
 just setup

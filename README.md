@@ -46,7 +46,18 @@ Calls only go from the tablet to the family. They are free.
 
 ## Run
 
-You need Rust and [just](https://just.systems). Run `just` to list the commands.
+You need Rust, [just](https://just.systems) and [Deno](https://docs.deno.com/runtime/) 2.9 or later.
+
+Some of the `just` commands and the coding standards come from the git submodule [dev-standards](https://github.com/Henauxg/dev-standards). `just` does not start without it. In a new clone, run:
+
+```sh
+git submodule update --init dev-standards
+just install-dev-standards
+```
+
+Run both commands again after a pull that changes `dev-standards`.
+
+Then run `just` to list the commands, or start the server:
 
 ```sh
 just setup
@@ -77,10 +88,7 @@ To put the server on the internet, run it behind a reverse proxy that provides H
 
 ## Develop
 
-Run `just fmt` and `just check` before committing. `just check` verifies the formatting, runs the lints and tests, and builds the code's documentation. It also checks the Python code and the SQL migrations. Both commands need:
-
-- [Deno](https://docs.deno.com/runtime/) 2.9 or later, which runs the shared scripts.
-- [uv](https://docs.astral.sh/uv/) 0.9.17 or later. It downloads the Python tools into `.python-tools` the first time, and the SQL formatter into `.sql-tools` when there is a new migration.
+Run `just fmt` and `just check` before committing. `just check` verifies the formatting, runs the lints and tests, and builds the code's documentation. It also checks the Python code and the SQL migrations. Both commands also need [uv](https://docs.astral.sh/uv/) 0.9.17 or later. It downloads the Python tools into `.python-tools` the first time, and the SQL formatter into `.sql-tools` when there is a new migration.
 
 SQL queries are checked against `.sqlx/` at compile time. After changing a query or a migration, run `just prepare-queries` and commit `.sqlx/`.
 
@@ -114,6 +122,6 @@ Licensed under either of these, at your option:
 - [MIT License](LICENSE-MIT)
 - [Apache License, Version 2.0](LICENSE-APACHE)
 
-The coding standards in `docs/standards` and the skills in `.claude/skills` come from [dev-standards](https://github.com/Henauxg/dev-standards), and have their own licenses, in their folders.
+The submodule [dev-standards](https://github.com/Henauxg/dev-standards) has its own licenses, in its folders.
 
 The English words of the proposed passwords (`crates/admin/src/proposed_password_words_english.txt`) are the [large list](https://www.eff.org/files/2016/07/18/eff_large_wordlist.txt) of the Electronic Frontier Foundation, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
